@@ -1,0 +1,451 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The training system: Megatron-LM on 8×H100 · Prince Osei Aboagye</title>
+<meta name="description" content="How I laid out a 6.86B-parameter mixture of experts on one 8×H100 node with Megatron-LM: the five kinds of parallelism, the memory and communication arithmetic, the checks on a new node, and what the measurements showed.">
+<meta name="author" content="Prince Osei Aboagye">
+<meta property="og:type" content="article">
+<meta property="og:title" content="The training system: Megatron-LM on 8×H100">
+<meta property="og:description" content="How I laid out a 6.86B-parameter mixture of experts on one 8×H100 node with Megatron-LM: the five kinds of parallelism, the memory and communication arithmetic, the checks on a new node, and what the measurements showed.">
+<meta property="og:url" content="https://poaboagye.github.io/blog/04-training-system/">
+<meta name="twitter:card" content="summary">
+<link rel="alternate" type="application/rss+xml" title="Prince Osei Aboagye" href="/feed.xml">
+<link rel="icon" href="/img/favicon.svg" type="image/svg+xml">
+<script>
+(function(){ document.documentElement.setAttribute('data-theme','light');return;var t=null;var q=(location.search.match(/[?&]theme=(light|dark)/)||[])[1];try{t=q||localStorage.getItem('theme')}catch(e){t=q||null}
+if(t!=='light'&&t!=='dark'){t=(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light'}
+document.documentElement.setAttribute('data-theme',t)})();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="/css/site.css">
+<link rel="stylesheet" href="/css/pygments.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+</head>
+<body class="post-bg-msai">
+<a class="skip" href="#main">Skip to content</a>
+<header class="topbar">
+  <div class="wrap topbar-in">
+    <a class="brand" href="/">Prince Osei Aboagye</a>
+    <nav class="nav" aria-label="Main">
+      <a href="/blog/" aria-current="page">Blog</a>
+      <a href="/guide/">Guide</a>
+      <a href="/reference/">Reference</a>
+      <a href="/projects/">Projects</a>
+      
+    </nav>
+  </div>
+</header>
+<main id="main">
+
+<div class="wrap post">
+  <a class="back" href="/blog/">← All posts</a>
+  <div class="post-kicker"><span class="sq" aria-hidden="true"></span>Mini DeepSeek V4 / Part 04<span class="dot">·</span>Dec 2026</div>
+  <h1 class="post-title">The training system<span class="accent">Megatron-LM on 8×H100</span></h1>
+  <p class="spoiler"><span class="sp-label">Spoiler:</span> Experts split eight ways, everything else data-parallel: about 18 GB of model state per GPU, and 194.7 TFLOP/s per GPU once the training data left the network volume.</p>
+  <div class="byline"><span class="by-author">Prince Osei Aboagye</span><span>December 3, 2026</span><span>~23 min read</span></div>
+  <div class="post-grid">
+    <aside class="toc" aria-label="Contents"><div class="toc-inner">
+      <div class="toc-label">Contents</div>
+      <ol><li class="toc-tldr"><a href="#tldr"><span class="toc-n">–</span><span class="toc-t">TL;DR</span></a></li><li class="toc-learn"><a href="#what-youll-learn"><span class="toc-n">01</span><span class="toc-t">What you’ll learn</span></a></li><li class="toc-body"><a href="#why-megatron-lm"><span class="toc-n">02</span><span class="toc-t">Why Megatron-LM</span></a></li><li class="toc-body"><a href="#five-ways-to-split-training-across-gpus"><span class="toc-n">03</span><span class="toc-t">Five ways to split training across GPUs</span></a></li><li class="toc-body"><a href="#our-layout-experts-split-eight-ways-everything-else-data-parallel"><span class="toc-n">04</span><span class="toc-t">Our layout: experts split eight ways, everything else data-parallel</span></a></li><li class="toc-body"><a href="#the-collectives-in-plain-words"><span class="toc-n">05</span><span class="toc-t">The collectives, in plain words</span></a></li><li class="toc-body"><a href="#gpu-memory-where-80-gb-goes"><span class="toc-n">06</span><span class="toc-t">GPU memory: where 80 GB goes</span></a></li><li class="toc-body"><a href="#bf16-in-one-paragraph"><span class="toc-n">07</span><span class="toc-t">bf16 in one paragraph</span></a></li><li class="toc-body"><a href="#overlapping-communication-with-compute"><span class="toc-n">08</span><span class="toc-t">Overlapping communication with compute</span></a></li><li class="toc-body"><a href="#flops-and-utilization"><span class="toc-n">09</span><span class="toc-t">FLOPs and utilization</span></a></li><li class="toc-body"><a href="#checking-the-node-before-training"><span class="toc-n">10</span><span class="toc-t">Checking the node before training</span></a></li><li class="toc-body"><a href="#what-went-wrong"><span class="toc-n">11</span><span class="toc-t">What went wrong</span></a></li><li class="toc-body"><a href="#throughput-as-recorded"><span class="toc-n">12</span><span class="toc-t">Throughput as recorded</span></a></li><li class="toc-run"><a href="#run-it-yourself"><span class="toc-n">13</span><span class="toc-t">Run it yourself</span></a></li><li class="toc-takeaways"><a href="#what-to-take-away"><span class="toc-n">14</span><span class="toc-t">What to take away</span></a></li><li class="toc-references"><a href="#references"><span class="toc-n">–</span><span class="toc-t">References</span></a></li></ol>
+      <div class="toc-series"><span class="sq" aria-hidden="true"></span><a href="/blog/">Mini DeepSeek V4 · 16 parts</a></div>
+    </div></aside>
+    <article class="article">
+      <section class="sec tldr"><h2 id="tldr">TL;DR<a aria-hidden="true" class="anchor" href="#tldr">#</a></h2>
+<p>I trained a 6.86B-parameter mixture of experts with Megatron-LM on one node of eight H100 GPUs.  Each GPU held 8 of the 64 experts per layer plus a copy of everything else, and tokens reached their experts by an all-to-all.  That needs about 18 GB of model state per GPU, and the study runs peaked at 58.84 GiB allocated.  Pretraining ran at 10.93 s per step and 194.7 TFLOP/s per GPU, a model-FLOPs utilization of 17.7–19.7%.  The worst slowdown was not the GPUs: the dense baseline ran 3.3× slower until I moved its data from the network volume to RAM.</p>
+</section><section class="sec learn"><div class="kicker">// § 01</div><h2 id="what-youll-learn">What you’ll learn<a aria-hidden="true" class="anchor" href="#what-youll-learn">#</a></h2>
+<ul>
+<li>What data, tensor, pipeline, context and expert parallelism each split, and how much each communicates.</li>
+<li>How to count GPU memory per parameter, and how the distributed optimizer divides the optimizer state.</li>
+<li>How much data one MoE layer’s all-to-all moves, and how utilization follows from “6 × parameters × tokens”.</li>
+<li>Which checks to run on a new multi-GPU node, and the failures that appeared only on eight GPUs.</li>
+</ul>
+</section><section class="sec"><div class="kicker">// § 02</div><h2 id="why-megatron-lm">Why Megatron-LM<a aria-hidden="true" class="anchor" href="#why-megatron-lm">#</a></h2>
+<p>Megatron-LM is NVIDIA’s open-source library for training large transformers on many GPUs. The Ultra-Scale Playbook describes it as “NVIDIA’s framework for training large language models, featuring various parallelism strategies”.  I pinned one commit, d6316eb45, and used it for every stage of the project.</p>
+<h3 id="three-reasons">Three reasons<a aria-hidden="true" class="anchor" href="#three-reasons">#</a></h3>
+<p><strong>One framework for pretraining, SFT and RL.</strong> At that commit, Megatron had flags for every DeepSeek-V4 feature I kept. It also had a data mode for supervised fine-tuning (SFT), two inference engines and a reinforcement-learning (RL) loop.  The model is defined once, in the code that pretrains it, so nothing has to be converted between stages.</p>
+<p><strong>Real mixture-of-experts support.</strong> A mixture of experts (MoE) replaces each feedforward block with many small ones, the experts. A router sends each token to a few of them. Megatron puts experts on different GPUs, moves tokens with an all-to-all dispatcher, and runs each GPU’s experts as one grouped matrix multiplication (a grouped GEMM). It also had DeepSeek-V4’s sqrt-softplus router scores, quantile balancing, an fp32 router and per-expert token counts.</p>
+<p><strong>Its own inference engine routes exactly like the trainer.</strong> RL writes answers with an inference engine and learns from them with a trainer. In an MoE, any routing difference between the two becomes a gap between the policy that sampled and the policy being trained.  vLLM and SGLang could not load our router as they stood: our quantile bias is added to the logits before the top-k, not to the scores.  Megatron’s engine runs the trainer’s own router code, though the router’s inputs can still differ in their last bits (<a href="/blog/05-numerics-and-reproducibility/">Part 5</a>).</p>
+<h3 id="what-it-lacked">What it lacked<a aria-hidden="true" class="anchor" href="#what-it-lacked">#</a></h3>
+<p>Megatron lacked two things: GSPO’s sequence-level ratio, and a converter from Megatron to Hugging Face for a GPT-style MoE.  I added GSPO as a patch to Megatron’s RL loss (<a href="/blog/09-rl-grpo-gspo/">Part 9</a>). The patch changes 7 files. Beside GSPO, it fixes failures found in testing, among them a missing pad token, an inference coordinator that kept a crashed run alive, and a checkpoint-logging race that only 8 GPUs showed.  The converter mattered only for a fallback path or a Hugging Face release of the MoE, so I never wrote it.</p>
+<p>Every launch script starts from a tested script, the one in Hugging Face’s MoE training handbook, with V4’s router on top.  The handbook’s first run used this exact model shape and parallel layout on one node of 8 H100s.</p>
+</section><section class="sec"><div class="kicker">// § 03</div><h2 id="five-ways-to-split-training-across-gpus">Five ways to split training across GPUs<a aria-hidden="true" class="anchor" href="#five-ways-to-split-training-across-gpus">#</a></h2>
+<p>A training step has a forward pass, a backward pass that computes gradients, and an optimizer step that updates the weights. With several GPUs, we decide which GPU holds which weights, which tokens and which activations, the intermediate values the backward pass needs. Every split saves memory or time and pays for it in communication. I use the terms of the Ultra-Scale Playbook (Tazi et al., 2025).</p>
+<h3 id="data-parallelism">Data parallelism<a aria-hidden="true" class="anchor" href="#data-parallelism">#</a></h3>
+<p>Data parallelism (DP) gives every GPU a full copy of the model and a different slice of the batch. After the backward pass the GPUs average their gradients, so every copy takes the same step. The Playbook calls it “just a parallel version of gradient accumulation”.  Its limit: every GPU must hold the whole model, its gradients and its optimizer state.</p>
+<h3 id="tensor-parallelism">Tensor parallelism<a aria-hidden="true" class="anchor" href="#tensor-parallelism">#</a></h3>
+<p>Tensor parallelism (TP) splits each weight matrix across GPUs, so every GPU computes part of every matrix multiplication. The partial results are combined inside every layer, in both passes. That communication sits on the critical path, an “exposed communication overhead” that cannot be fully hidden behind compute.  TP is usually kept inside one node, on the fastest links.</p>
+<h3 id="pipeline-parallelism">Pipeline parallelism<a aria-hidden="true" class="anchor" href="#pipeline-parallelism">#</a></h3>
+<p>Pipeline parallelism (PP) splits the layers: each GPU holds a few consecutive layers, and activations flow from one GPU to the next. GPUs wait while the pipeline fills and drains, and this idle time is called the bubble. With <span class="math-inline">\(p\)</span> stages and <span class="math-inline">\(m\)</span> micro-batches per step, the bubble is <span class="math-inline">\((p-1)/m\)</span> of the useful time.  PP also “usually requires rather extensive modifications to training code as well as modeling code”.</p>
+<h3 id="context-parallelism">Context parallelism<a aria-hidden="true" class="anchor" href="#context-parallelism">#</a></h3>
+<p>Context parallelism (CP) splits each sequence along its length. Most layers treat each token on its own, but attention must exchange keys and values between GPUs. The Playbook keeps CP for “extreme sequence lengths (128k+ tokens)”.  Our sequences are 4,096 tokens long.</p>
+<h3 id="expert-parallelism">Expert parallelism<a aria-hidden="true" class="anchor" href="#expert-parallelism">#</a></h3>
+<p>Expert parallelism (EP) puts different experts on different GPUs. The Playbook puts it simply: “we just need to route the hidden states of a token to the right expert”.  The routing is an all-to-all: each GPU sends every other GPU the tokens bound for its experts, then receives the results. EP touches only the MoE layers, so it is combined with data parallelism for everything else.</p>
+</section><section class="sec"><div class="kicker">// § 04</div><h2 id="our-layout-experts-split-eight-ways-everything-else-data-parallel">Our layout: experts split eight ways, everything else data-parallel<a aria-hidden="true" class="anchor" href="#our-layout-experts-split-eight-ways-everything-else-data-parallel">#</a></h2>
+<p>Our settings are tensor 1, pipeline 1, context 1 and expert 8.  Each MoE layer has 64 experts: GPU 0 holds experts 0–7, GPU 1 holds 8–15, and so on up to GPU 7 with 56–63.  Attention, embeddings, routers and norms are copied on all eight GPUs.</p>
+<p>One MoE layer, for the tokens on one GPU:</p>
+<ol>
+<li><strong>Attention</strong> runs locally, on the GPU that holds the sequence.</li>
+<li><strong>The router</strong> scores all 64 experts for each token and keeps the top 8.</li>
+<li><strong>Dispatch:</strong> an all-to-all sends each token’s hidden state to the GPUs that hold its 8 chosen experts.</li>
+<li><strong>Experts:</strong> each GPU runs its own 8 experts on the tokens it received, as one grouped GEMM.</li>
+<li><strong>Combine:</strong> a second all-to-all returns the outputs, and each token’s expert outputs are summed with the router’s weights.</li>
+</ol>
+<p>Every step processes 512 sequences of 4,096 tokens.  Each GPU takes 8 sequences per forward pass, its micro-batch, and accumulates gradients over 8 micro-batches, since <span class="math-inline">\(512 = 8 \text{ GPUs} \times 8 \text{ sequences} \times 8\)</span>.</p>
+<p>The replicated parts train with data parallelism: their gradients are summed across all 8 GPUs every step. The experts need no such sum. Each expert lives on exactly one GPU, which sees every token routed to it. So its gradient is complete where it is computed: in Megatron’s terms, the expert data-parallel size is 1.</p>
+<figure class="fig"><div class="fig-card"><svg aria-label="Diagram of eight GPUs linked through an NVSwitch. Each GPU holds a full copy of attention, embeddings, routers and norms, plus 8 of the 64 experts of every layer. Below, one MoE layer in five numbered steps: attention, router, all-to-all dispatch, the experts on all 8 GPUs, and all-to-all combine. Last, the reduce-scatter, Adam step and all-gather that keep the shared weights in step, while the experts need no gradient sum." height="648" role="img" viewbox="0 0 792 648" width="792" xmlns="http://www.w3.org/2000/svg"><text class="ch-title" font-size="21" x="0" y="30">Expert parallelism 8 on one node</text><text font-size="13.5" x="0" y="52">TP 1, PP 1, CP 1, EP 8 · each GPU: micro-batch 8 × 4,096 tokens · global batch 512 sequences</text><g transform="translate(16,0)"><text class="ch-strong" font-size="13.5" font-weight="700" text-anchor="start" x="0" y="106">The node: each GPU holds 8 of the 64 experts of every layer and a full copy of the shared weights</text><text class="" font-size="13" font-weight="400" text-anchor="start" x="0" y="125">(shared = attention, embeddings, routers, norms)</text><rect class="box-outline" height="64" rx="4" stroke-width="1.2" width="175" x="0" y="140"></rect><text font-size="12.5" text-anchor="middle" x="87.5" y="160">GPU 0</text><rect class="box-grey" height="29" rx="3" stroke-width="1.2" width="62" x="8" y="167"></rect><text class="ch-strong" font-size="12.5" font-weight="700" text-anchor="middle" x="39.0" y="189.6">shared</text><rect class="box" height="29" rx="3" stroke-width="1.2" width="91" x="76" y="167"></rect><text class="ch-strong" font-size="12.5" font-weight="700" text-anchor="middle" x="121.5" y="189.6">experts 0–7</text><line class="ch-axis" stroke-width="1.6" x1="87.5" x2="87.5" y1="204" y2="218"></line><rect class="box-outline" height="64" rx="4" stroke-width="1.2" width="175" x="195" y="140"></rect><text font-size="12.5" text-anchor="middle" x="282.5" y="160">GPU 1</text><rect class="box-grey" height="29" rx="3" stroke-width="1.2" width="62" x="203" y="167"></rect><text class="ch-strong" font-size="12.5" font-weight="700" text-anchor="middle" x="234.0" y="189.6">shared</text><rect class="box" height="29" rx="3" stroke-width="1.2" width="91" x="271" y="167"></rect><text class="ch-strong" font-size="12.5" font-weight="700" text-anchor="middle" x="316.5" y="189.6">experts 8–15</text><line class="ch-axis" stroke-width="1.6" x1="282.5" x2="282.5" y1="204" y2="218"></line><rect class="box-outline" height="64" rx="4" stroke-width="1.2" width="175" x="390" y="140"></rect><text font-size="12.5" text-anchor="middle" x="477.5" y="160">GPU 2</text><rect class="box-grey" height="29" rx="3" stroke-width="1.2" width="62" x="398" y="167"></rect><text class="ch-strong" font-size="12.5" font-weight="700" text-anchor="middle" x="429.0" y="189.6">shared</text><rect class="box" height="29" rx="3" stroke-width="1.2" width="91" x="466" y="167"></rect><text class="ch-strong" font-size="12.5" font-weight="700" text-anchor="middle" x="511.5" y="189.6">experts 16–23</text><line class="ch-axis" stroke-width="1.6" x1="477.5" x2="477.5" y1="204" y2="218"></line><rect class="box-outline" height="64" rx="4" stroke-width="1.2" width="175" x="585" y="140"></rect><text font-size="12.5" text-anchor="middle" x="672.5" y="160">GPU 3</text><rect class="box-grey" height="29" rx="3" stroke-width="1.2" width="62" x="593" y="167"></rect><text class="ch-strong" font-size="12.5" font-weight="700" text-anchor="middle" x="624.0" y="189.6">shared</text><rect class="box" height="29" rx="3" stroke-width="1.2" width="91" x="661" y="167"></rect><text class="ch-strong" font-size="12.5" font-weight="700" text-anchor="middle" x="706.5" y="189.6">experts 24–31</text><line class="ch-axis" stroke-width="1.6" x1="672.5" x2="672.5" y1="204" y2="218"></line><rect class="box-outline" height="64" rx="4" stroke-width="1.2" width="175" x="0" y="264"></rect><text font-size="12.5" text-anchor="middle" x="87.5" y="284">GPU 4</text><rect class="box-grey" height="29" rx="3" stroke-width="1.2" width="62" x="8" y="291"></rect><text class="ch-strong" font-size="12.5" font-weight="700" text-anchor="middle" x="39.0" y="313.6">shared</text><rect class="box" height="29" rx="3" stroke-width="1.2" width="91" x="76" y="291"></rect><text class="ch-strong" font-size="12.5" font-weight="700" text-anchor="middle" x="121.5" y="313.6">experts 32–39</text><line class="ch-axis" stroke-width="1.6" x1="87.5" x2="87.5" y1="250" y2="264"></line><rect class="box-outline" height="64" rx="4" stroke-width="1.2" width="175" x="195" y="264"></rect><text font-size="12.5" text-anchor="middle" x="282.5" y="284">GPU 5</text><rect class="box-grey" height="29" rx="3" stroke-width="1.2" width="62" x="203" y="291"></rect><text class="ch-strong" font-size="12.5" font-weight="700" text-anchor="middle" x="234.0" y="313.6">shared</text><rect class="box" height="29" rx="3" stroke-width="1.2" width="91" x="271" y="291"></rect><text class="ch-strong" font-size="12.5" font-weight="700" text-anchor="middle" x="316.5" y="313.6">experts 40–47</text><line class="ch-axis" stroke-width="1.6" x1="282.5" x2="282.5" y1="250" y2="264"></line><rect class="box-outline" height="64" rx="4" stroke-width="1.2" width="175" x="390" y="264"></rect><text font-size="12.5" text-anchor="middle" x="477.5" y="284">GPU 6</text><rect class="box-grey" height="29" rx="3" stroke-width="1.2" width="62" x="398" y="291"></rect><text class="ch-strong" font-size="12.5" font-weight="700" text-anchor="middle" x="429.0" y="313.6">shared</text><rect class="box" height="29" rx="3" stroke-width="1.2" width="91" x="466" y="291"></rect><text class="ch-strong" font-size="12.5" font-weight="700" text-anchor="middle" x="511.5" y="313.6">experts 48–55</text><line class="ch-axis" stroke-width="1.6" x1="477.5" x2="477.5" y1="250" y2="264"></line><rect class="box-outline" height="64" rx="4" stroke-width="1.2" width="175" x="585" y="264"></rect><text font-size="12.5" text-anchor="middle" x="672.5" y="284">GPU 7</text><rect class="box-grey" height="29" rx="3" stroke-width="1.2" width="62" x="593" y="291"></rect><text class="ch-strong" font-size="12.5" font-weight="700" text-anchor="middle" x="624.0" y="313.6">shared</text><rect class="box" height="29" rx="3" stroke-width="1.2" width="91" x="661" y="291"></rect><text class="ch-strong" font-size="12.5" font-weight="700" text-anchor="middle" x="706.5" y="313.6">experts 56–63</text><line class="ch-axis" stroke-width="1.6" x1="672.5" x2="672.5" y1="250" y2="264"></line><rect class="box-grey" height="32" rx="4" stroke-width="1.2" width="760" x="0" y="218"></rect><text class="ch-strong" font-size="13" font-weight="700" text-anchor="middle" x="380.0" y="242.2">NVSwitch: NVLink between every pair of GPUs</text><text class="ch-strong" font-size="13.5" font-weight="700" text-anchor="start" x="0" y="366">One MoE layer, for the tokens on one GPU</text><rect class="box" height="74" rx="4" stroke-width="1.2" width="124" x="0" y="388"></rect><text class="ch-strong" font-size="15" font-weight="700" text-anchor="middle" x="62.0" y="417.0">Attention</text><text class="ch-strong" font-size="13" text-anchor="middle" x="62.0" y="435.7">local, on the</text><text class="ch-strong" font-size="13" text-anchor="middle" x="62.0" y="452.6">GPU's sequences</text><circle class="badge" cx="2" cy="390" r="11"></circle><text class="badge-t" font-size="12.5" text-anchor="middle" x="2" y="394.5">1</text><rect class="box" height="74" rx="4" stroke-width="1.2" width="124" x="159" y="388"></rect><text class="ch-strong" font-size="15" font-weight="700" text-anchor="middle" x="221.0" y="417.0">Router</text><text class="ch-strong" font-size="13" text-anchor="middle" x="221.0" y="435.7">top 8 of 64</text><text class="ch-strong" font-size="13" text-anchor="middle" x="221.0" y="452.6">experts, fp32</text><circle class="badge" cx="161" cy="390" r="11"></circle><text class="badge-t" font-size="12.5" text-anchor="middle" x="161" y="394.5">2</text><line class="arrow" stroke-width="1.4" x1="126" x2="156" y1="425.0" y2="425.0"></line><polygon class="arrow-head" points="156.0,425.0 148.8,428.5 148.8,421.5"></polygon><rect class="box" height="74" rx="4" stroke-width="1.2" width="124" x="318" y="388"></rect><text class="ch-strong" font-size="15" font-weight="700" text-anchor="middle" x="380.0" y="417.0">Dispatch</text><text class="ch-strong" font-size="13" text-anchor="middle" x="380.0" y="435.7">all-to-all to the</text><text class="ch-strong" font-size="13" text-anchor="middle" x="380.0" y="452.6">experts' GPUs</text><circle class="badge" cx="320" cy="390" r="11"></circle><text class="badge-t" font-size="12.5" text-anchor="middle" x="320" y="394.5">3</text><line class="arrow" stroke-width="1.4" x1="285" x2="315" y1="425.0" y2="425.0"></line><polygon class="arrow-head" points="315.0,425.0 307.8,428.5 307.8,421.5"></polygon><rect class="box-shadow" height="74" rx="4" stroke-width="2" width="124" x="467" y="378"></rect><rect class="box-shadow" height="74" rx="4" stroke-width="2" width="124" x="472" y="383"></rect><rect class="box" height="74" rx="4" stroke-width="1.2" width="124" x="477" y="388"></rect><text class="ch-strong" font-size="15" font-weight="700" text-anchor="middle" x="539.0" y="417.0">Experts</text><text class="ch-strong" font-size="13" text-anchor="middle" x="539.0" y="435.7">grouped GEMM</text><text class="ch-strong" font-size="13" text-anchor="middle" x="539.0" y="452.6">on all 8 GPUs</text><circle class="badge" cx="479" cy="390" r="11"></circle><text class="badge-t" font-size="12.5" text-anchor="middle" x="479" y="394.5">4</text><line class="arrow" stroke-width="1.4" x1="444" x2="474" y1="425.0" y2="425.0"></line><polygon class="arrow-head" points="474.0,425.0 466.8,428.5 466.8,421.5"></polygon><rect class="box" height="74" rx="4" stroke-width="1.2" width="124" x="636" y="388"></rect><text class="ch-strong" font-size="15" font-weight="700" text-anchor="middle" x="698.0" y="417.0">Combine</text><text class="ch-strong" font-size="13" text-anchor="middle" x="698.0" y="435.7">all-to-all back,</text><text class="ch-strong" font-size="13" text-anchor="middle" x="698.0" y="452.6">weighted sum</text><circle class="badge" cx="638" cy="390" r="11"></circle><text class="badge-t" font-size="12.5" text-anchor="middle" x="638" y="394.5">5</text><line class="arrow" stroke-width="1.4" x1="603" x2="633" y1="425.0" y2="425.0"></line><polygon class="arrow-head" points="633.0,425.0 625.8,428.5 625.8,421.5"></polygon><text class="" font-size="13" font-weight="400" text-anchor="middle" x="380" y="488">Inside the layer, only dispatch and combine leave the GPU, over NVLink.</text><text class="ch-strong" font-size="13.5" font-weight="700" text-anchor="start" x="0" y="518">After the backward pass: shared weights sync over all 8 GPUs; experts need no sum</text><rect class="box-grey" height="78" rx="4" stroke-width="1.2" width="150" x="0" y="540"></rect><text class="ch-strong" font-size="15" font-weight="700" text-anchor="middle" x="75.0" y="571.0">Reduce-scatter</text><text class="ch-strong" font-size="13" text-anchor="middle" x="75.0" y="589.7">sum fp32 gradients,</text><text class="ch-strong" font-size="13" text-anchor="middle" x="75.0" y="606.6">keep own 1/8</text><rect class="box-grey" height="78" rx="4" stroke-width="1.2" width="150" x="184" y="540"></rect><text class="ch-strong" font-size="15" font-weight="700" text-anchor="middle" x="259.0" y="571.0">Adam</text><text class="ch-strong" font-size="13" text-anchor="middle" x="259.0" y="589.7">on own 1/8 of the</text><text class="ch-strong" font-size="13" text-anchor="middle" x="259.0" y="606.6">shared weights</text><line class="arrow" stroke-dasharray="4 4" stroke-width="1.4" x1="152" x2="181" y1="579.0" y2="579.0"></line><polygon class="arrow-head" points="181.0,579.0 173.8,582.5 173.8,575.5"></polygon><rect class="box-grey" height="78" rx="4" stroke-width="1.2" width="150" x="368" y="540"></rect><text class="ch-strong" font-size="15" font-weight="700" text-anchor="middle" x="443.0" y="571.0">All-gather</text><text class="ch-strong" font-size="13" text-anchor="middle" x="443.0" y="589.7">bf16 weights</text><text class="ch-strong" font-size="13" text-anchor="middle" x="443.0" y="606.6">to all 8 GPUs</text><line class="arrow" stroke-dasharray="4 4" stroke-width="1.4" x1="336" x2="365" y1="579.0" y2="579.0"></line><polygon class="arrow-head" points="365.0,579.0 357.8,582.5 357.8,575.5"></polygon><rect class="box" height="78" rx="4" stroke-width="1.2" width="202" x="558" y="540"></rect><text class="ch-strong" font-size="15" font-weight="700" text-anchor="middle" x="659.0" y="562.5">Experts</text><text class="ch-strong" font-size="13" text-anchor="middle" x="659.0" y="581.3">no gradient sum: each</text><text class="ch-strong" font-size="13" text-anchor="middle" x="659.0" y="598.2">expert lives on one GPU</text><text class="ch-strong" font-size="13" text-anchor="middle" x="659.0" y="615.1">(expert DP size 1)</text></g></svg></div><figcaption><span class="fig-no">Figure 1.</span> Expert parallelism 8 on one node. Every GPU runs attention on its own sequences; tokens cross NVLink only to reach their experts and come back. Source: code/scripts/megatron/common.sh, code/scripts/megatron/expert_map_ep8.json.</figcaption></figure>
+<h3 id="why-no-tensor-pipeline-or-context-parallelism">Why no tensor, pipeline or context parallelism<a aria-hidden="true" class="anchor" href="#why-no-tensor-pipeline-or-context-parallelism">#</a></h3>
+<ul>
+<li><strong>It fits without them.</strong> The model state is about 18 GB per GPU, and the study runs peaked at 58.84 GiB of the 80 GB.</li>
+<li><strong>It matches the Playbook’s advice:</strong> “For models under 10B parameters, you can use a single parallelism technique, e.g. tensor parallelism or ZeRO-3/DP with full recompute across 8 GPUs.”  Ours has 6.86B parameters.</li>
+<li><strong>TP would add communication inside every layer, and change the order of sums.</strong> Microsoft AI’s RL team runs its learner without TP. Their reason: “Row-parallel projections under tensor parallelism (TP) require summing partial outputs across GPUs, a known source of numerical discrepancies”.  <a href="/blog/05-numerics-and-reproducibility/">Part 5</a> shows why that matters for RL.</li>
+<li><strong>PP would add a bubble and code changes, and CP is for sequences far longer than ours.</strong></li>
+</ul>
+<p>What EP buys is clearest against the alternative. With all 64 experts on every GPU and the optimizer state still split eight ways, the state would be about 51 GB per GPU.  EP 8 cuts it to about 18 GB, because each GPU keeps the weights, gradients and optimizer state of only one eighth of the experts.</p>
+</section><section class="sec"><div class="kicker">// § 05</div><h2 id="the-collectives-in-plain-words">The collectives, in plain words<a aria-hidden="true" class="anchor" href="#the-collectives-in-plain-words">#</a></h2>
+<p>A collective is a communication step in which every GPU of a group takes part. NCCL, NVIDIA’s collective communications library, runs them over NVLink, the direct GPU-to-GPU links inside the node. Four of them matter here:</p>
+<ul>
+<li><strong>All-reduce:</strong> every GPU starts with a tensor, and every GPU ends with the sum.</li>
+<li><strong>Reduce-scatter:</strong> the same sum, but each GPU keeps only its own slice of it.</li>
+<li><strong>All-gather:</strong> each GPU starts with one slice, and every GPU ends with all of them.</li>
+<li><strong>All-to-all:</strong> each GPU sends a different chunk to every other GPU. MoE dispatch and combine are all-to-alls.</li>
+</ul>
+<p>An all-reduce is usually built as a reduce-scatter followed by an all-gather, passing chunks around a ring of GPUs. Its traffic per GPU is</p>
+<div class="math-display">\[V_{\text{AR}} = 2 \, \frac{N-1}{N} \, K \tag{1}\]</div>
+<p>where <span class="math-inline">\(N\)</span> is the number of GPUs and <span class="math-inline">\(K\)</span> is the size of the tensor in bytes.</p>
+<p>In words: each GPU sends and receives almost twice the tensor’s size, and each half of the ring moves about one tensor.</p>
+<h3 id="how-much-an-moe-layer-moves">How much an MoE layer moves<a aria-hidden="true" class="anchor" href="#how-much-an-moe-layer-moves">#</a></h3>
+<p>Each dispatch sends every token’s hidden state to <span class="math-inline">\(k\)</span> experts, and only the copies bound for experts on the same GPU stay home. Per GPU, per layer, per micro-batch and per direction, the all-to-all moves</p>
+<div class="math-display">\[V_{\text{A2A}} = T \, k \, h \, b \, \frac{E_p - 1}{E_p} \tag{2}\]</div>
+<p>where <span class="math-inline">\(T\)</span> is the number of tokens in the GPU’s micro-batch, <span class="math-inline">\(k\)</span> the experts per token, and <span class="math-inline">\(h\)</span> the hidden size. <span class="math-inline">\(b\)</span> is the bytes per value and <span class="math-inline">\(E_p\)</span> the expert-parallel size.</p>
+<p>In words: the exchange grows with tokens, experts per token and hidden size, and all but one <span class="math-inline">\(E_p\)</span>-th of it leaves the GPU.</p>
+<p>With our numbers, <span class="math-inline">\(T = 8 \times 4{,}096 = 32{,}768\)</span>, <span class="math-inline">\(k = 8\)</span>, <span class="math-inline">\(h = 2{,}048\)</span>, <span class="math-inline">\(b = 2\)</span> (bf16) and <span class="math-inline">\(E_p = 8\)</span>, so <span class="math-inline">\(V_{\text{A2A}} \approx 0.94\)</span> GB.  This assumes the router spreads tokens evenly across the GPUs.</p>
+<p>How many such exchanges does a step make? Count dispatch and combine in every layer, in every pass:</p>
+<div class="math-display">\[n_{\text{A2A}} = m \times L \times 2 \times 3 \tag{3}\]</div>
+<p>where <span class="math-inline">\(m\)</span> is the number of micro-batches per GPU per step and <span class="math-inline">\(L\)</span> the number of MoE layers. The 2 counts dispatch and combine, and the 3 counts the passes: forward, forward recomputed during the backward pass, and backward.</p>
+<p>In words: every layer exchanges tokens twice in each of three passes, for every micro-batch.</p>
+<p>For us, <span class="math-inline">\(m = 8\)</span> and <span class="math-inline">\(L = 16\)</span>, so <span class="math-inline">\(n_{\text{A2A}} = 768\)</span>.  The profile assumes this count: with perfectly even routing it measured 3,042.5 ms of all-to-all per step and divided it by 768, giving 3.96 ms per exchange. The main run’s profile found the expected number of all-to-all kernels, 1,152 per step, three per layer and pass.  By equations (2) and (3), each GPU sends about 720 GB per step (my arithmetic: 768 × 0.94 GB).</p>
+<p>nccl-tests measured 314.6–341.1 GB/s of bus bandwidth for 512 MB to 2 GB messages.  At that rate, one 0.94 GB exchange takes about 2.8–3.0 ms (my arithmetic). In training it took 3.96 ms, and my plan had expected about 2–3 ms.</p>
+</section><section class="sec"><div class="kicker">// § 06</div><h2 id="gpu-memory-where-80-gb-goes">GPU memory: where 80 GB goes<a aria-hidden="true" class="anchor" href="#gpu-memory-where-80-gb-goes">#</a></h2>
+<p>Each H100 has 80 GB of memory.  Training keeps four things in it: the weights, the gradients, the optimizer state, and the activations.</p>
+<h3 id="bytes-per-parameter">Bytes per parameter<a aria-hidden="true" class="anchor" href="#bytes-per-parameter">#</a></h3>
+<p>Megatron trains with mixed precision. The forward and backward passes use bf16 weights, 2 bytes each, and gradients are accumulated in fp32, 4 bytes, which Megatron sets by default for bf16 runs (only <code>--grad-reduce-in-bf16</code> turns it off).  The optimizer, Adam, updates an fp32 master copy of every weight (4 bytes). It also keeps two fp32 running averages, its first and second moments (4 + 4 bytes).</p>
+<div class="math-display">\[B_{\text{plain}} = \underbrace{2}_{\text{bf16 weight}} + \underbrace{4}_{\text{fp32 gradient}} + \underbrace{4}_{\text{fp32 master}} + \underbrace{4 + 4}_{\text{Adam moments}} = 18 \text{ bytes} \tag{4}\]</div>
+<p>where Adam’s two moments are its running averages of the gradient and of the squared gradient.</p>
+<p>In words: before any sharding, each parameter takes 18 bytes, and only 2 of them are the weight the model computes with.</p>
+<p>Megatron’s documentation gives the same 18 bytes.  The Playbook counts 20, because it also keeps a bf16 copy of each gradient. Megatron instead copies each gradient into the fp32 buffer as soon as it is computed.</p>
+<h3 id="the-distributed-optimizer">The distributed optimizer<a aria-hidden="true" class="anchor" href="#the-distributed-optimizer">#</a></h3>
+<p>Plain data parallelism keeps an identical copy of the optimizer state on every GPU. Megatron’s distributed optimizer shards it instead, “as described in the ZeRO paper”.  Each of the <span class="math-inline">\(d\)</span> data-parallel GPUs owns <span class="math-inline">\(1/d\)</span> of the fp32 master weights and Adam moments, and a step goes like this:</p>
+<ol>
+<li>The backward pass fills each GPU’s fp32 gradient buffer.</li>
+<li>A <strong>reduce-scatter</strong> sums the gradients, and each GPU keeps the fully summed slice it owns.</li>
+<li>Each GPU runs Adam on its slice only, then copies the new fp32 values into bf16.</li>
+<li>An <strong>all-gather</strong> sends every GPU the full set of bf16 weights for the next forward pass.</li>
+</ol>
+<div class="math-display">\[B_{\text{dist}}(d) = 2 + 4 + \frac{4 + 4 + 4}{d} = 6 + \frac{12}{d} \tag{5}\]</div>
+<p>where <span class="math-inline">\(d\)</span> is the data-parallel size of the parameter: the number of GPUs that share its optimizer state.</p>
+<p>In words: the bf16 weight and the fp32 gradient stay whole on every GPU, and only the 12 bytes of optimizer state are divided.</p>
+<h3 id="our-numbers">Our numbers<a aria-hidden="true" class="anchor" href="#our-numbers">#</a></h3>
+<p>The two kinds of parameter have different values of <span class="math-inline">\(d\)</span>, so the state per GPU is</p>
+<div class="math-display">\[M = P_{\text{rep}} \, B_{\text{dist}}(d_{\text{rep}}) + P_{\text{exp}} \, B_{\text{dist}}(d_{\text{exp}}) \tag{6}\]</div>
+<p>where <span class="math-inline">\(P_{\text{rep}}\)</span> counts the replicated parameters (attention, embeddings, routers, norms), with <span class="math-inline">\(d_{\text{rep}} = 8\)</span>. <span class="math-inline">\(P_{\text{exp}}\)</span> counts the expert parameters stored on one GPU, with <span class="math-inline">\(d_{\text{exp}} = 1\)</span>, the expert data-parallel size.</p>
+<p>In words: replicated parameters share their optimizer state eight ways, while each expert’s state sits whole on the one GPU that holds that expert.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Item</th>
+<th>Parameters per GPU</th>
+<th>Bytes per parameter</th>
+<th>Memory per GPU</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>bf16 weights</td>
+<td>1.22B</td>
+<td>2</td>
+<td>2.4 GB</td>
+</tr>
+<tr>
+<td>fp32 gradients</td>
+<td>1.22B</td>
+<td>4</td>
+<td>4.9 GB</td>
+</tr>
+<tr>
+<td>Optimizer state, experts (<span class="math-inline">\(d = 1\)</span>)</td>
+<td>805M</td>
+<td>12</td>
+<td>9.7 GB</td>
+</tr>
+<tr>
+<td>Optimizer state, the rest (<span class="math-inline">\(d = 8\)</span>)</td>
+<td>416M</td>
+<td>12 / 8</td>
+<td>0.6 GB</td>
+</tr>
+<tr>
+<td><strong>Total</strong></td>
+<td></td>
+<td></td>
+<td><strong>≈ 18 GB</strong></td>
+</tr>
+</tbody>
+</table></div>
+<p>The surprise is the experts’ row. The distributed optimizer cannot shard their state, because no other GPU holds a copy of the same expert. Expert parallelism does the sharding instead: each GPU stores only 805M expert parameters, 8 of the 64 experts in each of the 16 layers.</p>
+<h3 id="checked-against-the-run">Checked against the run<a aria-hidden="true" class="anchor" href="#checked-against-the-run">#</a></h3>
+<p>Megatron prints its own estimate of the weights and optimizer state, using the same rule as equation (5).  For the MoE it printed 16.40 GiB per GPU, which is the 17.6 GB above; for the 1.22B dense baseline, 8.51 GiB.  Measured after iteration 40, the MoE had 21.45 GiB allocated; the dense model had 9.46 GiB after iteration 120.  I did not break down the MoE’s 5 GiB above the formula.</p>
+<p>The checkpoint is a second check. It stores the bf16 weights, the fp32 master weights and both Adam moments, 14 bytes per parameter, but not the gradients.  For 6.86B parameters that is 96.0 GB, or 89.4 GiB (my arithmetic), and each of the main run’s 7 saves was 89.46 GiB.</p>
+<h3 id="activations-and-recomputation">Activations and recomputation<a aria-hidden="true" class="anchor" href="#activations-and-recomputation">#</a></h3>
+<p>The state is the smaller part. Megatron estimated 44.12 GiB of activations per GPU for a micro-batch of 8 × 4,096 tokens.  The measured peak was 58.84 GiB, 0.97 of its 60.52 GiB total estimate.</p>
+<p>Activation recomputation trades compute for memory. Full recomputation stores only each layer’s input and recomputes the layer during the backward pass.  The Playbook says it saves the most memory but typically adds up to 30–40% to compute and time.  The tested script recomputes every layer in full, and so did I.</p>
+</section><section class="sec"><div class="kicker">// § 07</div><h2 id="bf16-in-one-paragraph">bf16 in one paragraph<a aria-hidden="true" class="anchor" href="#bf16-in-one-paragraph">#</a></h2>
+<p>bf16 is a 16-bit format with fp32’s 8 exponent bits but only 7 fraction bits, so it has fp32’s range with less precision.  Matrix multiplications run in bf16, while gradient accumulation, the master weights, Adam’s moments and the router run in fp32.  On this node, the health check’s bf16 matrix-multiply test reached a median of 682.3 TFLOP/s, 69% of the H100’s dense bf16 peak of 989.  What bf16 rounding does to RL is the subject of <a href="/blog/05-numerics-and-reproducibility/">Part 5</a>.</p>
+</section><section class="sec"><div class="kicker">// § 08</div><h2 id="overlapping-communication-with-compute">Overlapping communication with compute<a aria-hidden="true" class="anchor" href="#overlapping-communication-with-compute">#</a></h2>
+<p>A GPU can compute and communicate at the same time, so communication hidden behind compute adds no time. Two flags from the tested script do this for the replicated weights:</p>
+<ul>
+<li><code>--overlap-grad-reduce</code> runs the reduce-scatter of a layer’s gradients during the backward pass, while earlier layers are still computing.</li>
+<li><code>--overlap-param-gather</code> runs the all-gather of the updated bf16 weights during the next forward pass.</li>
+</ul>
+<p>The MoE all-to-all was not hidden. Megatron can overlap it (<code>--overlap-moe-expert-parallel-comm</code> with <code>--delay-wgrad-compute</code>), but that needs selective recomputation, which stores more and recomputes only the parts that are quick to redo.  The test run ran out of memory at its first step: 78.83 GiB of 79.18 GiB in use, with 738 MiB more requested.  Selective recomputation needed at least about 19 GB of extra memory here, not the 5–10 GB I had assumed.</p>
+<p>The rule, written before the test, was to keep the overlap only if it is faster and fits. So the main run kept full recomputation without it.  The effect shows in the profile. With even routing, communication took 30.8% of the step (the all-to-all alone 3,042.5 ms, 27.9%), and for 30.7% of the step communication ran with no compute beside it.</p>
+</section><section class="sec"><div class="kicker">// § 09</div><h2 id="flops-and-utilization">FLOPs and utilization<a aria-hidden="true" class="anchor" href="#flops-and-utilization">#</a></h2>
+<p>How fast could a step be? Count the floating-point operations (FLOPs):</p>
+<div class="math-display">\[C_{\text{step}} \approx 6 \, P_{\text{active}} \, D_{\text{step}} \tag{7}\]</div>
+<p>where <span class="math-inline">\(P_{\text{active}}\)</span> is the number of parameters each token passes through and <span class="math-inline">\(D_{\text{step}}\)</span> is the number of tokens per step.</p>
+<p>In words: each token needs about six operations per parameter it touches, two in the forward pass and four in the backward pass.</p>
+<p>Model-FLOPs utilization (MFU) compares that count with what the GPUs could have done:</p>
+<div class="math-display">\[\text{MFU} = \frac{6 \, P_{\text{active}} \, D_{\text{step}}}{N \, F_{\text{peak}} \, t_{\text{step}}} \tag{8}\]</div>
+<p>where <span class="math-inline">\(N\)</span> is the number of GPUs, <span class="math-inline">\(F_{\text{peak}}\)</span> one GPU’s peak rate, and <span class="math-inline">\(t_{\text{step}}\)</span> the time per step.</p>
+<p>In words: MFU is the share of the hardware’s peak that went into the model’s own arithmetic.</p>
+<p>For main pretraining, <span class="math-inline">\(P_{\text{active}} = 1.22 \times 10^{9}\)</span>, <span class="math-inline">\(D_{\text{step}} = 512 \times 4{,}096 = 2{,}097{,}152\)</span>, <span class="math-inline">\(N = 8\)</span>, <span class="math-inline">\(F_{\text{peak}} = 989.4\)</span> TFLOP/s and <span class="math-inline">\(t_{\text{step}} = 10.93\)</span> s.  Equation (7) gives about <span class="math-inline">\(1.54 \times 10^{16}\)</span> FLOPs per step (my arithmetic), and equation (8) gives 17.7%.  Megatron’s own count, which includes attention and the output layer, gave 194.7 TFLOP/s per GPU, or 19.7%.</p>
+<p>Two notes on what the number means. MFU counts model FLOPs, not hardware FLOPs. With full recomputation each forward pass runs twice, so the GPUs did about 8 operations per parameter per token: 2 + 2 + 4.  And equation (7) leaves out attention’s own FLOPs, about 11–22% at 4,096 tokens.</p>
+<h3 id="derivation">Derivation<a aria-hidden="true" class="anchor" href="#derivation">#</a></h3>
+<p>Multiplying an <span class="math-inline">\(n_1 \times n_2\)</span> matrix by an <span class="math-inline">\(n_2 \times n_3\)</span> matrix takes <span class="math-inline">\(2 n_1 n_2 n_3\)</span> FLOPs: one multiply and one add per term. For one token passing through a weight matrix of <span class="math-inline">\(n_2 \times n_3\)</span> parameters, that is 2 FLOPs per parameter. The backward pass does two products of the same size. One gives the gradient with respect to the layer’s input, passed to the layer below; the other gives the gradient with respect to the weights.</p>
+<p>That adds 4 FLOPs per parameter, for 6 in total. Megatron’s FLOP counter says the same: “Each GEMM in the model needs to be performed 3 times”.</p>
+</section><section class="sec"><div class="kicker">// § 10</div><h2 id="checking-the-node-before-training">Checking the node before training<a aria-hidden="true" class="anchor" href="#checking-the-node-before-training">#</a></h2>
+<p>The node had eight “NVIDIA H100 80GB HBM3” GPUs, with ECC memory protection on and a 700 W power limit each. It also had 224 CPU cores and 2 TB of RAM.  Its work directory was a network volume, mounted over NFS 4.1.  Three checks ran before any training: the setup script, a GPU health check and an NCCL test.</p>
+<h3 id="nvlink-and-a-check-that-failed-with-nvlink-present">NVLink, and a check that failed with NVLink present<a aria-hidden="true" class="anchor" href="#nvlink-and-a-check-that-failed-with-nvlink-present">#</a></h3>
+<p>NVLink is NVIDIA’s direct GPU-to-GPU link; on this kind of node an NVSwitch connects all eight GPUs.  The setup script checks the output of <code>nvidia-smi topo -m</code> for NVLink. On the 8-GPU node it stopped in its first second: “FAIL: no NVLink between the GPUs”.</p>
+<p>NVLink was there: NV18 between every pair of GPUs.  The check was a pipeline, <code>nvidia-smi topo -m | grep -q "NV1[0-9]"</code>, in a script with <code>set -o pipefail</code>.</p>
+<p><code>grep -q</code> exits at its first match. <code>nvidia-smi</code> then dies writing into the closed pipe, with exit code 141 (SIGPIPE), and pipefail turns that into a failure.  It failed three times out of three, and the one-GPU rehearsal never ran the line, which needs more than one GPU.</p>
+<pre class="code" data-lang="bash"><code><span class="nb">set</span><span class="w"> </span>-o<span class="w"> </span>pipefail
+nvidia-smi<span class="w"> </span>topo<span class="w"> </span>-m<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>-q<span class="w"> </span><span class="s2">"NV1[0-9]"</span><span class="w">                       </span><span class="c1"># exit 141: grep stops reading, nvidia-smi gets SIGPIPE</span>
+<span class="nv">topo</span><span class="o">=</span><span class="k">$(</span>nvidia-smi<span class="w"> </span>topo<span class="w"> </span>-m<span class="k">)</span><span class="p">;</span><span class="w"> </span>grep<span class="w"> </span>-q<span class="w"> </span><span class="s2">"NV1[0-9]"</span><span class="w"> </span><span class="o">&lt;&lt;&lt;</span><span class="w"> </span><span class="s2">"</span><span class="nv">$topo</span><span class="s2">"</span><span class="w">    </span><span class="c1"># the fix: search a captured output</span>
+</code></pre>
+<p>A new unit test fails on any <code>| grep -q</code>, <code>| grep -m</code> or <code>| head</code> in a script that sets pipefail.  The lesson I wrote down: a check that runs only on the real hardware is untested until then.</p>
+<h3 id="gpu-health">GPU health<a aria-hidden="true" class="anchor" href="#gpu-health">#</a></h3>
+<p>DCGM, NVIDIA’s diagnostic tool, was not in the container image, so <code>code/scripts/gpu_health_check.py</code> stood in for it.  Per GPU it reads ECC errors, retired memory pages, NVLink, temperature, power and clocks. It also runs a 20-second bf16 matrix-multiply burn, and a GPU more than 10% slower than the median fails.</p>
+<p>The first run failed on one item: GPU 6 peaked at 706.3 W against a limit of 700 W plus 5 W of tolerance.  It was one 1-second reading as the load started, and a re-run passed, with every GPU within −0.6% to +1.7% of the median speed.  Everything else passed at once: NVLink on all 28 pairs, no memory errors, 63 °C at most, and a median burn of 682.3 TFLOP/s.</p>
+<h3 id="nccl-all-to-all">NCCL all-to-all<a aria-hidden="true" class="anchor" href="#nccl-all-to-all">#</a></h3>
+<p>nccl-tests measures a collective’s speed at each message size. Its bus bandwidth (busbw) counts the bytes each GPU sends to other GPUs per second. On 8 GPUs that is 7/8 of the buffer rate, algbw: 346.18 against 395.64 GB/s at 8 GB.  I ran it with NVLink on, then with peer-to-peer transfers off, which sends the traffic through host memory instead.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Message size</th>
+<th>NVLink on: busbw (out of place / in place)</th>
+<th>NVLink off (<code>NCCL_P2P_DISABLE=1</code>)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>8 MB</td>
+<td>56.1 / 63.1 GB/s</td>
+<td>12.2 / 9.5 GB/s</td>
+</tr>
+<tr>
+<td>32 MB</td>
+<td>224.6 / 226.5 GB/s</td>
+<td>8.2 / 8.1 GB/s</td>
+</tr>
+<tr>
+<td>128 MB</td>
+<td>286.4 / 288.0 GB/s</td>
+<td>8.6 / 10.1 GB/s</td>
+</tr>
+<tr>
+<td>512 MB</td>
+<td>314.6 / 309.0 GB/s</td>
+<td>10.8 / 10.9 GB/s</td>
+</tr>
+<tr>
+<td>2 GB</td>
+<td>341.1 / 340.8 GB/s</td>
+<td>11.4 / 11.8 GB/s</td>
+</tr>
+<tr>
+<td>8 GB</td>
+<td>346.2 / 345.3 GB/s</td>
+<td>not run</td>
+</tr>
+</tbody>
+</table></div>
+<p>Every size returned zero wrong values.  At 2 GB, NVLink carried about 30 times the bandwidth of the path without it.</p>
+</section><section class="sec"><div class="kicker">// § 11</div><h2 id="what-went-wrong">What went wrong<a aria-hidden="true" class="anchor" href="#what-went-wrong">#</a></h2>
+<h3 id="the-dense-baseline-ran-3-slow-with-idle-gpus">The dense baseline ran 3× slow, with idle GPUs<a aria-hidden="true" class="anchor" href="#the-dense-baseline-ran-3-slow-with-idle-gpus">#</a></h3>
+<p>The first run on the node was the dense baseline: the same model with one wide feedforward block in place of the experts.  Its loss fell smoothly, but its step time ranged from 5.7 to 30.5 s and averaged 18.6 s.  At one sample, 5 of the 8 GPUs sat at 0% utilization.  A GPU waiting inside an NCCL collective reads 100%, so 0% meant nothing had been launched on it: the problem was on the host.</p>
+<p>The host told the story. 24 Python processes were in state D, uninterruptible input/output, and the kernel showed them waiting on NFS calls.  Over 10 s the NFS counters showed 1,296 file opens and 1,555 closes at about 150 ms per close, but only 1 read.  The data itself came from the page cache; the time went into opening and closing the file.</p>
+<p>The cause was a flag from the tested script, <code>--no-mmap-bin-files</code>.  Without memory-mapping, Megatron’s reader opens and closes the data file for every document it reads, and a step reads about 512 samples × 5 documents.  At 150 ms per close, the data-loading workers fell behind the GPUs. The one-GPU rehearsal had used different storage, so it never showed.</p>
+<p>The fix: copy the data, 10,666,878,638 bytes in 96 files, and its index cache to <code>/dev/shm</code>, which lives in RAM.  I checked the copy against the dataset’s 21 SHA-256 sums and its byte and file counts, then pointed the runs at it.  The setup script now does this by itself whenever the work directory is network storage.</p>
+<p>The restarted baseline gave the same first loss, 12.15001. It then ran at 5.74 s per step and 371.6 TFLOP/s per GPU, against 19.15 s and 123.3 TFLOP/s before: 3.3× faster.</p>
+<p>The same mistake hid in the RL logging. Opening, appending and closing a file per record took 11.1 ms a line on the network volume.  Through one open handle it took 0.046 ms, so the old way lost about 11 s per GSPO step.  The logger now keeps one handle open per file.</p>
+<h3 id="a-race-only-eight-gpus-could-show">A race only eight GPUs could show<a aria-hidden="true" class="anchor" href="#a-race-only-eight-gpus-could-show">#</a></h3>
+<p>Rank 0 writes the checkpoint’s tracker file, and the last rank logs that file to the experiment tracker (W&amp;B), with no barrier between them.  On one GPU both are rank 0, so the rehearsal never raced. Left alone, it would have stopped the main run at its first save, at step 200.  Our patch now waits for the file and turns any failure into a warning.</p>
+</section><section class="sec"><div class="kicker">// § 12</div><h2 id="throughput-as-recorded">Throughput as recorded<a aria-hidden="true" class="anchor" href="#throughput-as-recorded">#</a></h2>
+<p>Before pretraining, a balancing study compared short runs with the same seed, data and optimizer.  Forced-even routing ignores the router’s choice and spreads tokens evenly over the experts: the speed ceiling for this MoE.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Run</th>
+<th>Step time</th>
+<th>TFLOP/s per GPU</th>
+<th>MFU (Megatron’s count / equation 8)</th>
+<th>Peak allocated</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Dense baseline (1.22B, no experts)</td>
+<td>5.70 s</td>
+<td>373.1</td>
+<td>37.7% / 34.0%</td>
+<td>50.9 GiB</td>
+</tr>
+<tr>
+<td>MoE, forced-even routing</td>
+<td>10.69 s</td>
+<td>199.0</td>
+<td>20.1% / 18.1%</td>
+<td>58.8 GiB</td>
+</tr>
+<tr>
+<td>MoE, aux-loss router (collapsed)</td>
+<td>17.63 s</td>
+<td>120.7</td>
+<td>12.2% / 11.0%</td>
+<td>58.8 GiB</td>
+</tr>
+<tr>
+<td>MoE, V4 router (collapsed)</td>
+<td>17.80 s</td>
+<td>119.6</td>
+<td>12.1% / 10.9%</td>
+<td>58.8 GiB</td>
+</tr>
+<tr>
+<td>MoE, V4 scores + quantile balancing (first 40 steps)</td>
+<td>17.04 s</td>
+<td>124.9</td>
+<td>12.6% / 11.4%</td>
+<td>58.8 GiB</td>
+</tr>
+<tr>
+<td><strong>Main pretraining, steps 11–1,240</strong></td>
+<td><strong>10.93 s</strong></td>
+<td><strong>194.7</strong></td>
+<td><strong>19.7% / 17.7%</strong></td>
+<td>—</td>
+</tr>
+</tbody>
+</table></div>
+<p>The study’s numbers are medians over iterations 11–40 (dense: 11–120), from one run per arm.  Three readings:</p>
+<ul>
+<li><strong>The MoE runs at about half the dense throughput even when perfectly balanced:</strong> 0.533× in TFLOP/s per GPU.  The handbook measured 13–15% MFU for its MoE on H100, and balanced, ours reached 18–20%.</li>
+<li><strong>Imbalance is slow.</strong> In the collapsed arms, tokens piled onto the GPUs holding the few experts the router favoured. The aux-loss arm spent 52.8% of its step in communication, at 11.65 ms per all-to-all instead of 3.96 ms.  <a href="/blog/06-pretraining/">Part 6</a> tells the router’s story.</li>
+<li><strong>Balanced, the main run came close to the ceiling.</strong> After step 100 its steps took about 11.0 s, 97% of the forced-even speed.  It ran 1,240 steps on 2.6 billion tokens in 4.09 h, at 1.92 × 10⁵ tokens per second across the node.</li>
+</ul>
+<figure class="fig"><div class="fig-card"><svg aria-label="Two stacked horizontal bars drawn to scale in seconds, one for forced-even routing (10.9 s per step) and one for the collapsed aux-loss router (17.5 s), splitting one training step into communication, matrix multiplications, memory-bound kernels, idle time and other work." height="350" role="img" viewbox="0 0 760 350" width="760" xmlns="http://www.w3.org/2000/svg"><text class="ch-title" font-size="21" x="0" y="30">A collapsed router turns the step into communication</text><text font-size="13.5" x="0" y="52">One training step by kernel group, to scale in seconds; labels: share of the step. PyTorch profiler, 8×H100</text><rect class="s4" height="12" width="16" x="0" y="69"></rect><text class="ch-strong" font-size="13" x="24" y="80">communication</text><rect class="s1" height="12" width="16" x="143.60000000000002" y="69"></rect><text class="ch-strong" font-size="13" x="167.60000000000002" y="80">GEMM</text><rect class="s3" height="12" width="16" x="222.40000000000003" y="69"></rect><text class="ch-strong" font-size="13" x="246.40000000000003" y="80">memory-bound</text><rect class="s0" height="12" width="16" x="358.80000000000007" y="69"></rect><text class="ch-strong" font-size="13" x="382.80000000000007" y="80">idle</text><rect class="bar-pale" height="12" width="16" x="437.6000000000001" y="69"></rect><text class="ch-strong" font-size="13" x="461.6000000000001" y="80">other (remainder)</text><text font-size="13" text-anchor="middle" x="150.0" y="314.0">0</text><text font-size="13" text-anchor="middle" x="247.3" y="314.0">3</text><text font-size="13" text-anchor="middle" x="344.7" y="314.0">6</text><text font-size="13" text-anchor="middle" x="442.0" y="314.0">9</text><text font-size="13" text-anchor="middle" x="539.3" y="314.0">12</text><text font-size="13" text-anchor="middle" x="636.7" y="314.0">15</text><text font-size="13" text-anchor="middle" x="734.0" y="314.0">18</text><line class="ch-axis" stroke-width="1" x1="150.0" x2="734.0" y1="292.0" y2="292.0"></line><text class="ch-strong" font-size="13.5" text-anchor="middle" x="442.0" y="338.0">seconds per training step (steps 36–37 of each 40-step arm)</text><rect class="s4" height="35.8" stroke-width="0" width="108.9" x="150.0" y="116.5"></rect><text class="ch-strong" font-size="13" text-anchor="middle" x="204.5" y="109.5">30.8%</text><rect class="s1" height="35.8" stroke-width="0" width="103.6" x="258.9" y="116.5"></rect><text class="ch-strong" font-size="13" text-anchor="middle" x="310.7" y="109.5">29.3%</text><rect class="s3" height="35.8" stroke-width="0" width="108.9" x="362.5" y="116.5"></rect><text class="ch-strong" font-size="13" text-anchor="middle" x="417.0" y="109.5">30.8%</text><rect class="s0" height="35.8" stroke-width="0" width="5.0" x="471.4" y="116.5"></rect><rect class="bar-pale" height="35.8" stroke-width="0" width="27.2" x="476.4" y="116.5"></rect><text class="ch-strong" font-size="13.5" font-weight="700" text-anchor="end" x="138.0" y="132.3">forced-even</text><text font-size="13" text-anchor="end" x="138.0" y="149.3">10.9 s per step</text><text font-size="12.5" x="150.0" y="170.2">idle 1.4%, other 7.7%</text><rect class="s4" height="35.8" stroke-width="0" width="300.1" x="150.0" y="210.2"></rect><text class="ch-strong" font-size="13" text-anchor="middle" x="300.1" y="203.2">52.8%</text><rect class="s1" height="35.8" stroke-width="0" width="118.2" x="450.1" y="210.2"></rect><text class="ch-strong" font-size="13" text-anchor="middle" x="509.2" y="203.2">20.8%</text><rect class="s3" height="35.8" stroke-width="0" width="118.2" x="568.4" y="210.2"></rect><text class="ch-strong" font-size="13" text-anchor="middle" x="627.5" y="203.2">20.8%</text><rect class="s0" height="35.8" stroke-width="0" width="3.4" x="686.6" y="210.2"></rect><rect class="bar-pale" height="35.8" stroke-width="0" width="28.4" x="690.0" y="210.2"></rect><text class="ch-strong" font-size="13.5" font-weight="700" text-anchor="end" x="138.0" y="226.1">aux-loss, collapsed</text><text font-size="13" text-anchor="end" x="138.0" y="243.1">17.5 s per step, 1.61×</text><text font-size="12.5" x="150.0" y="264.0">idle 0.6%, other 5.0%</text></svg></div><figcaption><span class="fig-no">Figure 2.</span> When the router collapses, communication grows from 30.8% to 52.8% of a step that is also 1.6× longer. Bar lengths in seconds per step, labelled with each kernel group’s share of the step, from the PyTorch profiler, steps 36–37 of each 40-step arm; “other” is the remainder. Source: the balancing study’s profiler report (<a href="/reference/results/">all results</a>).</figcaption></figure>
+<p>The main run saved 7 checkpoints of 89.46 GiB, each in 44.6–54.3 s, about 1.8 GB/s to the network volume.  The RL stage’s timings are in <a href="/blog/10-rl-system/">Part 10</a>.</p>
+</section><section class="sec run"><div class="kicker">// § 13</div><h2 id="run-it-yourself">Run it yourself<a aria-hidden="true" class="anchor" href="#run-it-yourself">#</a></h2>
+<p><strong>Hardware and time.</strong> One node with eight H100 SXM 80 GB GPUs connected by NVLink. Setup took about 9 minutes, and the health and NCCL checks about 5 more.  The dense baseline runs 120 iterations at about 5.7 s each, and main pretraining took 4.09 h.  Preparing the data is covered in <a href="/guide/data/">the data guide</a>, and the full sequence of commands in <a href="/guide/setup/">the setup guide</a> and <a href="/guide/pretraining/">the pretraining guide</a>.</p>
+<p><strong>Set up and check the node</strong> (from the repository’s top folder):</p>
+<pre class="code" data-lang="bash"><code><span class="c1"># 1. Setup: GPUs and NVLink, pinned packages, Megatron at d6316eb45 with our patch,</span>
+<span class="c1">#    data checksums, and a RAM copy of the data if the work directory is network storage.</span>
+<span class="nv">HF_DATASET</span><span class="o">=</span>&lt;your-user&gt;/&lt;your-dataset&gt;<span class="w"> </span><span class="nv">WORKDIR</span><span class="o">=</span>/workspace<span class="w"> </span><span class="nv">EXPECT_GPUS</span><span class="o">=</span><span class="m">8</span><span class="w"> </span><span class="nv">MIN_FREE_GB</span><span class="o">=</span><span class="m">1000</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>bash<span class="w"> </span>code/scripts/pod_setup.sh
+<span class="nb">source</span><span class="w"> </span>/workspace/env.sh
+mkdir<span class="w"> </span>-p<span class="w"> </span>/workspace/runs
+wandb<span class="w"> </span>login<span class="w">                 </span><span class="c1"># or: export WANDB_MODE=offline (the launch scripts log to W&amp;B)</span>
+
+<span class="c1"># 2. GPU health, a stand-in for dcgmi diag: it must exit 0.</span>
+python<span class="w"> </span>-I<span class="w"> </span>code/scripts/gpu_health_check.py<span class="w"> </span>--expect<span class="w"> </span><span class="m">8</span><span class="w"> </span>--out<span class="w"> </span>/workspace/runs/gpu_health.json
+
+<span class="c1"># 3. NCCL all-to-all with NVLink on, then off (nccl-tests v2.21.1, built for the H100 only).</span>
+git<span class="w"> </span>clone<span class="w"> </span>-q<span class="w"> </span>https://github.com/NVIDIA/nccl-tests.git<span class="w"> </span>/workspace/nccl-tests
+git<span class="w"> </span>-C<span class="w"> </span>/workspace/nccl-tests<span class="w"> </span>checkout<span class="w"> </span>-q<span class="w"> </span>--detach<span class="w"> </span>afd59abab774a6a4b492eb344bd0c845a0b7bb4d
+make<span class="w"> </span>-C<span class="w"> </span>/workspace/nccl-tests<span class="w"> </span>-j<span class="w"> </span><span class="m">16</span><span class="w"> </span><span class="nv">NVCC_GENCODE</span><span class="o">=</span><span class="s2">"-gencode=arch=compute_90,code=sm_90"</span>
+/workspace/nccl-tests/build/alltoall_perf<span class="w"> </span>-b<span class="w"> </span>8M<span class="w"> </span>-e<span class="w"> </span>8G<span class="w"> </span>-f<span class="w"> </span><span class="m">4</span><span class="w"> </span>-g<span class="w"> </span><span class="m">8</span><span class="w"> </span>-c<span class="w"> </span><span class="m">1</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>tee<span class="w"> </span>/workspace/nccl_alltoall.txt
+<span class="nv">NCCL_P2P_DISABLE</span><span class="o">=</span><span class="m">1</span><span class="w"> </span>/workspace/nccl-tests/build/alltoall_perf<span class="w"> </span>-b<span class="w"> </span>8M<span class="w"> </span>-e<span class="w"> </span>2G<span class="w"> </span>-f<span class="w"> </span><span class="m">4</span><span class="w"> </span>-g<span class="w"> </span><span class="m">8</span><span class="w"> </span>-c<span class="w"> </span><span class="m">1</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span><span class="p">|</span><span class="w"> </span>tee<span class="w"> </span>/workspace/nccl_alltoall_p2p_off.txt
+</code></pre>
+<p><strong>Train.</strong> Each launch script needs <code>RUN_NAME</code> and <code>RUN_DIR</code>; with <code>DRY_RUN=1</code> it prints its arguments instead of launching.  For long runs, wrap each launch in the stall guard, <code>code/scripts/stall_guard.py</code>, which stops a run whose logs go quiet.</p>
+<pre class="code" data-lang="bash"><code><span class="nv">M</span><span class="o">=</span>code/scripts/megatron
+<span class="c1"># Check every launch script against Megatron's own argument parser and config checks (no GPU needed).</span>
+python<span class="w"> </span>-I<span class="w"> </span><span class="nv">$M</span>/check_flags.py<span class="w"> </span>--validate<span class="w"> </span><span class="s2">"</span><span class="nv">$MEGATRON_PATH</span><span class="s2">"</span>
+<span class="c1"># The dense baseline (120 iterations) and the speed ceiling (40 iterations).</span>
+<span class="nv">RUN_NAME</span><span class="o">=</span>dense<span class="w">       </span><span class="nv">RUN_DIR</span><span class="o">=</span>/workspace/runs/dense<span class="w">       </span>bash<span class="w"> </span><span class="nv">$M</span>/dense_baseline.sh
+<span class="nv">RUN_NAME</span><span class="o">=</span>forced_even<span class="w"> </span><span class="nv">RUN_DIR</span><span class="o">=</span>/workspace/runs/forced_even<span class="w"> </span>bash<span class="w"> </span><span class="nv">$M</span>/moe_forced_even.sh
+<span class="c1"># Main pretraining: V4 scores with quantile balancing, 1,240 steps, a checkpoint every 200.</span>
+<span class="nv">MAIN_ROUTER</span><span class="o">=</span>qb<span class="w"> </span><span class="nv">RUN_NAME</span><span class="o">=</span>pretrain<span class="w"> </span><span class="nv">RUN_DIR</span><span class="o">=</span>/workspace/runs/pretrain<span class="w"> </span><span class="nv">CKPT_DIR</span><span class="o">=</span>/workspace/ckpt/pretrain<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>bash<span class="w"> </span><span class="nv">$M</span>/moe_pretrain.sh
+<span class="c1"># Step time, TFLOP/s, MFU, memory and the NCCL numbers, as in the tables above.</span>
+python<span class="w"> </span>-I<span class="w"> </span>code/scripts/run_report.py<span class="w"> </span>--run<span class="w"> </span><span class="nv">dense</span><span class="o">=</span>/workspace/runs/dense<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--run<span class="w"> </span><span class="nv">forced_even</span><span class="o">=</span>/workspace/runs/forced_even<span class="w"> </span>--nccl<span class="w"> </span>/workspace/nccl_alltoall.txt<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--json<span class="w"> </span>/workspace/runs/study_report.json<span class="w"> </span>&gt;<span class="w"> </span>/workspace/runs/study_report.md
+</code></pre>
+<p><strong>The configuration:</strong> every flag is in <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/megatron/common.sh" rel="noopener" target="_blank">code/scripts/megatron/common.sh</a>, and each run is a short script beside it, such as <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/megatron/moe_pretrain.sh" rel="noopener" target="_blank">moe_pretrain.sh</a>. Our changes to Megatron are in <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/patches/megatron-d6316eb45.patch" rel="noopener" target="_blank">code/patches/megatron-d6316eb45.patch</a>. The checks and reports are <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/pod_setup.sh" rel="noopener" target="_blank">pod_setup.sh</a>, <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/gpu_health_check.py" rel="noopener" target="_blank">gpu_health_check.py</a> and <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/run_report.py" rel="noopener" target="_blank">run_report.py</a>.</p>
+<p><strong>Results to expect</strong> (ours, one run each): NCCL bus bandwidth of 341.1 GB/s at 2 GB with NVLink and 11.4 GB/s without, and a health-check burn near 682.3 TFLOP/s per GPU.  For training, the throughput table above. A dense step far above 5.7 s, with idle GPUs, points at the storage first.</p>
+</section><section class="sec takeaways"><div class="kicker">// § 14</div><h2 id="what-to-take-away">What to take away<a aria-hidden="true" class="anchor" href="#what-to-take-away">#</a></h2>
+<ul>
+<li><strong>Use the simplest layout that fits.</strong> For a 6.86B MoE on one node, that was expert parallelism 8 plus data parallelism, with no tensor, pipeline or context parallelism.</li>
+<li><strong>Count bytes per parameter first:</strong> 18 without the distributed optimizer and <span class="math-inline">\(6 + 12/d\)</span> with it. For the experts, expert parallelism does the sharding.</li>
+<li><strong>An MoE layer moves a lot of data:</strong> about 0.94 GB per all-to-all per GPU, 768 times per step. In the forced-even study run, communication was exposed for 30.7% of the step.</li>
+<li><strong>Balance is throughput.</strong> The balanced MoE ran at 199.0 TFLOP/s per GPU and the collapsed ones at about 120.</li>
+<li><strong>Check the node, then read the step time over many steps.</strong> A GPU at 0% points at the host. On network storage, a reader that opens a file per record is limited by open and close latency.</li>
+</ul>
+</section><section class="sec references"><h2 id="references">References<a aria-hidden="true" class="anchor" href="#references">#</a></h2>
+<ol>
+<li>Nouamane Tazi, Ferdinand Mom, Haojun Zhao, Phuc Nguyen, Mohamed Mekkouri, Leandro Werra and Thomas Wolf, “The Ultra-Scale Playbook: Training LLMs on GPU Clusters”, Hugging Face, 2025. <a href="https://huggingface.co/spaces/nanotron/ultrascale-playbook" rel="noopener" target="_blank">huggingface.co/spaces/nanotron/ultrascale-playbook</a></li>
+<li>NVIDIA, Megatron-LM, commit d6316eb45. <a href="https://github.com/NVIDIA/Megatron-LM/tree/d6316eb45bf1bfbb6f1f848c0b56e55166564d80" rel="noopener" target="_blank">github.com/NVIDIA/Megatron-LM</a></li>
+<li>NVIDIA, “Distributed Optimizer”, Megatron-LM documentation at commit d6316eb45. <a href="https://github.com/NVIDIA/Megatron-LM/blob/d6316eb45bf1bfbb6f1f848c0b56e55166564d80/docs/user-guide/features/dist_optimizer.md" rel="noopener" target="_blank">docs/user-guide/features/dist_optimizer.md</a></li>
+<li>Mohammad Shoeybi et al., “Megatron-LM: Training Multi-Billion Parameter Language Models Using Model Parallelism”, arXiv:1909.08053, 2019. <a href="https://arxiv.org/abs/1909.08053" rel="noopener" target="_blank">arxiv.org/abs/1909.08053</a></li>
+<li>Samyam Rajbhandari et al., “ZeRO: Memory Optimizations Toward Training Trillion Parameter Models”, arXiv:1910.02054, 2019. <a href="https://arxiv.org/abs/1910.02054" rel="noopener" target="_blank">arxiv.org/abs/1910.02054</a></li>
+<li>Vijay Korthikanti et al., “Reducing Activation Recomputation in Large Transformer Models”, arXiv:2205.05198, 2022. <a href="https://arxiv.org/abs/2205.05198" rel="noopener" target="_blank">arxiv.org/abs/2205.05198</a></li>
+<li>Hugging Face, “The Ultimate MoE Training Handbook”, with its companion launch scripts. <a href="https://huggingface.co/spaces/huggingface/moe-blogpost" rel="noopener" target="_blank">huggingface.co/spaces/huggingface/moe-blogpost</a> · <a href="https://gist.github.com/nmntz/5de952d686f66d7bce5bce8cba9d7139" rel="noopener" target="_blank">scripts</a></li>
+<li>NVIDIA, nccl-tests, v2.21.1. <a href="https://github.com/NVIDIA/nccl-tests" rel="noopener" target="_blank">github.com/NVIDIA/nccl-tests</a></li>
+<li>The Microsoft AI Team, “RL infrastructure at Microsoft AI”, Microsoft AI, November 2026. <a href="https://microsoft.ai/news/rl-infrastructure-at-microsoft-ai/" rel="noopener" target="_blank">microsoft.ai/news/rl-infrastructure-at-microsoft-ai</a></li>
+</ol>
+</section>
+      <section class="sec cite-sec">
+        <h2 id="cite-this">Cite this</h2>
+<pre class="code bib"><code>@misc{aboagye2026minidsv4part04,
+  author       = {Aboagye, Prince Osei},
+  title        = {Mini DeepSeek V4, Part 4: The training system: Megatron-LM on 8×H100},
+  year         = {2026},
+  howpublished = {\url{https://poaboagye.github.io/blog/04-training-system/}}
+}</code></pre>
+      </section>
+      <nav class="series-nav" aria-label="Series">
+        <a class="sn sn-prev" href="/blog/03-data-and-tokenizer/"><span>← Part 03</span><b>Data and the tokenizer, and the traps inside public math data</b></a>
+        <a class="sn sn-next" href="/blog/05-numerics-and-reproducibility/"><span>Part 05 →</span><b>Numerics and reproducibility: why the same weights gave different numbers</b></a>
+      </nav>
+    </article>
+  </div>
+</div>
+
+</main>
+<footer class="footer">
+  <div class="wrap footer-in">
+    <span>© 2026 Prince Osei Aboagye</span>
+    <span class="footer-links"><a href="mailto:prince@cs.utah.edu">Email</a> · <a href="https://github.com/poaboagye">GitHub</a> · <a href="https://scholar.google.com/citations?user=T2ZJ6xYAAAAJ&amp;hl=en">Google Scholar</a> · <a href="https://www.linkedin.com/in/prince-osei-aboagye/">LinkedIn</a> · <a href="https://x.com/kp_aboagye">X</a> · <a href="/feed.xml">RSS</a></span>
+  </div>
+</footer>
+<script src="/js/site.js" defer></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+  onload="document.querySelectorAll('.article').forEach(function(el){renderMathInElement(el,{delimiters:[{left:'\\[',right:'\\]',display:true},{left:'\\(',right:'\\)',display:false}],ignoredTags:['script','noscript','style','textarea','pre','code'],throwOnError:false,strict:'ignore'})})"></script>
+</body>
+</html>

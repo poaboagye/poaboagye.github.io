@@ -1,0 +1,469 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Setup · Prince Osei Aboagye</title>
+<meta name="description" content="How to prepare a laptop, one H100 or an 8×H100 node for this project: the pinned environment, Megatron-LM at d6316eb45 with our patch, the setup script, and the health checks to run before any training.">
+<meta name="author" content="Prince Osei Aboagye">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Setup">
+<meta property="og:description" content="How to prepare a laptop, one H100 or an 8×H100 node for this project: the pinned environment, Megatron-LM at d6316eb45 with our patch, the setup script, and the health checks to run before any training.">
+<meta property="og:url" content="https://poaboagye.github.io/guide/setup/">
+<meta name="twitter:card" content="summary">
+<link rel="alternate" type="application/rss+xml" title="Prince Osei Aboagye" href="/feed.xml">
+<link rel="icon" href="/img/favicon.svg" type="image/svg+xml">
+<script>
+(function(){ var t=null;var q=(location.search.match(/[?&]theme=(light|dark)/)||[])[1];try{t=q||localStorage.getItem('theme')}catch(e){t=q||null}
+if(t!=='light'&&t!=='dark'){t=(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light'}
+document.documentElement.setAttribute('data-theme',t)})();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="/css/site.css">
+<link rel="stylesheet" href="/css/pygments.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+</head>
+<body class="">
+<a class="skip" href="#main">Skip to content</a>
+<header class="topbar">
+  <div class="wrap topbar-in">
+    <a class="brand" href="/">Prince Osei Aboagye</a>
+    <nav class="nav" aria-label="Main">
+      <a href="/blog/">Blog</a>
+      <a href="/guide/" aria-current="page">Guide</a>
+      <a href="/reference/">Reference</a>
+      <a href="/projects/">Projects</a>
+      <button class="theme-toggle" type="button" aria-label="Switch between light and dark"><span class="tt-icon" aria-hidden="true">☾</span><span class="tt-label">Night</span></button>
+    </nav>
+  </div>
+</header>
+<main id="main">
+
+<div class="wrap doc">
+  <div class="doc-grid">
+    <aside class="doc-nav" aria-label="Guide pages"><div class="doc-nav-inner">
+      <a class="doc-nav-head" href="/guide/">// Guide</a>
+      <ol><li><a href="/guide/setup/" aria-current="page">Setup</a></li><li><a href="/guide/data/">Data</a></li><li><a href="/guide/pretraining/">Pretraining</a></li><li><a href="/guide/sft/">Supervised fine-tuning</a></li><li><a href="/guide/rl/">Reinforcement learning with GSPO</a></li><li><a href="/guide/evaluation/">Evaluation</a></li><li><a href="/guide/serving/">Serving</a></li><li><a href="/guide/control-run/">The control run</a></li><li><a href="/guide/distillation-and-4bit/">Distillation and 4-bit training</a></li><li><a href="/guide/converting-checkpoints/">Converting checkpoints</a></li><li><a href="/guide/monitoring/">Monitoring</a></li><li><a href="/guide/checkpoints/">Checkpoints</a></li><li><a href="/guide/testing/">Testing the pipeline</a></li><li><a href="/guide/troubleshooting/">Troubleshooting</a></li></ol>
+    </div></aside>
+    <article class="article doc-article">
+      <div class="post-kicker"><span class="sq" aria-hidden="true"></span>Guide</div>
+      <h1 class="doc-title">Setup</h1>
+      <p class="doc-sum">How to prepare a laptop, one H100 or an 8×H100 node for this project: the pinned environment, Megatron-LM at d6316eb45 with our patch, the setup script, and the health checks to run before any training.</p>
+      <nav class="onpage" aria-label="On this page"><span class="toc-label">On this page</span>
+        <a href="#what-you-will-do">What you will do</a><a href="#the-three-hardware-levels">The three hardware levels</a><a href="#level-1-the-laptop">Level 1: the laptop</a><a href="#levels-2-and-3-an-h100-machine">Levels 2 and 3: an H100 machine</a><a href="#storage-keep-the-training-data-off-network-storage">Storage: keep the training data off network storage</a><a href="#check-that-it-worked">Check that it worked</a><a href="#common-problems">Common problems</a><a href="#read-more">Read more</a></nav>
+      <section class="sec"><div class="kicker">// § 01</div><h2 id="what-you-will-do">What you will do<a aria-hidden="true" class="anchor" href="#what-you-will-do">#</a></h2>
+<ul>
+<li>Choose the hardware level that matches what you want to run.</li>
+<li>Build the pinned environment: a Python virtual environment on a laptop, or NVIDIA’s PyTorch container on an H100 machine.</li>
+<li>On an H100 machine, run one setup script. It installs Megatron-LM at a fixed commit with our patch, checks the data,
+and checks every launch script’s flags.</li>
+<li>On an 8-GPU node, run the GPU health check and the NCCL all-to-all test before any training.</li>
+</ul>
+<p>The commands in this guide are the ones I used, and the scripts they call are in <code>code/</code>. Paths are relative to the
+repository root, the folder that holds <code>code/</code>. Lines marked <strong>Specific to our machines</strong> hold paths or settings you
+will need to adapt.</p>
+</section><section class="sec"><div class="kicker">// § 02</div><h2 id="the-three-hardware-levels">The three hardware levels<a aria-hidden="true" class="anchor" href="#the-three-hardware-levels">#</a></h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Level</th>
+<th>What I ran on it</th>
+<th>What it can tell you</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A laptop RTX 3060 (6 GB)</td>
+<td>Phase 0: GSPO and distillation on MiniMind’s 64M dense model; data preparation; unit tests; flag checks</td>
+<td>whether the algorithms and the code are right</td>
+</tr>
+<tr>
+<td>One H100 (80 GB)</td>
+<td>the rehearsal, with shrunk models (2 layers, hidden size 512); the control run on Qwen2.5-Math-1.5B</td>
+<td>whether every stage runs and records its metrics</td>
+</tr>
+<tr>
+<td>8×H100 SXM with NVLink</td>
+<td>the full model: 6.86B parameters in total, 1.22B active per token</td>
+<td>the real results</td>
+</tr>
+</tbody>
+</table></div>
+<p>The shrunk models on one H100 only test the plumbing. Their speeds and losses say nothing about the full model.</p>
+<p><strong>Which guide pages need which level:</strong></p>
+<ul>
+<li>laptop: <a href="/guide/data/">data</a>, <a href="/guide/testing/">testing</a>, the Phase 0 parts of <a href="/guide/rl/">RL</a> and
+<a href="/guide/distillation-and-4bit/">distillation</a>;</li>
+<li>one H100: the <a href="/guide/control-run/">control run</a>, <a href="/guide/converting-checkpoints/">converting checkpoints</a>, and a
+rehearsal of every stage;</li>
+<li>8×H100: <a href="/guide/pretraining/">pretraining</a>, <a href="/guide/sft/">SFT</a>, <a href="/guide/rl/">RL</a>, <a href="/guide/evaluation/">evaluation</a>
+and <a href="/guide/serving/">serving</a> of the full model.</li>
+</ul>
+</section><section class="sec"><div class="kicker">// § 03</div><h2 id="level-1-the-laptop">Level 1: the laptop<a aria-hidden="true" class="anchor" href="#level-1-the-laptop">#</a></h2>
+<h3 id="what-you-need">What you need<a aria-hidden="true" class="anchor" href="#what-you-need">#</a></h3>
+<p>Linux, Python 3.12, git, curl, an NVIDIA GPU with at least 6 GB and a driver for CUDA 13.0, and about 10 GB of disk.</p>
+<p>You need the GPU only for GPU work: data preparation and the unit tests run on the CPU.</p>
+<h3 id="one-command">One command<a aria-hidden="true" class="anchor" href="#one-command">#</a></h3>
+<p>From the repository root:</p>
+<pre class="code" data-lang="bash"><code>bash<span class="w"> </span>code/scripts/day1_setup.sh<span class="w">       </span><span class="c1"># venv with the exact packages, pinned MiniMind/TorchFeather commits, data and</span>
+<span class="w">                                      </span><span class="c1"># weights from pinned Hugging Face revisions, slices, RL curriculum; then checks</span>
+<span class="w">                                      </span><span class="c1"># all 22 inputs against code/reproducibility/inputs.sha256 and stops if one differs</span>
+</code></pre>
+<p>The script does seven things, and it is safe to re-run: finished steps are skipped.</p>
+<ol>
+<li>
+<p>It builds a virtual environment at <code>.venv</code> from
+<a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/reproducibility/requirements-lock.txt" rel="noopener" target="_blank">code/reproducibility/requirements-lock.txt</a>. That file is the
+exact <code>pip freeze</code> of the environment our laptop results came from: Python 3.12.3, with PyTorch 2.11.0 for CUDA 13.0.</p>
+</li>
+<li>
+<p>It clones MiniMind and TorchFeather into <code>code/third_party/</code> at pinned commits, and refuses a checkout on another
+commit.</p>
+</li>
+<li>
+<p>It downloads MiniMind’s minimal data from a pinned Hugging Face dataset revision.</p>
+</li>
+<li>
+<p>It downloads MiniMind’s released SFT weights from a pinned model revision.</p>
+</li>
+<li>
+<p>It cuts fixed line ranges of that data into training and held-out slices.</p>
+</li>
+<li>
+<p>It builds the RL curriculum (<code>code/scripts/build_curriculum.py</code>).</p>
+</li>
+<li>
+<p>It checks every input against <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/reproducibility/inputs.sha256" rel="noopener" target="_blank">code/reproducibility/inputs.sha256</a>
+and stops if one differs.</p>
+</li>
+</ol>
+<p><strong>Check that it worked:</strong> the last lines read <code>all 22 inputs match</code> and <code>== done</code>.</p>
+<p>Then run the unit tests, as the <a href="/guide/testing/">testing guide</a> shows.</p>
+</section><section class="sec"><div class="kicker">// § 04</div><h2 id="levels-2-and-3-an-h100-machine">Levels 2 and 3: an H100 machine<a aria-hidden="true" class="anchor" href="#levels-2-and-3-an-h100-machine">#</a></h2>
+<h3 id="what-the-machine-needs">What the machine needs<a aria-hidden="true" class="anchor" href="#what-the-machine-needs">#</a></h3>
+<ul>
+<li>
+<p><strong>The container image:</strong> <code>nvcr.io/nvidia/pytorch:26.08-py3</code>, the base image of Megatron d6316eb45’s own CI. Its
+release notes give PyTorch 2.14.0a0, CUDA 13.4.1, Python 3.12 and Transformer Engine 2.18 (we need 2.9 or newer).</p>
+</li>
+<li>
+<p><strong>The host driver:</strong> CUDA 13 or newer, or PyTorch sees no GPU. Our hosts reported CUDA 13.2 and ran the CUDA 13.4
+image without trouble.</p>
+</li>
+<li>
+<p><strong>For 8 GPUs:</strong> H100 SXM, with NVLink between every pair of GPUs. The experts’ all-to-all traffic needs it.</p>
+</li>
+<li>
+<p><strong>Disk:</strong> a 1,200 GB volume at <code>/workspace</code> for the main run, and about 50 GB of container disk. The rehearsal and
+the control run used a 100 GB volume.</p>
+</li>
+<li>
+<p><strong>SSH with rsync,</strong> if you copy the repository over SSH.</p>
+</li>
+</ul>
+<p><strong>Sizing the volume.</strong> Pretraining keeps every full checkpoint until you delete the old ones, so size the disk for
+the worst moment:</p>
+<div class="math-display">\[D_{\text{volume}} \;\gtrsim\; N_{\text{kept}} \times S_{\text{checkpoint}} \;+\; S_{\text{data}} \;+\; S_{\text{outputs}}\]</div>
+<p>where <span class="math-inline">\(D_{\text{volume}}\)</span> is the volume size, <span class="math-inline">\(N_{\text{kept}}\)</span> the number of full checkpoints on disk at once,
+<span class="math-inline">\(S_{\text{checkpoint}}\)</span> the size of one full checkpoint (weights and optimizer state), <span class="math-inline">\(S_{\text{data}}\)</span> the prepared
+data, and <span class="math-inline">\(S_{\text{outputs}}\)</span> the logs, traces and reports.</p>
+<p>In words: the volume must hold every full checkpoint you keep at once, plus the data and the run outputs.</p>
+<p>Our main run saved 7 full checkpoints of 89.46 GiB each before the clean-up, which is about 626 GiB.</p>
+<p>The data was 10.6 GB, and the runs folder reached 59 GB: 6.7 GB of outputs and 52 GB of the router study’s 40-step saves.</p>
+<p>So 500 GB would have filled mid-run, and I used 1,200 GB.</p>
+<p><strong>Specific to our machines:</strong> the image does not start an SSH server. Our container’s start command installed and
+started one. Our platform passed my public key into the container as <code>$PUBLIC_KEY</code>; adapt that part to yours.</p>
+<pre class="code" data-lang="bash"><code>bash<span class="w"> </span>-c<span class="w"> </span><span class="s1">'apt update; DEBIAN_FRONTEND=noninteractive apt-get install openssh-server rsync -y; mkdir -p ~/.ssh; cd ~/.ssh; chmod 700 ~/.ssh; echo "$PUBLIC_KEY" &gt;&gt; authorized_keys; chmod 600 authorized_keys; service ssh start; sleep infinity'</span>
+</code></pre>
+<h3 id="step-1-copy-the-repository">Step 1: copy the repository<a aria-hidden="true" class="anchor" href="#step-1-copy-the-repository">#</a></h3>
+<p>From the folder that holds the repository (here called <code>MyModel/</code>), copy it without the local data, virtual
+environment and third-party clones:</p>
+<pre class="code" data-lang="bash"><code>rsync<span class="w"> </span>-az<span class="w"> </span>--no-owner<span class="w"> </span>--no-group<span class="w"> </span>-e<span class="w"> </span><span class="s2">"ssh -p &lt;port&gt; -i ~/.ssh/id_ed25519"</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--exclude<span class="w"> </span>/data<span class="w"> </span>--exclude<span class="w"> </span>/.venv<span class="w"> </span>--exclude<span class="w"> </span>/code/third_party<span class="w"> </span>--exclude<span class="w"> </span>__pycache__<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>MyModel/<span class="w"> </span>root@&lt;host&gt;:/workspace/MyModel/
+</code></pre>
+<p><code>--no-owner --no-group</code> is there because our network volume refused <code>chown</code>, and rsync then exits with code 23.</p>
+<p>A <code>git clone</code> of the repository works as well.</p>
+<h3 id="step-2-log-in-by-hand">Step 2: log in by hand<a aria-hidden="true" class="anchor" href="#step-2-log-in-by-hand">#</a></h3>
+<pre class="code" data-lang="bash"><code><span class="nb">cd</span><span class="w"> </span>/workspace/MyModel
+python<span class="w"> </span>-c<span class="w"> </span><span class="s2">"import wandb, huggingface_hub"</span><span class="w"> </span><span class="m">2</span>&gt;/dev/null<span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nv">PIP_BREAK_SYSTEM_PACKAGES</span><span class="o">=</span><span class="m">1</span><span class="w"> </span>python<span class="w"> </span>-m<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span>-q<span class="w"> </span>wandb<span class="w"> </span>huggingface_hub
+hf<span class="w"> </span>auth<span class="w"> </span>login<span class="w">                      </span><span class="c1"># a READ token for your private dataset</span>
+wandb<span class="w"> </span>login<span class="w">                        </span><span class="c1"># the key, typed here only</span>
+</code></pre>
+<p>No key or token ever goes into a file of the repository. Type both at their prompts.</p>
+<p>To run without W&amp;B, set <code>export WANDB_MODE=offline</code>, as the control run did.</p>
+<h3 id="step-3-run-the-setup-script">Step 3: run the setup script<a aria-hidden="true" class="anchor" href="#step-3-run-the-setup-script">#</a></h3>
+<p>The data lives in a private Hugging Face dataset, which you build yourself (see <a href="/guide/data/">the data guide</a>).
+Point <code>HF_DATASET</code> at your copy:</p>
+<pre class="code" data-lang="bash"><code><span class="nv">HF_DATASET</span><span class="o">=</span>&lt;your-hf-user&gt;/mini-deepseek-v4-data<span class="w"> </span><span class="nv">HF_DATASET_REV</span><span class="o">=</span>&lt;your-dataset-commit&gt;<span class="w"> </span><span class="nv">WORKDIR</span><span class="o">=</span>/workspace<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span><span class="nv">EXPECT_GPUS</span><span class="o">=</span><span class="m">8</span><span class="w"> </span><span class="nv">MIN_FREE_GB</span><span class="o">=</span><span class="m">1000</span><span class="w"> </span>bash<span class="w"> </span>code/scripts/pod_setup.sh<span class="w">      </span><span class="c1"># rehearsal: EXPECT_GPUS=1 MIN_FREE_GB=60</span>
+<span class="nb">source</span><span class="w"> </span>/workspace/env.sh
+mkdir<span class="w"> </span>-p<span class="w"> </span>/workspace/runs<span class="w"> </span>/workspace/ckpt
+</code></pre>
+<p>For the control run on one H100, the script takes no dataset, because the model and data are public:</p>
+<pre class="code" data-lang="bash"><code><span class="nv">CONTROL_ONLY</span><span class="o">=</span><span class="m">1</span><span class="w"> </span><span class="nv">EXPECT_GPUS</span><span class="o">=</span><span class="m">1</span><span class="w"> </span><span class="nv">MIN_FREE_GB</span><span class="o">=</span><span class="m">80</span><span class="w"> </span><span class="nv">WORKDIR</span><span class="o">=</span>/workspace<span class="w"> </span>bash<span class="w"> </span>code/scripts/pod_setup.sh
+</code></pre>
+<p><a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/pod_setup.sh" rel="noopener" target="_blank">code/scripts/pod_setup.sh</a> runs these steps in order and stops at the first
+failure:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Step</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>counts the GPUs, checks they are H100s, and with several GPUs checks NVLink in <code>nvidia-smi topo -m</code></td>
+</tr>
+<tr>
+<td>2</td>
+<td>checks Transformer Engine is 2.9.0 or newer, PyTorch sees a GPU, and flash-attn is 2.7.3 or newer</td>
+</tr>
+<tr>
+<td>3</td>
+<td>installs the packages the image lacks, at the versions of Megatron d6316eb45’s own lock file</td>
+</tr>
+<tr>
+<td>4</td>
+<td>clones Megatron-LM, checks out commit <code>d6316eb45bf1bfbb6f1f848c0b56e55166564d80</code>, applies our patch</td>
+</tr>
+<tr>
+<td>4b</td>
+<td>upgrades NVIDIA Model Optimizer to 0.48.0 without changing torch, Transformer Engine or flash-attn</td>
+</tr>
+<tr>
+<td>4c</td>
+<td>imports every entry point our scripts launch, and checks the inference engine’s optional imports</td>
+</tr>
+<tr>
+<td>5</td>
+<td>clones the MoE handbook’s companion gist (<code>router_watch.py</code>, <code>expert_watch.py</code>) at a pinned commit</td>
+</tr>
+<tr>
+<td>6–7b</td>
+<td>downloads the data and the tokenizer, checks their SHA-256 sums, and re-checks the RL prompts</td>
+</tr>
+<tr>
+<td>8, 8b</td>
+<td>checks free disk; copies the data to RAM when <code>/workspace</code> is network storage</td>
+</tr>
+<tr>
+<td>9</td>
+<td>writes <code>/workspace/env.sh</code> for every launch</td>
+</tr>
+<tr>
+<td>10</td>
+<td>runs <code>check_flags.py --validate</code>: every launch script’s flags through Megatron’s parser, <code>validate_args</code> and <code>TransformerConfig</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>Flash-attn matters because Megatron’s dynamic inference engine, which makes GSPO’s rollouts, asserts it with no
+fallback.
+Its report is <code>/workspace/pod_setup_report.txt</code>. Keep it.</p>
+<p><strong>What our patch changes.</strong> <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/patches/megatron-d6316eb45.patch" rel="noopener" target="_blank">code/patches/megatron-d6316eb45.patch</a>
+touches seven files of Megatron-LM:</p>
+<ul>
+<li><code>rl_utils.py</code> and <code>train_rl.py</code>: GSPO’s sequence-level ratio with a per-answer clip, the correctness filter, and
+per-answer statistics; <code>rl_config.py</code>: their flags;</li>
+<li><code>train_rl.py</code>: detects a 4-bit ModelOpt checkpoint before the model config is built;</li>
+<li><code>sft_tokenizer.py</code>: a pad token for tokenizers without <code>&lt;unk&gt;</code>, such as Llama 3’s, and a refusal of a pad equal to
+the end token;</li>
+<li><code>registry.py</code>: registers our curriculum agent, since Megatron loads only allowlisted agents;</li>
+<li><code>dynamic_engine.py</code>: starts the inference coordinator as a daemon process, so a crashed RL run exits;</li>
+<li><code>wandb_utils.py</code>: the checkpoint hook waits for the tracker file and never stops training.</li>
+</ul>
+<p><strong>What to expect.</strong> On the rehearsal machine, the setup passed on its second run. The only package it changed was
+ModelOpt, 0.45.0 to 0.48.0, and it held 22 packages at their versions.</p>
+<p>On the 8-GPU node it finished in about 9 minutes and ended with “all 24 runs: parser, validate_args and
+TransformerConfig OK (24 configs built)”.
+In control mode, all 26 launch configurations passed.
+Pulling and unpacking the image took about 9 minutes on the one-GPU machine and about 20 minutes on the 8-GPU node.</p>
+<h3 id="step-4-the-environment-of-every-launch">Step 4: the environment of every launch<a aria-hidden="true" class="anchor" href="#step-4-the-environment-of-every-launch">#</a></h3>
+<p>An SSH shell does not see the container’s environment. On our rehearsal machine, the container’s first process had
+114 environment variables and an SSH shell had 12.
+The missing ones included <code>CUDA_HOME</code>, <code>LD_LIBRARY_PATH</code> and <code>TRITON_CUDART_PATH</code>, so Triton could not find <code>cuda.h</code>.
+The setup script copies the container’s environment from <code>/proc/1/environ</code> into <code>/workspace/container_env.sh</code>,
+leaving out anything that looks like a secret. <code>env.sh</code> sources it.</p>
+<p>So start every shell with:</p>
+<pre class="code" data-lang="bash"><code><span class="nb">source</span><span class="w"> </span>/workspace/env.sh
+</code></pre>
+<p><code>env.sh</code> also sets <code>MEGATRON_PATH</code>, <code>GIST_DIR</code>, <code>TOKENIZER_DIR</code>, <code>DATA_DIR</code>, <code>SFT_DIR</code>, <code>CURRICULUM_DIR</code> and
+<code>DATA_CACHE_DIR</code>.
+It does not set <code>MAIN_ROUTER</code>, the router choice <code>common.sh</code> reads for every launch, and <code>common.sh</code> then falls back
+to <code>v4</code>.
+Once you pretrain with quantile balancing, as we did, add <code>export MAIN_ROUTER=qb</code> to <code>/workspace/env.sh</code>. Then every
+later launch, in any shell, routes the way the weights were trained; ours had that line.</p>
+<p><strong>The GPU logger,</strong> for the whole time the machine runs. It samples every GPU every 10 seconds:</p>
+<pre class="code" data-lang="bash"><code>nohup<span class="w"> </span>nvidia-smi<span class="w"> </span>--query-gpu<span class="o">=</span>timestamp,index,utilization.gpu,temperature.gpu,power.draw,memory.used,clocks.sm,ecc.errors.uncorrected.volatile.total<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--format<span class="o">=</span>csv<span class="w"> </span>-l<span class="w"> </span><span class="m">10</span><span class="w"> </span>&gt;<span class="w"> </span>/workspace/gpu.csv<span class="w"> </span><span class="m">2</span>&gt;<span class="p">&amp;</span><span class="m">1</span><span class="w"> </span><span class="p">&amp;</span>
+</code></pre>
+<p><strong>The <code>run</code> helper.</strong> Every training command on the other guide pages goes through it. It gives each run its own
+folder and log, and it stops a run that has gone quiet:</p>
+<pre class="code" data-lang="bash"><code>run<span class="o">()</span><span class="w"> </span><span class="o">{</span><span class="w"> </span><span class="nb">export</span><span class="w"> </span><span class="nv">RUN_NAME</span><span class="o">=</span><span class="nv">$1</span><span class="w"> </span><span class="nv">RUN_DIR</span><span class="o">=</span>/workspace/runs/<span class="nv">$1</span><span class="p">;</span><span class="w"> </span>mkdir<span class="w"> </span>-p<span class="w"> </span><span class="s2">"</span><span class="nv">$RUN_DIR</span><span class="s2">"</span><span class="p">;</span><span class="w"> </span><span class="nb">shift</span>
+<span class="w">        </span>python<span class="w"> </span>-I<span class="w"> </span>code/scripts/stall_guard.py<span class="w"> </span>--log<span class="w"> </span><span class="s2">"</span><span class="nv">$RUN_DIR</span><span class="s2">.log"</span><span class="w"> </span>--watch<span class="w"> </span>/workspace/runs<span class="w"> </span>--<span class="w"> </span><span class="s2">"</span><span class="nv">$@</span><span class="s2">"</span><span class="p">;</span><span class="w"> </span><span class="o">}</span>
+<span class="nv">M</span><span class="o">=</span>code/scripts/megatron
+<span class="nv">RW</span><span class="o">=</span><span class="s2">"--num-experts 64 --ranks 0 1 2 3 4 5 6 7 --expert-map </span><span class="nv">$M</span><span class="s2">/expert_map_ep8.json --pool-ranks"</span><span class="w">   </span><span class="c1"># router_watch.py</span>
+</code></pre>
+<p>If neither the run’s output nor any <code>/workspace/runs/*.log</code> changes for <code>STALL_MIN</code> minutes (default 15), the guard
+stops the run and its children and returns 124.
+It exists because a crashed RL run can hang instead of exiting: one rehearsal run sat for 24 minutes at 0% GPU,
+holding 25.9 GB.
+For a step that is quiet for longer, such as hashing large checkpoints, use <code>STALL_MIN=30 run ...</code>.</p>
+<p>The monitor loop, which checks every alarm threshold every 2 minutes, is on <a href="/guide/monitoring/">the monitoring page</a>.</p>
+<h3 id="step-5-health-checks-on-the-8-gpu-node">Step 5: health checks on the 8-GPU node<a aria-hidden="true" class="anchor" href="#step-5-health-checks-on-the-8-gpu-node">#</a></h3>
+<p>Run both before any training. They take about 5 minutes.</p>
+<p><strong>GPU health.</strong> DCGM is not in the image, so <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/gpu_health_check.py" rel="noopener" target="_blank">code/scripts/gpu_health_check.py</a>
+stands in for <code>dcgmi diag -r 1</code>:</p>
+<pre class="code" data-lang="bash"><code>python<span class="w"> </span>-I<span class="w"> </span>code/scripts/gpu_health_check.py<span class="w"> </span>--expect<span class="w"> </span><span class="m">8</span><span class="w"> </span>--out<span class="w"> </span>/workspace/runs/gpu_health.json<span class="w">   </span><span class="c1"># must exit 0</span>
+</code></pre>
+<p>Per GPU, it reads ECC, retired and remapped pages, NVLink, temperature, power and clocks. It then runs a 20-second
+bf16 matmul burn, and a GPU more than 10% slower than the median fails.</p>
+<p>ECC turned off by the host is a warning, not a failure: a container cannot turn it on.</p>
+<p>Our node passed on the second run. The first failed on one reading: GPU 6’s power peak of 706.3 W, against the 700 W
+limit plus the reading’s 5 W tolerance.
+That was a single one-second reading as the load started; the re-run passed with 0 failures and 0 warnings.</p>
+<p>Everything else read healthy: NVLink NV18 on all 28 GPU pairs with 18 of 18 links up per GPU, ECC on with no errors,
+and a peak of 63 °C.
+The burn’s median was 682.3 TFLOP/s, 69% of the H100’s dense bf16 peak of 989 TFLOP/s, and the slowest GPU was 0.5%
+below it.</p>
+<p><strong>NCCL all-to-all bandwidth,</strong> with nccl-tests pinned at v2.21.1. The image has nvcc and NCCL, so it builds as is; it
+builds for the H100 only (sm_90).</p>
+<pre class="code" data-lang="bash"><code>git<span class="w"> </span>clone<span class="w"> </span>-q<span class="w"> </span>https://github.com/NVIDIA/nccl-tests.git<span class="w"> </span>/workspace/nccl-tests
+git<span class="w"> </span>-C<span class="w"> </span>/workspace/nccl-tests<span class="w"> </span>checkout<span class="w"> </span>-q<span class="w"> </span>--detach<span class="w"> </span>afd59abab774a6a4b492eb344bd0c845a0b7bb4d<span class="w">      </span><span class="c1"># v2.21.1</span>
+make<span class="w"> </span>-C<span class="w"> </span>/workspace/nccl-tests<span class="w"> </span>-j<span class="w"> </span><span class="m">16</span><span class="w"> </span><span class="nv">NVCC_GENCODE</span><span class="o">=</span><span class="s2">"-gencode=arch=compute_90,code=sm_90"</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>&gt;<span class="w"> </span>/workspace/nccl-tests-build.log<span class="w"> </span><span class="m">2</span>&gt;<span class="p">&amp;</span><span class="m">1</span>
+/workspace/nccl-tests/build/alltoall_perf<span class="w"> </span>-b<span class="w"> </span>8M<span class="w"> </span>-e<span class="w"> </span>8G<span class="w"> </span>-f<span class="w"> </span><span class="m">4</span><span class="w"> </span>-g<span class="w"> </span><span class="m">8</span><span class="w"> </span>-c<span class="w"> </span><span class="m">1</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>tee<span class="w"> </span>/workspace/nccl_alltoall.txt
+<span class="nv">NCCL_P2P_DISABLE</span><span class="o">=</span><span class="m">1</span><span class="w"> </span>/workspace/nccl-tests/build/alltoall_perf<span class="w"> </span>-b<span class="w"> </span>8M<span class="w"> </span>-e<span class="w"> </span>2G<span class="w"> </span>-f<span class="w"> </span><span class="m">4</span><span class="w"> </span>-g<span class="w"> </span><span class="m">8</span><span class="w"> </span>-c<span class="w"> </span><span class="m">1</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span><span class="p">|</span><span class="w"> </span>tee<span class="w"> </span>/workspace/nccl_alltoall_p2p_off.txt
+</code></pre>
+<p>Record <code>busbw</code> (the bus bandwidth) by message size, and check that <code>#wrong</code> is 0. The second run turns NVLink off,
+which shows how much slower the experts’ traffic would be without it.
+Our node:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Message size</th>
+<th>NVLink on (out of place / in place)</th>
+<th>NVLink off (<code>NCCL_P2P_DISABLE=1</code>)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>8 MB</td>
+<td>56.1 / 63.1 GB/s</td>
+<td>12.2 / 9.5 GB/s</td>
+</tr>
+<tr>
+<td>128 MB</td>
+<td>286.4 / 288.0 GB/s</td>
+<td>8.6 / 10.1 GB/s</td>
+</tr>
+<tr>
+<td>2 GB</td>
+<td>341.1 / 340.8 GB/s</td>
+<td>11.4 / 11.8 GB/s</td>
+</tr>
+<tr>
+<td>8 GB</td>
+<td>346.2 / 345.3 GB/s</td>
+<td>not run</td>
+</tr>
+</tbody>
+</table></div>
+<p><code>#wrong</code> was 0 at every size in both runs. At 2 GB, NVLink carried about 30 times the all-to-all bandwidth of the
+path without it.</p>
+</section><section class="sec"><div class="kicker">// § 05</div><h2 id="storage-keep-the-training-data-off-network-storage">Storage: keep the training data off network storage<a aria-hidden="true" class="anchor" href="#storage-keep-the-training-data-off-network-storage">#</a></h2>
+<p>Our recipe reads the training data without memory-mapping (<code>--no-mmap-bin-files</code>). Megatron then opens and closes the
+data file for about every document it reads.
+On our network volume each close took about 150 ms, and the 8-GPU dense baseline ran 3× slow with its GPUs idle.</p>
+<p>After the data moved to RAM, the same run took 5.74 s per step instead of 19.15 s.</p>
+<p>The setup script now does this for you. Step 8b checks the file system type of <code>/workspace</code>. On network storage it
+copies the checked data and the dataset-index cache to <code>/dev/shm</code> (RAM), checks the copy, and points <code>env.sh</code> there.</p>
+<p><code>STAGE_DATA=1</code> always copies and <code>STAGE_DATA=0</code> never does.</p>
+<p><strong>Specific to our machines:</strong> <code>/workspace</code> and <code>/dev/shm</code> are the mount points of our container. A container restart
+empties <code>/dev/shm</code>, so run <code>pod_setup.sh</code> again after one.
+Our network volume also refused a folder named <code>aux</code>, a reserved Windows device name. Avoid <code>aux</code>, <code>con</code>, <code>prn</code> and
+<code>nul</code> as run names.</p>
+</section><section class="sec"><div class="kicker">// § 06</div><h2 id="check-that-it-worked">Check that it worked<a aria-hidden="true" class="anchor" href="#check-that-it-worked">#</a></h2>
+<ul>
+<li>The setup report ends with <code>== ready</code>.</li>
+<li><code>gpu_health_check.py</code> exits 0.</li>
+<li>Both NCCL logs show <code>#wrong</code> 0 at every size.</li>
+<li><code>/workspace/env.sh</code> exists, and a new shell that sources it sees the GPUs from Python.</li>
+</ul>
+</section><section class="sec"><div class="kicker">// § 07</div><h2 id="common-problems">Common problems<a aria-hidden="true" class="anchor" href="#common-problems">#</a></h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Symptom</th>
+<th>Cause</th>
+<th>Fix</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>pip refuses to install a package</td>
+<td>the image marks its system Python as externally managed (PEP 668)</td>
+<td>the setup script sets <code>PIP_BREAK_SYSTEM_PACKAGES=1</code></td>
+</tr>
+<tr>
+<td><code>torch.compile</code> fails: Triton cannot find <code>cuda.h</code></td>
+<td>an SSH shell lacks the container’s environment</td>
+<td><code>source /workspace/env.sh</code> in every shell</td>
+</tr>
+<tr>
+<td>“no NVLink between the GPUs” on a node that has it</td>
+<td><code>nvidia-smi topo -m | grep -q</code> under <code>pipefail</code>: grep exits early, nvidia-smi gets SIGPIPE</td>
+<td>fixed in the script: it greps a captured output</td>
+</tr>
+<tr>
+<td>the power check fails at about 706 W</td>
+<td>one one-second reading at the 700 W cap as the burn starts</td>
+<td>re-run the check; a real fault repeats</td>
+</tr>
+<tr>
+<td>training is 3× slow, GPUs idle, processes in state D</td>
+<td>the data is on network storage</td>
+<td>let step 8b stage it in <code>/dev/shm</code></td>
+</tr>
+<tr>
+<td>PyTorch sees no GPU</td>
+<td>the host driver is older than the image’s CUDA</td>
+<td>choose a host with CUDA 13 or newer</td>
+</tr>
+</tbody>
+</table></div>
+<p>Every other problem I met is in <a href="/guide/troubleshooting/">the troubleshooting table</a>.</p>
+</section><section class="sec"><div class="kicker">// § 08</div><h2 id="read-more">Read more<a aria-hidden="true" class="anchor" href="#read-more">#</a></h2>
+<ul>
+<li><a href="/blog/04-training-system/">Part 4: the training system</a> explains the parallel layout this setup serves.</li>
+<li><a href="/blog/05-numerics-and-reproducibility/">Part 5: numerics and reproducibility</a> explains why everything is pinned.</li>
+<li>Code: <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/pod_setup.sh" rel="noopener" target="_blank">code/scripts/pod_setup.sh</a>,
+<a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/day1_setup.sh" rel="noopener" target="_blank">code/scripts/day1_setup.sh</a>,
+<a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/gpu_health_check.py" rel="noopener" target="_blank">code/scripts/gpu_health_check.py</a>,
+<a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/stall_guard.py" rel="noopener" target="_blank">code/scripts/stall_guard.py</a>,
+<a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/patches/megatron-d6316eb45.patch" rel="noopener" target="_blank">code/patches/megatron-d6316eb45.patch</a>,
+<a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/reproducibility/" rel="noopener" target="_blank">code/reproducibility/</a>.</li>
+</ul>
+</section>
+    </article>
+  </div>
+</div>
+
+</main>
+<footer class="footer">
+  <div class="wrap footer-in">
+    <span>© 2026 Prince Osei Aboagye</span>
+    <span class="footer-links"><a href="mailto:prince@cs.utah.edu">Email</a> · <a href="https://github.com/poaboagye">GitHub</a> · <a href="https://scholar.google.com/citations?user=T2ZJ6xYAAAAJ&amp;hl=en">Google Scholar</a> · <a href="https://www.linkedin.com/in/prince-osei-aboagye/">LinkedIn</a> · <a href="https://x.com/kp_aboagye">X</a> · <a href="/feed.xml">RSS</a></span>
+  </div>
+</footer>
+<script src="/js/site.js" defer></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+  onload="document.querySelectorAll('.article').forEach(function(el){renderMathInElement(el,{delimiters:[{left:'\\[',right:'\\]',display:true},{left:'\\(',right:'\\)',display:false}],ignoredTags:['script','noscript','style','textarea','pre','code'],throwOnError:false,strict:'ignore'})})"></script>
+</body>
+</html>

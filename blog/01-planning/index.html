@@ -1,0 +1,465 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Planning the project, and the rules I wrote before the data · Prince Osei Aboagye</title>
+<meta name="description" content="How I scoped a DeepSeek-V4-style mixture-of-experts project, chose its size, fixed decision rules before seeing results, gated the path from a laptop to 8×H100, and kept a lab notebook that survived an audit.">
+<meta name="author" content="Prince Osei Aboagye">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Planning the project, and the rules I wrote before the data">
+<meta property="og:description" content="How I scoped a DeepSeek-V4-style mixture-of-experts project, chose its size, fixed decision rules before seeing results, gated the path from a laptop to 8×H100, and kept a lab notebook that survived an audit.">
+<meta property="og:url" content="https://poaboagye.github.io/blog/01-planning/">
+<meta name="twitter:card" content="summary">
+<link rel="alternate" type="application/rss+xml" title="Prince Osei Aboagye" href="/feed.xml">
+<link rel="icon" href="/img/favicon.svg" type="image/svg+xml">
+<script>
+(function(){ document.documentElement.setAttribute('data-theme','light');return;var t=null;var q=(location.search.match(/[?&]theme=(light|dark)/)||[])[1];try{t=q||localStorage.getItem('theme')}catch(e){t=q||null}
+if(t!=='light'&&t!=='dark'){t=(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light'}
+document.documentElement.setAttribute('data-theme',t)})();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="/css/site.css">
+<link rel="stylesheet" href="/css/pygments.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+</head>
+<body class="post-bg-tm">
+<a class="skip" href="#main">Skip to content</a>
+<header class="topbar">
+  <div class="wrap topbar-in">
+    <a class="brand" href="/">Prince Osei Aboagye</a>
+    <nav class="nav" aria-label="Main">
+      <a href="/blog/" aria-current="page">Blog</a>
+      <a href="/guide/">Guide</a>
+      <a href="/reference/">Reference</a>
+      <a href="/projects/">Projects</a>
+      
+    </nav>
+  </div>
+</header>
+<main id="main">
+
+<div class="wrap post">
+  <a class="back" href="/blog/">← All posts</a>
+  <div class="post-kicker"><span class="sq" aria-hidden="true"></span>Mini DeepSeek V4 / Part 01<span class="dot">·</span>Dec 2026</div>
+  <h1 class="post-title">Planning the project<span class="accent">and the rules I wrote before the data</span></h1>
+  <p class="spoiler"><span class="sp-label">Spoiler:</span> Copy a model shape that has already trained on your hardware, gate every step up in scale, and write each decision rule before its data exists.</p>
+  <div class="byline"><span class="by-author">Prince Osei Aboagye</span><span>December 3, 2026</span><span>~21 min read</span></div>
+  <div class="post-grid">
+    <aside class="toc" aria-label="Contents"><div class="toc-inner">
+      <div class="toc-label">Contents</div>
+      <ol><li class="toc-tldr"><a href="#tldr"><span class="toc-n">–</span><span class="toc-t">TL;DR</span></a></li><li class="toc-learn"><a href="#what-youll-learn"><span class="toc-n">01</span><span class="toc-t">What you’ll learn</span></a></li><li class="toc-body"><a href="#the-goal-and-the-scope"><span class="toc-n">02</span><span class="toc-t">The goal and the scope</span></a></li><li class="toc-body"><a href="#choosing-the-model-size"><span class="toc-n">03</span><span class="toc-t">Choosing the model size</span></a></li><li class="toc-body"><a href="#the-plan-documents-and-how-they-changed"><span class="toc-n">04</span><span class="toc-t">The plan documents, and how they changed</span></a></li><li class="toc-body"><a href="#decision-rules-written-before-the-data"><span class="toc-n">05</span><span class="toc-t">Decision rules written before the data</span></a></li><li class="toc-body"><a href="#from-a-laptop-to-8h100-what-each-step-had-to-prove"><span class="toc-n">06</span><span class="toc-t">From a laptop to 8×H100: what each step had to prove</span></a></li><li class="toc-body"><a href="#keeping-a-lab-notebook"><span class="toc-n">07</span><span class="toc-t">Keeping a lab notebook</span></a></li><li class="toc-body"><a href="#what-an-audit-of-my-own-notes-found"><span class="toc-n">08</span><span class="toc-t">What an audit of my own notes found</span></a></li><li class="toc-run"><a href="#run-it-yourself"><span class="toc-n">09</span><span class="toc-t">Run it yourself</span></a></li><li class="toc-takeaways"><a href="#what-to-take-away"><span class="toc-n">10</span><span class="toc-t">What to take away</span></a></li><li class="toc-references"><a href="#references"><span class="toc-n">–</span><span class="toc-t">References</span></a></li></ol>
+      <div class="toc-series"><span class="sq" aria-hidden="true"></span><a href="/blog/">Mini DeepSeek V4 · 16 parts</a></div>
+    </div></aside>
+    <article class="article">
+      <section class="sec tldr"><h2 id="tldr">TL;DR<a aria-hidden="true" class="anchor" href="#tldr">#</a></h2>
+<p>I set out to train a DeepSeek-V4-style mixture of experts from pretraining to RL, and to know which results to trust. Its shape came from a configuration already trained on the same hardware: 6.86B parameters in total, 1.22B active per token.
+The work climbed from a laptop RTX 3060 (6 GB) to one H100 and then to 8×H100, with a written gate at each step.</p>
+<p>Three rules were fixed before their data, among them the control run’s pass bar of +11.5 points.  An audit of my notebook found about 90 problems, each corrected in place.</p>
+</section><section class="sec learn"><div class="kicker">// § 01</div><h2 id="what-youll-learn">What you’ll learn<a aria-hidden="true" class="anchor" href="#what-youll-learn">#</a></h2>
+<ul>
+<li>How to scope a training project around fixed hardware, and why I copied a tested model shape.</li>
+<li>How to write a decision rule before the data, with three real rules, one of which blocked a result I wanted.</li>
+<li>What a laptop, one GPU and eight GPUs can each prove, and the gate between them.</li>
+<li>How to keep a lab notebook that survives an audit.</li>
+</ul>
+</section><section class="sec"><div class="kicker">// § 02</div><h2 id="the-goal-and-the-scope">The goal and the scope<a aria-hidden="true" class="anchor" href="#the-goal-and-the-scope">#</a></h2>
+<p>One question runs through this series. Can one engineer, starting on a laptop, train a DeepSeek-V4-style mixture of experts end to end, and know which results to trust? A run that finishes but cannot be trusted teaches little.</p>
+<p>A <em>mixture of experts</em> (MoE) is a transformer whose feed-forward layers are split into many small networks, the <em>experts</em>. A <em>router</em> sends each token to a few of them. The model therefore stores far more parameters than it uses for any one token. <a href="/blog/02-the-model/">Part 2</a> explains it from scratch.</p>
+<p>The pipeline has three training stages:</p>
+<ul>
+<li><strong>pretraining:</strong> next-token prediction on web text, here FineWeb-Edu;</li>
+<li><strong>supervised fine-tuning (SFT):</strong> training on worked question–answer pairs, to teach the answer format;</li>
+<li><strong>reinforcement learning (RL):</strong> sampling answers, grading them, and making the good ones more likely, here with GSPO (<a href="/blog/09-rl-grpo-gspo/">Part 9</a>).</li>
+</ul>
+<p>Evaluation, a serving test, distillation and 4-bit training sit around them. The plan ranked every stage before the run. Pretraining, a router study, SFT and GSPO could not be cut; 4-bit training would go first, then distillation.  On the 8×H100 run both were cut, as the order said (<a href="/blog/12-distillation-and-4bit/">Part 12</a>).</p>
+<p>The hardware fixed the rest. It came in three tiers: a laptop RTX 3060 with 6 GB, one H100, and one node of eight H100s joined by NVLink.  The 6.86B-parameter model only ever ran on the eight-GPU node.  Everything before it existed to make that run safe.</p>
+<p>A few working rules held for the whole project:</p>
+<ul>
+<li>measured numbers only, never a forecast stated as a result;</li>
+<li>the GPU run is the main work, and laptop work only makes it safe;</li>
+<li>every reported number is recomputed from the logs;</li>
+<li>if anything slips, the write-up moves, not the run’s quality.</li>
+</ul>
+<p>The schedule gave each day one job and one gate:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Day in the plan</th>
+<th>Job</th>
+<th>Gate at the end of the day</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Wed 25 Nov</td>
+<td>Megatron-LM checked; pretraining data prepared</td>
+<td>Megatron’s verdict known; data ready</td>
+</tr>
+<tr>
+<td>Thu 26 Nov</td>
+<td>Every launch script; the GSPO code; a first step-by-step guide</td>
+<td>Every script tested where the laptop can test it</td>
+</tr>
+<tr>
+<td>Fri 27 Nov</td>
+<td>A rehearsal on one H100</td>
+<td>Go or no-go</td>
+</tr>
+<tr>
+<td>Sat 28 Nov</td>
+<td>The 8×H100 run, one notebook entry per stage</td>
+<td>Every stage measured and saved</td>
+</tr>
+</tbody>
+</table></div>
+<p>Megatron-LM is NVIDIA’s library for training large transformers (<a href="/blog/04-training-system/">Part 4</a>). One more rule moved the calendar: if a day’s work finished early, the next day’s came forward.  The rehearsal ran on 26 November (UTC), and the 8×H100 run started that afternoon and ended early on 27 November.</p>
+<figure class="fig"><div class="fig-card"><svg aria-label="Three stages from left to right: a laptop RTX 3060 with MiniMind models, one H100 with shrunk models, and one 8×H100 node with the full 6.86B-parameter model, each followed by the gate it had to pass." height="352" role="img" viewbox="0 0 792 352" width="792" xmlns="http://www.w3.org/2000/svg"><text class="ch-title" font-size="21" x="0" y="30">Three steps, one gate between each</text><text font-size="13.5" x="0" y="52">Hardware, models and dates of each step, and the gate it had to pass. A diagram.</text><g transform="translate(16,0)"><rect class="box" height="112" rx="4" stroke-width="1.2" width="224" x="0" y="92"></rect><text font-size="12.5" text-anchor="middle" x="112.0" y="112">23–25 Nov</text><text class="ch-strong" font-size="14.5" font-weight="700" text-anchor="middle" x="112.0" y="148.8">Laptop RTX 3060 (6 GB)</text><text class="ch-strong" font-size="13" text-anchor="middle" x="112.0" y="166.9">MiniMind models:</text><text class="ch-strong" font-size="13" text-anchor="middle" x="112.0" y="183.8">64M dense, 198M MoE</text><circle class="badge" cx="2" cy="94" r="11"></circle><text class="badge-t" font-size="12.5" text-anchor="middle" x="2" y="98.5">1</text><line class="arrow" stroke-width="1.4" x1="112.0" x2="112.0" y1="204" y2="242"></line><polygon class="arrow-head" points="112.0,242.0 108.5,234.8 115.5,234.8"></polygon><rect class="box-outline" height="92" rx="4" stroke-width="1.2" width="224" x="0" y="242"></rect><text font-size="12.5" text-anchor="middle" x="112.0" y="262">the gate</text><text class="ch-strong" font-size="13" text-anchor="middle" x="112.0" y="289.9">first-update ratio exactly 1;</text><text class="ch-strong" font-size="13" text-anchor="middle" x="112.0" y="306.8">GSPO learns on held-out</text><text class="ch-strong" font-size="13" text-anchor="middle" x="112.0" y="323.7">problems</text><polyline class="arrow" fill="none" points="224,288.0 246.0,288.0 246.0,148.0 268,148.0" stroke-width="1.4"></polyline><polygon class="arrow-head" points="268.0,148.0 260.8,151.5 260.8,144.5"></polygon><text class="" font-size="12.5" font-weight="400" text-anchor="start" x="252.0" y="228">pass</text><rect class="box" height="112" rx="4" stroke-width="1.2" width="224" x="268" y="92"></rect><text font-size="12.5" text-anchor="middle" x="380.0" y="112">26 Nov</text><text class="ch-strong" font-size="14.5" font-weight="700" text-anchor="middle" x="380.0" y="148.8">One H100</text><text class="ch-strong" font-size="13" text-anchor="middle" x="380.0" y="166.9">shrunk models: 2 layers,</text><text class="ch-strong" font-size="13" text-anchor="middle" x="380.0" y="183.8">hidden 512, 8 experts, top-2</text><circle class="badge" cx="270" cy="94" r="11"></circle><text class="badge-t" font-size="12.5" text-anchor="middle" x="270" y="98.5">2</text><line class="arrow" stroke-width="1.4" x1="380.0" x2="380.0" y1="204" y2="242"></line><polygon class="arrow-head" points="380.0,242.0 376.5,234.8 383.5,234.8"></polygon><rect class="box-outline" height="92" rx="4" stroke-width="1.2" width="224" x="268" y="242"></rect><text font-size="12.5" text-anchor="middle" x="380.0" y="262">the gate</text><text class="ch-strong" font-size="13" text-anchor="middle" x="380.0" y="289.9">readiness report: every stage</text><text class="ch-strong" font-size="13" text-anchor="middle" x="380.0" y="306.8">end to end, 442 tests,</text><text class="ch-strong" font-size="13" text-anchor="middle" x="380.0" y="323.7">281 metrics with a producer</text><polyline class="arrow" fill="none" points="492,288.0 514.0,288.0 514.0,148.0 536,148.0" stroke-width="1.4"></polyline><polygon class="arrow-head" points="536.0,148.0 528.8,151.5 528.8,144.5"></polygon><text class="" font-size="12.5" font-weight="400" text-anchor="start" x="520.0" y="228">pass</text><rect class="box-shadow" height="112" rx="4" stroke-width="2" width="224" x="526" y="82"></rect><rect class="box-shadow" height="112" rx="4" stroke-width="2" width="224" x="531" y="87"></rect><rect class="box" height="112" rx="4" stroke-width="1.2" width="224" x="536" y="92"></rect><text font-size="12.5" text-anchor="middle" x="648.0" y="112">26–27 Nov</text><text class="ch-strong" font-size="14.5" font-weight="700" text-anchor="middle" x="648.0" y="148.8">8×H100, one node</text><text class="ch-strong" font-size="13" text-anchor="middle" x="648.0" y="166.9">the full model:</text><text class="ch-strong" font-size="13" text-anchor="middle" x="648.0" y="183.8">6.86B total, 1.22B active</text><circle class="badge" cx="538" cy="94" r="11"></circle><text class="badge-t" font-size="12.5" text-anchor="middle" x="538" y="98.5">3</text><line class="arrow" stroke-width="1.4" x1="648.0" x2="648.0" y1="204" y2="242"></line><polygon class="arrow-head" points="648.0,242.0 644.5,234.8 651.5,234.8"></polygon><rect class="box-outline" height="92" rx="4" stroke-width="1.2" width="224" x="536" y="242"></rect><text font-size="12.5" text-anchor="middle" x="648.0" y="262">the gate</text><text class="ch-strong" font-size="13" text-anchor="middle" x="648.0" y="298.4">written checks</text><text class="ch-strong" font-size="13" text-anchor="middle" x="648.0" y="315.2">before every stage</text></g></svg></div><figcaption><span class="fig-no">Figure 1.</span> the project climbed in three steps, with a written gate before each next step. A diagram; dates and models from the lab notebook (<a href="/reference/results/">Results</a>).</figcaption></figure>
+</section><section class="sec"><div class="kicker">// § 03</div><h2 id="choosing-the-model-size">Choosing the model size<a aria-hidden="true" class="anchor" href="#choosing-the-model-size">#</a></h2>
+<p>I did not design the model’s shape. I copied one. The rule dates from the project’s first day: “Never use an untested hyperparameter configuration in a comparison study. Use what worked.”</p>
+<p>The configuration came from Hugging Face’s <em>Ultimate MoE Training Handbook</em> [1]. Its second chapter trains a small MoE on one node of eight 80 GB GPUs, with a launch script the authors had run.  The model has 16 layers, a hidden size of 2,048, and 64 experts per layer with 8 chosen per token.  It holds 6.86B parameters, 1.22B of them active per token.</p>
+<p>Copying it bought three things:</p>
+<ul>
+<li><strong>It fits.</strong> The handbook had trained this exact shape on 8×H100.</li>
+<li><strong>It has reference numbers.</strong> The handbook measured 149 TFLOP/s per GPU with perfectly even routing, and 125 with its tested router.</li>
+<li><strong>It has a clean control.</strong> Eight experts 1,024 wide match one dense layer 8,192 wide, so a dense twin does the same feed-forward work.</li>
+</ul>
+<p>DeepSeek V4’s changes went on top as flags: its router scores, a normalization of queries and keys, and a clamp inside each expert. <a href="/blog/02-the-model/">Part 2</a> gives the architecture and its parameter arithmetic.</p>
+<h3 id="how-many-tokens">How many tokens?<a aria-hidden="true" class="anchor" href="#how-many-tokens">#</a></h3>
+<p>I prepared 2.60B tokens of FineWeb-Edu: 634,880 sequences of 4,096 tokens, or 1,240 steps of 512 sequences.  That is few for this model. A rule of thumb from the Chinchilla study [3] sets the compute-optimal amount of data at about 20 tokens per parameter:</p>
+<div class="math-display">\[D_{\text{opt}} \approx 20\,N \tag{1}\]</div>
+<p>where <span class="math-inline">\(D_{\text{opt}}\)</span> is the number of training tokens and <span class="math-inline">\(N\)</span> the number of parameters. For an MoE I take the active count, $N = 1.22$B, the smaller target.  In words: for the lowest loss at a fixed amount of compute, a model should see about 20 tokens for every parameter.</p>
+<p>Eq. 1 asks for about 24B tokens, so 2.60B is about a tenth.  The plan wrote the consequence down in advance: GSM8K accuracy might be about 0% even after SFT.  RL learns by comparing right and wrong answers, so a model with no right answers gives it nothing. So the plan put RL on a curriculum of easier problems, with GSM8K held out as a test; in the main run GSPO trained on its medium tier, the ASDiv and SVAMP word problems.</p>
+<h3 id="the-plan-graded-against-the-run">The plan, graded against the run<a aria-hidden="true" class="anchor" href="#the-plan-graded-against-the-run">#</a></h3>
+<p>Numbers written before a run can be graded after it. One of them is MFU, <em>model FLOPs utilization</em>, the share of the GPUs’ peak arithmetic that the model’s own math uses:</p>
+<div class="math-display">\[\mathrm{MFU} = \frac{6\,N_{\text{active}}\,B_{\text{tok}}}{n_{\text{GPU}}\,F_{\text{peak}}\,t_{\text{step}}} \tag{2}\]</div>
+<p>where <span class="math-inline">\(6N_{\text{active}}\)</span> estimates training FLOPs per token, 2 for the forward pass and 4 for the backward. <span class="math-inline">\(B_{\text{tok}} = 512 \times 4{,}096 = 2{,}097{,}152\)</span> tokens per step, <span class="math-inline">\(n_{\text{GPU}} = 8\)</span>, <span class="math-inline">\(F_{\text{peak}} = 989.5\)</span> TFLOP/s (an H100’s bf16 peak), and <span class="math-inline">\(t_{\text{step}}\)</span> is the step time.  In words: the share of the hardware’s arithmetic spent on useful model math, leaving out attention’s own FLOPs.</p>
+<p>The measured median step of 10.93 s gives 17.7%.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Quantity</th>
+<th>Written in the plan</th>
+<th>Measured on 8×H100</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Pretraining time, 2.60B tokens</td>
+<td>5.2–6.5 h, from the handbook’s 0.4–0.5B tokens per hour</td>
+<td>4.09 h</td>
+</tr>
+<tr>
+<td>Steps completed</td>
+<td>1,240</td>
+<td>1,240 (100%)</td>
+</tr>
+<tr>
+<td>MFU, Eq. 2</td>
+<td>13–15%, the handbook’s range</td>
+<td>17.7%</td>
+</tr>
+<tr>
+<td>Memory per GPU</td>
+<td>Fits in 80 GB: ~18 GB of weights, gradients and optimizer state, plus activations</td>
+<td>58.8 GiB peak allocated (router study)</td>
+</tr>
+<tr>
+<td>GSM8K after SFT</td>
+<td>Possibly about 0%</td>
+<td>2.0%, greedy</td>
+</tr>
+</tbody>
+</table></div>
+<p>Two guards stood behind the time estimate. A time cap was written down before the run, and Megatron’s own time limit would save and stop the job 15 minutes after it.  Neither fired: pretraining ended on schedule at step 1,240.</p>
+<p>One proposal failed the check: a dense first layer, like DeepSeek-V3’s first three. The draft’s flag for it does not exist in Megatron. The change would also have made the model about 6.51B parameters and left the tested shape.  Every layer stayed MoE.</p>
+</section><section class="sec"><div class="kicker">// § 04</div><h2 id="the-plan-documents-and-how-they-changed">The plan documents, and how they changed<a aria-hidden="true" class="anchor" href="#the-plan-documents-and-how-they-changed">#</a></h2>
+<p>The plan was a chain of dated revisions, each saying what changed and why.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Date (2026)</th>
+<th>Document</th>
+<th>What changed</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Before 23 Nov</td>
+<td>Original plan</td>
+<td>8×A100; pretraining, SFT, 8-bit QAT, GRPO, distillation; targets such as “GSM8K 0 → 35%” with no source</td>
+</tr>
+<tr>
+<td>23 Nov</td>
+<td>Plan review</td>
+<td>8×H100; RL on an arithmetic curriculum, GSM8K held out; a dense student for distillation; 4-bit QAT; an NVLink-off test instead of a second node; a one-H100 rehearsal; measured numbers only</td>
+</tr>
+<tr>
+<td>23 Nov</td>
+<td>Plan of record</td>
+<td>V4’s router for the main run; GSPO instead of GRPO</td>
+</tr>
+<tr>
+<td>25 Nov</td>
+<td>Agreed plan</td>
+<td>Every decision in one file; 21 open decisions, each with a recommendation</td>
+</tr>
+<tr>
+<td>25 Nov</td>
+<td>Execution spec v2</td>
+<td>Checked line by line against Megatron’s source; 925 lines changed</td>
+</tr>
+<tr>
+<td>26 Nov</td>
+<td>Execution spec v3</td>
+<td>The rehearsal’s fixes and a metrics audit</td>
+</tr>
+<tr>
+<td>30 Nov</td>
+<td>Control-run plan</td>
+<td>A pass bar for the RL pipeline, fixed before any data</td>
+</tr>
+</tbody>
+</table></div>
+<figure class="fig"><div class="fig-card"><svg aria-label="A timeline from the original plan to the control run: each plan document is a box with its date and main change, and the 8×H100 run and the control run are bars from start to end." height="500" role="img" viewbox="0 0 760 500" width="760" xmlns="http://www.w3.org/2000/svg"><text class="ch-title" font-size="21" x="0" y="30">The plan changed in writing, with a date and a reason</text><text font-size="13.5" x="0" y="52">Each plan document and the two runs, by date (UTC). A diagram; no measured data.</text><rect class="box" height="12" width="16" x="0" y="69"></rect><text class="ch-strong" font-size="13" x="24" y="80">plan document</text><rect class="s1" height="12" width="16" x="143.60000000000002" y="69"></rect><text class="ch-strong" font-size="13" x="167.60000000000002" y="80">run, from start to end</text><text font-size="13" text-anchor="middle" x="52.4" y="486.0">earlier</text><text font-size="13" text-anchor="middle" x="125.2" y="486.0">23 Nov</text><text font-size="13" text-anchor="middle" x="270.8" y="486.0">25</text><text font-size="13" text-anchor="middle" x="343.6" y="486.0">26</text><text font-size="13" text-anchor="middle" x="416.4" y="486.0">27</text><text font-size="13" text-anchor="middle" x="634.8" y="486.0">30</text><text font-size="13" text-anchor="middle" x="707.6" y="486.0">1 Dec</text><line class="ch-axis" stroke-width="1" x1="16.0" x2="744.0" y1="464.0" y2="464.0"></line><line class="ch-grid" stroke-width="1" x1="16.0" x2="16.0" y1="96.0" y2="464.0"></line><line class="ch-grid" stroke-width="1" x1="88.8" x2="88.8" y1="96.0" y2="464.0"></line><line class="ch-grid" stroke-width="1" x1="161.6" x2="161.6" y1="96.0" y2="464.0"></line><line class="ch-grid" stroke-width="1" x1="234.4" x2="234.4" y1="96.0" y2="464.0"></line><line class="ch-grid" stroke-width="1" x1="307.2" x2="307.2" y1="96.0" y2="464.0"></line><line class="ch-grid" stroke-width="1" x1="380.0" x2="380.0" y1="96.0" y2="464.0"></line><line class="ch-grid" stroke-width="1" x1="452.8" x2="452.8" y1="96.0" y2="464.0"></line><line class="ch-grid" stroke-width="1" x1="525.6" x2="525.6" y1="96.0" y2="464.0"></line><line class="ch-grid" stroke-width="1" x1="598.4" x2="598.4" y1="96.0" y2="464.0"></line><line class="ch-grid" stroke-width="1" x1="671.2" x2="671.2" y1="96.0" y2="464.0"></line><line class="ch-grid" stroke-width="1" x1="744.0" x2="744.0" y1="96.0" y2="464.0"></line><circle class="s3" cx="52.4" cy="116.4" r="5"></circle><rect class="box" height="36" rx="4" stroke-width="1" width="278.4" x="66.4" y="98.4"></rect><text class="ch-strong" font-size="13" x="76.4" y="113.4"><tspan font-weight="700">Original plan</tspan> · earlier</text><text class="ch-strong" font-size="12.5" x="76.4" y="129.4">8×A100 and GRPO; targets with no source</text><circle class="s3" cx="125.2" cy="157.3" r="5"></circle><rect class="box" height="36" rx="4" stroke-width="1" width="285.0" x="139.2" y="139.3"></rect><text class="ch-strong" font-size="13" x="149.2" y="154.3"><tspan font-weight="700">Plan review</tspan> · 23 Nov</text><text class="ch-strong" font-size="12.5" x="149.2" y="170.3">8×H100; RL on arithmetic, GSM8K held out</text><circle class="s3" cx="125.2" cy="198.2" r="5"></circle><rect class="box" height="36" rx="4" stroke-width="1" width="238.6" x="139.2" y="180.2"></rect><text class="ch-strong" font-size="13" x="149.2" y="195.2"><tspan font-weight="700">Plan of record</tspan> · 23 Nov</text><text class="ch-strong" font-size="12.5" x="149.2" y="211.2">V4's router; GSPO instead of GRPO</text><circle class="s3" cx="270.8" cy="239.1" r="5"></circle><rect class="box" height="36" rx="4" stroke-width="1" width="318.1" x="284.8" y="221.1"></rect><text class="ch-strong" font-size="13" x="294.8" y="236.1"><tspan font-weight="700">Agreed plan</tspan> · 25 Nov</text><text class="ch-strong" font-size="12.5" x="294.8" y="252.1">every decision in one file; 21 open decisions</text><circle class="s3" cx="270.8" cy="280.0" r="5"></circle><rect class="box" height="36" rx="4" stroke-width="1" width="364.5" x="284.8" y="262.0"></rect><text class="ch-strong" font-size="13" x="294.8" y="277.0"><tspan font-weight="700">Execution spec v2</tspan> · 25 Nov</text><text class="ch-strong" font-size="12.5" x="294.8" y="293.0">checked against Megatron's source; 925 lines changed</text><circle class="s3" cx="343.6" cy="320.9" r="5"></circle><rect class="box" height="36" rx="4" stroke-width="1" width="271.8" x="357.6" y="302.9"></rect><text class="ch-strong" font-size="13" x="367.6" y="317.9"><tspan font-weight="700">Execution spec v3</tspan> · 26 Nov</text><text class="ch-strong" font-size="12.5" x="367.6" y="333.9">the rehearsal's fixes; a metrics audit</text><rect class="s1" height="12" rx="2" width="43.1" x="351.7" y="355.8"></rect><rect class="box-outline" height="36" rx="4" stroke-width="1" width="278.4" x="402.9" y="343.8"></rect><text class="ch-strong" font-size="13" x="412.9" y="358.8"><tspan font-weight="700">8×H100 run</tspan> · 26–27 Nov</text><text class="ch-strong" font-size="12.5" x="412.9" y="374.8">the full model: pretraining, SFT and RL</text><circle class="s3" cx="634.8" cy="402.7" r="5"></circle><rect class="box" height="36" rx="4" stroke-width="1" width="238.6" x="382.2" y="384.7"></rect><text class="ch-strong" font-size="13" x="392.2" y="399.7"><tspan font-weight="700">Control-run plan</tspan> · 30 Nov</text><text class="ch-strong" font-size="12.5" x="392.2" y="415.7">a pass bar, fixed before any data</text><rect class="s1" height="12" rx="2" width="12.4" x="681.7" y="437.6"></rect><rect class="box-outline" height="36" rx="4" stroke-width="1" width="251.9" x="421.8" y="425.6"></rect><text class="ch-strong" font-size="13" x="431.8" y="440.6"><tspan font-weight="700">Control run</tspan> · 1 Dec</text><text class="ch-strong" font-size="12.5" x="431.8" y="456.6">my RL pipeline on Qwen2.5-Math-1.5B</text></svg></div><figcaption><span class="fig-no">Figure 2.</span> the plan changed in writing, with a date and a reason at each step. Each document’s date and main change, and the two runs from start to end (UTC). A diagram; dates from the plan documents and the lab notebook (<a href="/reference/results/">Results</a>).</figcaption></figure>
+<p><strong>The router.</strong> The review had leaned towards the handbook’s tested softmax router, which converts to a standard Hugging Face model class.  I chose V4’s router, since without it the model would not be V4-style at all.  The trade-off was known: RL would run inside Megatron, because no standard inference engine could load the model as is.  <a href="/blog/10-rl-system/">Part 10</a> returns to that choice.</p>
+<p><strong>The execution spec.</strong> It was meant to hold every parameter, threshold and abort rule in one place. I checked all 1,392 lines of version 1 against Megatron’s source at the pinned commit, our code and our notes.  Five findings would have broken or changed the run, four from that check and one found while writing version 2:</p>
+<ul>
+<li>Its flag block left out the tested model flags. Megatron’s defaults would have built LayerNorm, dropout 0.1, no SwiGLU, learned positions and RoPE base 10,000.</li>
+<li>One of its flags does not exist in Megatron, so the launch would have failed.</li>
+<li>Its data flag would have split the training file again and ignored the validation file.</li>
+<li>Its study runs shared one checkpoint folder: each would have written about 110 GB and resumed from the last one’s weights.</li>
+<li>Its pretraining time, 3.5 h, did not fit its tokens; the handbook’s rate gives 5.2–6.5 h.</li>
+</ul>
+<p>Version 2 differs from version 1 in 925 lines.  Version 3 added the rehearsal’s fixes: 7 problems that would have stopped a stage, 4 that would have lost metrics.  The lesson I kept: “Reading the code behind a flag found a bug that reading the document line by line did not.”</p>
+<p>The oldest build documents had a worse problem. They described results in the past tense before any run, such as “GSM8K went from 0% to 35%”.  I listed every such line so that none could leak into a write-up.</p>
+</section><section class="sec"><div class="kicker">// § 05</div><h2 id="decision-rules-written-before-the-data">Decision rules written before the data<a aria-hidden="true" class="anchor" href="#decision-rules-written-before-the-data">#</a></h2>
+<p>A <em>decision rule</em> says, before the data exist, which result leads to which action. Without one, it is easy to read a result the way you hoped. With one, the data decide.</p>
+<p>Plan entries carried predictions, each with a confidence and, from the second day, a one-line reason.  They went into git before the run. From 24 November, a guard script refused to start a run while the notebook had uncommitted changes.  In-run decisions could use only development splits, never a test set.</p>
+<h3 id="rule-1-the-laptops-held-out-test">Rule 1: the laptop’s held-out test<a aria-hidden="true" class="anchor" href="#rule-1-the-laptops-held-out-test">#</a></h3>
+<p>On the laptop I trained MiniMind, a 64M-parameter model, with GSPO for 300 steps.  Before the run I wrote down how I would decide whether it had learned. Each of 200 <em>held-out</em> problems, never used in training, got 8 sampled answers at step 0 and at step 300:</p>
+<div class="math-display">\[\bar{\Delta} = \frac{1}{200}\sum_{j=1}^{200}\left(a_j^{(300)} - a_j^{(0)}\right), \qquad \text{claim learning} \iff \bar{\Delta}_{\text{low}} &gt; 0 \tag{3}\]</div>
+<p>where <span class="math-inline">\(a_j^{(t)}\)</span> is the share of problem <span class="math-inline">\(j\)</span>’s 8 answers that are correct at step <span class="math-inline">\(t\)</span>. <span class="math-inline">\(\bar{\Delta}_{\text{low}}\)</span> is the lower end of a 95% bootstrap interval, from 10,000 resamples of the 200 problems.  In words: claim learning only if even the pessimistic end of the interval is above zero.</p>
+<p>A safety rule came with it. If the typical answer fell below 20 tokens, later results would not count.  It fired at step 18, before the first evaluation.  The test compared step 0 with step 0: no learning claim.</p>
+<p>That hurt, because accuracy had moved. Counted anyway, it rose from 0.81% to 3.81%, a gain of 3.0 points, with an interval of [+1.375, +4.875].  But the rule was fixed in advance, so its verdict stood.  The fault was the rule’s: “57 + 10 equals 67” is a complete answer of 8 tokens.</p>
+<p>Before the next run, I dropped the safety rule, since a broken model fails the test on its own.  A run with a new seed then passed: +4.37 points, [+2.44, +6.50].  An audit added two caveats. The claim depends on dropping the rule, and the grader reads only the final number, so the honest name is “final-answer accuracy”.</p>
+<p>With the sampler later fixed, GSPO raised held-out final-answer accuracy in 3 of 3 seeds: +5.06, +5.06 and +4.62 points.  The lesson: measure what normal output looks like before writing a threshold into a rule.</p>
+<h3 id="rule-2-the-router-on-the-8h100-run">Rule 2: the router on the 8×H100 run<a aria-hidden="true" class="anchor" href="#rule-2-the-router-on-the-8h100-run">#</a></h3>
+<p>The plan’s abort rules were written on 25 November, the day before the run.  After a 40-step test, the V4 router had to be healthy: no dead expert (one that receives no tokens), and its load imbalance under a threshold.  If both routers failed, the rule said abort.</p>
+<p>Load imbalance is measured by MaxVio, defined in <a href="/blog/02-the-model/">Part 2</a>. It is 0 for an even load, and 7 when every token picks the same 8 of 64 experts.  Within 10 steps, the V4 router and the handbook’s auxiliary-loss router both hit 7.0 in all 16 layers.</p>
+<p>A first fix, a bias updating ten times faster, was already running. I wrote the next rule at 17:00 UTC, before its step-20 to step-40 counts, and numbered its middle branch at 17:03:</p>
+<div class="math-display">\[\text{main-run router} =
+\begin{cases}
+\text{V4, bias rate } 10^{-2} &amp; \text{if } \overline{M}_{40} \le 2,\\[2pt]
+\text{V4, bias rate } 10^{-2}\text{, re-checked at step 200} &amp; \text{if } \overline{M}_{40} \le 5.5 \text{ and } n_{&lt;7} \ge 8,\\[2pt]
+\text{test V4's scores with quantile balancing} &amp; \text{otherwise.}
+\end{cases} \tag{4}\]</div>
+<p>where <span class="math-inline">\(\overline{M}_{40}\)</span> is the MaxVio at step 40, averaged over the 16 layers, and <span class="math-inline">\(n_{&lt;7}\)</span> the number of layers below 7.0.  In words: keep V4’s router if the faster bias clearly works, and otherwise test one alternative named in advance.</p>
+<p>The faster bias read 7.000 at step 40, so the third branch applied.  The quantile-balancing run reached 5.186, with 15 of 16 layers below 7.0 and its loss within 0.2 of the auxiliary-loss run’s.  Its own reading, also written first, called that clearly falling, so it became the main run’s router.  At step 200 its MaxVio was 0.44, far inside the re-check’s limit of 2 (<a href="/blog/06-pretraining/">Part 6</a>).</p>
+<p>This rule had a flaw too. The 40-step health bar was set too early for this recipe.  The handbook’s own 120-step comparison shows every router starting collapsed; all but the sign-rule bias at 1e-3 recover over about 100 steps, while that one stays flat.</p>
+<h3 id="rule-3-the-control-runs-pass-bar">Rule 3: the control run’s pass bar<a aria-hidden="true" class="anchor" href="#rule-3-the-control-runs-pass-bar">#</a></h3>
+<p>GSPO gained little on my model, while PocketRL [5], a similar RL recipe on Qwen’s math models, gained far more.  Was my model to blame, or my RL code? On 30 November, before any of it ran, I fixed the test.  My pipeline would run unchanged on PocketRL’s base model, Qwen2.5-Math-1.5B, against their full-Adam arm.</p>
+<p>The measure is avg@8 on MATH-500: the share of 8 sampled answers per problem that are correct, averaged over 500 problems.</p>
+<div class="math-display">\[\Delta_{50} = \text{avg@8}_{\,\text{update }50} - \text{avg@8}_{\,\text{base}}, \qquad
+\text{verdict} =
+\begin{cases}
+\text{the pipeline works} &amp; \text{if } \Delta_{50} \ge 11.5,\\[2pt]
+\text{the pipeline loses something} &amp; \text{if } \Delta_{50} \le 5.75,\\[2pt]
+\text{continue to update 100} &amp; \text{otherwise.}
+\end{cases} \tag{5}\]</div>
+<p>where <span class="math-inline">\(\Delta_{50}\)</span> is in percentage points. PocketRL’s arm gained about 23 points by update 50, read off their figure; 11.5 is half of that, and 5.75 a quarter.  In words: reach half the published gain and the pipeline works; a quarter or less, and it is losing something.</p>
+<p>A simpler 10-point rule was considered and rejected.  The result was +19.65 points, with a paired t of 17.3.  <a href="/blog/14-control-run/">Part 14</a> tells that run in full.</p>
+<figure class="fig"><div class="fig-card"><svg aria-label="A number line of the MATH-500 avg@8 gain at update 50, shaded into three regions at 5.75 and 11.5 points, with the measured +19.65 points and its 95% interval marked, and PocketRL's gain of about 23 points as an open circle." height="330" role="img" viewbox="0 0 760 330" width="760" xmlns="http://www.w3.org/2000/svg"><text class="ch-title" font-size="21" x="0" y="30">The pass bar, written before the run, and where the result landed</text><text font-size="13.5" x="0" y="52">MATH-500 avg@8 gain at update 50 over the base model; Qwen2.5-Math-1.5B, one H100</text><circle class="s1" cx="5" cy="75.5" r="4.6"></circle><text class="ch-strong" font-size="13" x="16" y="80">my RL pipeline, with its 95% interval</text><circle class="s2 open" cx="313.40000000000003" cy="75.5" r="4.6" stroke-width="2"></circle><text class="ch-strong" font-size="13" x="324.40000000000003" y="80">PocketRL Dense, ≈ +23 (read off their Fig. 4a)</text><text font-size="13" text-anchor="middle" x="24.0" y="294.0">0</text><text font-size="13" text-anchor="middle" x="166.4" y="294.0">+5</text><text font-size="13" text-anchor="middle" x="308.8" y="294.0">+10</text><text font-size="13" text-anchor="middle" x="451.2" y="294.0">+15</text><text font-size="13" text-anchor="middle" x="593.6" y="294.0">+20</text><text font-size="13" text-anchor="middle" x="736.0" y="294.0">+25</text><line class="ch-axis" stroke-width="1" x1="24.0" x2="736.0" y1="272.0" y2="272.0"></line><text class="ch-strong" font-size="13.5" text-anchor="middle" x="380.0" y="318.0">gain in percentage points</text><rect class="box-grey" height="176.0" width="163.8" x="24.0" y="96.0"></rect><text class="ch-strong" font-size="13" text-anchor="middle" x="105.9" y="117.0">the pipeline</text><text class="ch-strong" font-size="13" text-anchor="middle" x="105.9" y="133.0">loses something</text><rect class="box-yellow" height="176.0" width="163.8" x="187.8" y="96.0"></rect><text class="ch-strong" font-size="13" text-anchor="middle" x="269.6" y="117.0">continue to</text><text class="ch-strong" font-size="13" text-anchor="middle" x="269.6" y="133.0">update 100</text><rect class="box" height="176.0" width="384.5" x="351.5" y="96.0"></rect><text class="ch-strong" font-size="13" text-anchor="middle" x="543.8" y="117.0">the pipeline works</text><line class="s0" stroke-dasharray="5 5" stroke-width="1.3" x1="187.8" x2="187.8" y1="96.0" y2="272.0"></line><text class="ch-strong" font-size="13" font-weight="700" x="194.8" y="245.0">5.75</text><text class="ch-strong" font-size="12.5" x="194.8" y="262.0">a quarter of ≈23</text><line class="s0" stroke-dasharray="5 5" stroke-width="1.3" x1="351.5" x2="351.5" y1="96.0" y2="272.0"></line><text class="ch-strong" font-size="13" font-weight="700" x="358.5" y="245.0">11.5</text><text class="ch-strong" font-size="12.5" x="358.5" y="262.0">half of ≈23</text><line class="s1" stroke-width="2" x1="519.6" x2="648.4" y1="189.3" y2="189.3"></line><line class="s1" stroke-width="2" x1="519.6" x2="519.6" y1="182.3" y2="196.3"></line><line class="s1" stroke-width="2" x1="648.4" x2="648.4" y1="182.3" y2="196.3"></line><circle class="s1" cx="583.6" cy="189.3" r="6.5"></circle><text class="ch-strong" font-size="14" font-weight="700" text-anchor="middle" x="583.6" y="174.3">+19.65</text><text class="ch-strong" font-size="12.5" text-anchor="middle" x="583.6" y="215.3">95% interval +17.40 to +21.93</text><circle class="s2 open" cx="679.0" cy="189.3" r="6" stroke-width="2"></circle><text class="ch-strong" font-size="13" text-anchor="middle" x="679.0" y="174.3">≈ +23</text></svg></div><figcaption><span class="fig-no">Figure 3.</span> the pass bar, written before the run, and the result well inside “the pipeline works”. Gain in percentage points with its 95% bootstrap interval; the open circle is PocketRL’s ≈23-point gain, read off their figure. Source: the control run’s update-50 analysis (<a href="/reference/results/">all results</a>).</figcaption></figure>
+<p>Smaller rules worked the same way. The SFT checkpoint was the one with the lowest validation loss across both SFT runs, a rule fixed before the data; it chose step 175.  Pretraining’s end checks, written before the run ended, passed.</p>
+</section><section class="sec"><div class="kicker">// § 06</div><h2 id="from-a-laptop-to-8h100-what-each-step-had-to-prove">From a laptop to 8×H100: what each step had to prove<a aria-hidden="true" class="anchor" href="#from-a-laptop-to-8h100-what-each-step-had-to-prove">#</a></h2>
+<p>A single jump in scale hides bugs until they are hardest to find. I went in three steps. Each had a gate: a written list of what it had to show before the next began.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Step</th>
+<th>Hardware and model</th>
+<th>Had to show</th>
+<th>What it found</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1. Laptop, 23–25 Nov</td>
+<td>RTX 3060 (6 GB); MiniMind 64M dense and 198M MoE</td>
+<td>The RL maths is exact; GSPO learns on held-out problems; data and scripts ready</td>
+<td>A batch bug in the scores, fixed; gains in 3 of 3 seeds; the MoE’s RL sampling does not fit 6 GB</td>
+</tr>
+<tr>
+<td>2. One H100, 26 Nov</td>
+<td>Shrunk models: 2 layers, hidden 512, 8 experts, top-2</td>
+<td>Every stage runs end to end and logs its metrics; save, resume and restart work</td>
+<td>Two failures that looked like success; a crashed run that hung; drift with nothing to learn</td>
+</tr>
+<tr>
+<td>3. 8×H100, 26–27 Nov</td>
+<td>The full model: 6.86B total, 1.22B active</td>
+<td>Each stage passes its written checks before the next</td>
+<td>A router collapse; a failed RL signal check; an inexact first update</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="step-1-the-laptop">Step 1: the laptop<a aria-hidden="true" class="anchor" href="#step-1-the-laptop">#</a></h3>
+<p>The laptop could not run the real model, but it could run the RL loop on a small one. That is where the hardest bug was. GSPO weighs each answer by how much more likely the trained weights make it than the weights that sampled it [4]:</p>
+<div class="math-display">\[s_i(\theta) = \left(\frac{\pi_\theta(y_i \mid x)}{\pi_{\theta_{\text{old}}}(y_i \mid x)}\right)^{1/|y_i|}, \qquad s_i(\theta_{\text{old}}) = 1 \tag{6}\]</div>
+<p>where <span class="math-inline">\(\pi_\theta(y_i \mid x)\)</span> is the probability that weights <span class="math-inline">\(\theta\)</span> give answer <span class="math-inline">\(y_i\)</span> to prompt <span class="math-inline">\(x\)</span>. <span class="math-inline">\(|y_i|\)</span> is the answer’s length in tokens, and <span class="math-inline">\(\theta_{\text{old}}\)</span> are the weights that sampled it. In words: before the first update both weight sets are the same, so the ratio must be exactly 1.</p>
+<p>It was not. The same weights scored 8 answers differently alone than inside a batch of 32, by 0.028 nats per token on average.  A nat is a log-probability unit with base <span class="math-inline">\(e\)</span>; the audit notes that this measurement also counted positions after each answer ended.</p>
+<p>Scoring the old, new and reference models in identical mini-batches fixed it. The first ratio became exactly 1, and the KL divergence from the reference model exactly 0.</p>
+<p>The laptop showed two more things. GSPO learned, in 3 of 3 seeds.  The MoE’s RL sampling, not its update, was too big for 6 GB.  Then, following “the GPU run is the main work”, I cut a planned three-seed laptop study.</p>
+<h3 id="step-2-one-h100">Step 2: one H100<a aria-hidden="true" class="anchor" href="#step-2-one-h100">#</a></h3>
+<p>The rehearsal ran every script on shrunk models: 2 layers, hidden size 512, 8 experts with 2 per token.  Their speeds and losses say nothing about the real model; they show that each step runs and logs its metrics.</p>
+<p>It caught the worst kind of failure: the kind that looks like success. An evaluation that silently loaded random weights exited with code 0.  Its loss was 11.85, near <span class="math-inline">\(\ln 128{,}256 \approx 11.76\)</span>, a uniform guess over the vocabulary.  A restart flag made an RL run start over instead of resuming.</p>
+<p>A crashed RL run hung for 24 minutes at 0% GPU use instead of exiting.  Each of these now fails loudly at start-up or is stopped by a guard.</p>
+<p>The gate was a readiness report, written before the 8×H100 node existed. Every stage had run end to end, and every problem found was fixed and tested.  442 unit tests passed, and so did every launch script under the flag checker.  GSPO’s reward rose 6.5 standard errors more than a control run’s, and each of 281 tracked metrics had a named producer.</p>
+<p>The report also listed what one GPU could not show, and what would cover it on eight:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Only 8 GPUs can show</th>
+<th>Covered by</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Batch invariance across GPUs</td>
+<td>The first RL update’s ratio, which must be exactly 1 (Eq. 6)</td>
+</tr>
+<tr>
+<td>Overlapping expert communication with compute</td>
+<td>One 40-step test, skipped if it fails</td>
+</tr>
+<tr>
+<td>NVLink and all-to-all bandwidth</td>
+<td>nccl-tests before any training</td>
+</tr>
+<tr>
+<td>The full model’s RL signal</td>
+<td>The SFT → RL gate: at least 30% of answer groups mixed</td>
+</tr>
+<tr>
+<td>Hangs</td>
+<td>A stall guard: any run whose logs go quiet for 15 minutes is stopped</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="step-3-eight-h100s">Step 3: eight H100s<a aria-hidden="true" class="anchor" href="#step-3-eight-h100s">#</a></h3>
+<p>On the real run, every stage had written checks. Three failed, and each failure changed the plan in the open:</p>
+<ul>
+<li><strong>The router study</strong> found the routers collapsed, and Rule 2 chose quantile balancing (<a href="/blog/06-pretraining/">Part 6</a>).</li>
+<li><strong>The SFT → RL gate</strong> needed at least 30% of answer groups to hold both right and wrong answers.  GSPO learns nothing from a group that is all right or all wrong.  After 3 epochs of SFT it read 6.3%; on a longer SFT run’s checkpoint, 1.6%.  On the medium tier with 32 answers per problem it read 43.8%, a pass; two other first-step draws from the same weights read 31.3% and 12.5%, so one batch of 16 groups is a noisy gate (<a href="/blog/07-sft/">Part 7</a>).</li>
+<li><strong>The first-update check</strong> of Eq. 6 failed on 8 GPUs.  The median <span class="math-inline">\(\lvert\log s_i\rvert\)</span> was 4.9e-3 (99th percentile 0.034), where one GPU gave a ratio of exactly 1.  I set GSPO’s clip above that noise, at 2e-2 / 2.7e-2, and recorded why (<a href="/blog/09-rl-grpo-gspo/">Part 9</a>).</li>
+</ul>
+<p>Other checks passed as written, though one recorded pass, the fp32 expert combine, was later found wrong: at this Megatron commit the combine is a bf16 sum.  The overlap test ran out of memory at its first step, 78.8 of 79.2 GiB, and was skipped as planned.</p>
+</section><section class="sec"><div class="kicker">// § 07</div><h2 id="keeping-a-lab-notebook">Keeping a lab notebook<a aria-hidden="true" class="anchor" href="#keeping-a-lab-notebook">#</a></h2>
+<p>Everything above lives in one file, the lab notebook, which grew past 10,000 lines.  It opens: “Running record of every measured run: what ran, the exact command and config, raw results, what we learned and what we would change.”  It follows a fixed form:</p>
+<ul>
+<li><strong>Dated entries, appended in order,</strong> with a results list at the top that points each result to its entry.</li>
+<li><strong>Plans before runs:</strong> the question, the test, the checks that would void a run, and predictions with reasons.</li>
+<li><strong>Decisions with their options.</strong> “Every decision has its reason and alternatives.”</li>
+<li><strong>Investigations in one shape:</strong> symptom; each issue with how it was found, the fix and how it was verified; what is open; lessons.</li>
+<li><strong>Corrections in place.</strong> A wrong sentence is never deleted. It stays, with a dated correction beside it.</li>
+</ul>
+<p>Here is the start of one results-list row as it reads now:</p>
+<blockquote>
+<p><s><strong>Confirmed: GSPO raises held-out accuracy</strong></s> <strong>GSPO raised final-answer accuracy (test fixed in advance, passed)</strong> …</p>
+<p><em>2026-11-24, audit: the grader reads only the final number, so this says “the model gets the final answer right more often”, not “it got better at arithmetic”.</em></p>
+</blockquote>
+<p>The run rules are enforced in code. A guard script at the top of every laptop run script blocks sleep, refuses a busy GPU, and refuses uncommitted code or notebook.  It also takes start and end times from the clock. Each rule answers a lapse that the audit below found.</p>
+</section><section class="sec"><div class="kicker">// § 08</div><h2 id="what-an-audit-of-my-own-notes-found">What an audit of my own notes found<a aria-hidden="true" class="anchor" href="#what-an-audit-of-my-own-notes-found">#</a></h2>
+<p>On 24 November I found a claim in the notebook that its data did not support.  Before more runs could build on it, the notebook was frozen at one commit and audited. Every entry was checked against the logs, the code at each commit and the system journal.  About 90 findings came back, each re-checked against the logs before it was corrected beside the original text.</p>
+<p>Nine findings changed a conclusion.  Four of them:</p>
+<ol>
+<li><strong>What the gain measured.</strong> At step 300, 47 of 81 correct answers to one-operation problems also stated a wrong result.  One read “29 × 3 = 77. So, 29 × 3 = 87.”</li>
+<li><strong>A misread rule.</strong> An entry said the dropped safety rule would have fired late, at step 261.  It would have fired at step 14, so the claim depended on dropping it.</li>
+<li><strong>A suspend nobody noticed.</strong> The laptop slept for 23 minutes in the middle of a run, which explained its slow steps.</li>
+<li><strong>Predictions that were not.</strong> Some “predictions written before the run” first reached git after it.</li>
+</ol>
+<p>Each lesson became a rule, and most became code:</p>
+<ul>
+<li>block sleep for the length of a run;</li>
+<li>commit predictions before the run, and take entry times from the logs;</li>
+<li>a check must be able to fail, so test it first with a broken input;</li>
+<li>name a metric after what it computes (“re-scoring gap”, “final-answer accuracy”).</li>
+</ul>
+<p>The checking went on. An external review the same day caught a statistics error. With three paired seeds, “all three favour the teacher” happens by chance 1 time in 8, not 1 in 20.  A later check of the rehearsal day found 19 gaps and 6 contradictions, all fixed in place.</p>
+</section><section class="sec run"><div class="kicker">// § 09</div><h2 id="run-it-yourself">Run it yourself<a aria-hidden="true" class="anchor" href="#run-it-yourself">#</a></h2>
+<p><strong>Hardware and time.</strong> The checks below need only a CPU. The stages they protect ran on a laptop RTX 3060 (6 GB) and on one H100 for a 5.6-hour rehearsal.  The full model ran on one 8×H100 node for about 14 hours.</p>
+<pre class="code" data-lang="bash"><code><span class="c1"># From the repository root.</span>
+
+<span class="c1"># 1. The unit tests: 541 test functions in 59 files. No GPU needed.</span>
+python<span class="w"> </span>-m<span class="w"> </span>unittest<span class="w"> </span>discover<span class="w"> </span>-s<span class="w"> </span>code/tests
+
+<span class="c1"># 2. Every launch script through Megatron-LM's own parser, its cross-flag checks</span>
+<span class="c1">#    and its TransformerConfig. MEGATRON_PATH is a Megatron-LM checkout at commit</span>
+<span class="c1">#    d6316eb45 (the setup guide shows how to get it).</span>
+python<span class="w"> </span>-I<span class="w"> </span>code/scripts/megatron/check_flags.py<span class="w"> </span>--validate<span class="w"> </span><span class="s2">"</span><span class="nv">$MEGATRON_PATH</span><span class="s2">"</span>
+
+<span class="c1"># 3. The same checks with the one-H100 rehearsal's shrunk models.</span>
+python<span class="w"> </span>-I<span class="w"> </span>code/scripts/megatron/check_flags.py<span class="w"> </span>--validate<span class="w"> </span>--rehearsal<span class="w"> </span><span class="s2">"</span><span class="nv">$MEGATRON_PATH</span><span class="s2">"</span>
+</code></pre>
+<p>To put your own run under the guard, make this the first command of a run script in <code>code/scripts/</code>:</p>
+<pre class="code" data-lang="bash"><code><span class="nb">source</span><span class="w"> </span><span class="s2">"</span><span class="k">$(</span>dirname<span class="w"> </span><span class="s2">"</span><span class="nv">$0</span><span class="s2">"</span><span class="k">)</span><span class="s2">/run_guard.sh"</span><span class="w"> </span><span class="s2">"</span><span class="nv">$@</span><span class="s2">"</span>
+</code></pre>
+<p><strong>What to expect.</strong> The tests and the flag checks should report no failures; at the rehearsal, every launch script passed in both modes.  A guarded run refuses to start while <code>code/</code> has uncommitted changes. It records the commit it ran from, so a plan committed earlier provably came first.</p>
+<p><strong>The files:</strong></p>
+<ul>
+<li><a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/run_guard.sh" rel="noopener" target="_blank">code/scripts/run_guard.sh</a>: the run rules;</li>
+<li><a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/stall_guard.py" rel="noopener" target="_blank">code/scripts/stall_guard.py</a>: stops a run whose logs go quiet;</li>
+<li><a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/megatron/check_flags.py" rel="noopener" target="_blank">code/scripts/megatron/check_flags.py</a>: the flag checker.</li>
+</ul>
+<p>The <a href="/guide/setup/">setup guide</a> and the <a href="/guide/testing/">testing guide</a> go through them step by step. The <a href="/guide/monitoring/">monitoring guide</a> lists every tracked metric and what produces it, and the <a href="/reference/results/">results page</a> holds every number in this post.</p>
+</section><section class="sec takeaways"><div class="kicker">// § 10</div><h2 id="what-to-take-away">What to take away<a aria-hidden="true" class="anchor" href="#what-to-take-away">#</a></h2>
+<ul>
+<li>Copy a configuration already trained on your hardware, and add your changes on top as flags.</li>
+<li>Write each decision rule before its data. Measure normal output before choosing a threshold.</li>
+<li>Scale up in steps. For each step, write what it must show and what it cannot.</li>
+<li>A failed gate is a result. Change the plan in the open, with the reason, before the next data.</li>
+<li>Keep wrong text visible beside its correction, and audit your notes before building on them.</li>
+</ul>
+</section><section class="sec references"><h2 id="references">References<a aria-hidden="true" class="anchor" href="#references">#</a></h2>
+<ol>
+<li>Hugging Face. <em>The Ultimate MoE Training Handbook.</em> <a href="https://huggingface.co/spaces/huggingface/moe-blogpost" rel="noopener" target="_blank">huggingface.co/spaces/huggingface/moe-blogpost</a>; its tested launch scripts are in the <a href="https://gist.github.com/nmntz/5de952d686f66d7bce5bce8cba9d7139" rel="noopener" target="_blank">companion gist</a>.</li>
+<li>DeepSeek-AI. <em>DeepSeek-V4: Towards Highly Efficient Million-Token Context Intelligence.</em> arXiv:2606.19348, 2026. <a href="https://arxiv.org/abs/2606.19348" rel="noopener" target="_blank">arxiv.org/abs/2606.19348</a></li>
+<li>J. Hoffmann et al. <em>Training Compute-Optimal Large Language Models.</em> arXiv:2203.15556, 2022. <a href="https://arxiv.org/abs/2203.15556" rel="noopener" target="_blank">arxiv.org/abs/2203.15556</a></li>
+<li>C. Zheng et al. <em>Group Sequence Policy Optimization.</em> arXiv:2507.18071, 2025. <a href="https://arxiv.org/abs/2507.18071" rel="noopener" target="_blank">arxiv.org/abs/2507.18071</a></li>
+<li>S. Chung and W. Du. <em>PocketRL: Training a 7B Language Model with Reinforcement Learning on One RTX 5090.</em> arXiv:2611.37942, 2026. <a href="https://arxiv.org/abs/2611.37942" rel="noopener" target="_blank">arxiv.org/abs/2611.37942</a></li>
+<li>NVIDIA. <em>Megatron-LM</em>, at commit d6316eb45. <a href="https://github.com/NVIDIA/Megatron-LM" rel="noopener" target="_blank">github.com/NVIDIA/Megatron-LM</a></li>
+<li><em>MiniMind.</em> <a href="https://github.com/jingyaogong/minimind" rel="noopener" target="_blank">github.com/jingyaogong/minimind</a></li>
+</ol>
+</section>
+      <section class="sec cite-sec">
+        <h2 id="cite-this">Cite this</h2>
+<pre class="code bib"><code>@misc{aboagye2026minidsv4part01,
+  author       = {Aboagye, Prince Osei},
+  title        = {Mini DeepSeek V4, Part 1: Planning the project, and the rules I wrote before the data},
+  year         = {2026},
+  howpublished = {\url{https://poaboagye.github.io/blog/01-planning/}}
+}</code></pre>
+      </section>
+      <nav class="series-nav" aria-label="Series">
+        <a class="sn sn-prev" href="/blog/00-start-here/"><span>← Part 00</span><b>Start here: the whole project on one page</b></a>
+        <a class="sn sn-next" href="/blog/02-the-model/"><span>Part 02 →</span><b>The model: a DeepSeek-V4-style mixture of experts</b></a>
+      </nav>
+    </article>
+  </div>
+</div>
+
+</main>
+<footer class="footer">
+  <div class="wrap footer-in">
+    <span>© 2026 Prince Osei Aboagye</span>
+    <span class="footer-links"><a href="mailto:prince@cs.utah.edu">Email</a> · <a href="https://github.com/poaboagye">GitHub</a> · <a href="https://scholar.google.com/citations?user=T2ZJ6xYAAAAJ&amp;hl=en">Google Scholar</a> · <a href="https://www.linkedin.com/in/prince-osei-aboagye/">LinkedIn</a> · <a href="https://x.com/kp_aboagye">X</a> · <a href="/feed.xml">RSS</a></span>
+  </div>
+</footer>
+<script src="/js/site.js" defer></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+  onload="document.querySelectorAll('.article').forEach(function(el){renderMathInElement(el,{delimiters:[{left:'\\[',right:'\\]',display:true},{left:'\\(',right:'\\)',display:false}],ignoredTags:['script','noscript','style','textarea','pre','code'],throwOnError:false,strict:'ignore'})})"></script>
+</body>
+</html>

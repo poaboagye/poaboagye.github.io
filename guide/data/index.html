@@ -1,0 +1,418 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Data · Prince Osei Aboagye</title>
+<meta name="description" content="How to build the RL curriculum and test sets, 2.6B tokens of FineWeb-Edu in Megatron&#39;s format, and the packed SFT set, then stage them with checksums for the GPU machine.">
+<meta name="author" content="Prince Osei Aboagye">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Data">
+<meta property="og:description" content="How to build the RL curriculum and test sets, 2.6B tokens of FineWeb-Edu in Megatron&#39;s format, and the packed SFT set, then stage them with checksums for the GPU machine.">
+<meta property="og:url" content="https://poaboagye.github.io/guide/data/">
+<meta name="twitter:card" content="summary">
+<link rel="alternate" type="application/rss+xml" title="Prince Osei Aboagye" href="/feed.xml">
+<link rel="icon" href="/img/favicon.svg" type="image/svg+xml">
+<script>
+(function(){ var t=null;var q=(location.search.match(/[?&]theme=(light|dark)/)||[])[1];try{t=q||localStorage.getItem('theme')}catch(e){t=q||null}
+if(t!=='light'&&t!=='dark'){t=(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light'}
+document.documentElement.setAttribute('data-theme',t)})();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="/css/site.css">
+<link rel="stylesheet" href="/css/pygments.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+</head>
+<body class="">
+<a class="skip" href="#main">Skip to content</a>
+<header class="topbar">
+  <div class="wrap topbar-in">
+    <a class="brand" href="/">Prince Osei Aboagye</a>
+    <nav class="nav" aria-label="Main">
+      <a href="/blog/">Blog</a>
+      <a href="/guide/" aria-current="page">Guide</a>
+      <a href="/reference/">Reference</a>
+      <a href="/projects/">Projects</a>
+      <button class="theme-toggle" type="button" aria-label="Switch between light and dark"><span class="tt-icon" aria-hidden="true">☾</span><span class="tt-label">Night</span></button>
+    </nav>
+  </div>
+</header>
+<main id="main">
+
+<div class="wrap doc">
+  <div class="doc-grid">
+    <aside class="doc-nav" aria-label="Guide pages"><div class="doc-nav-inner">
+      <a class="doc-nav-head" href="/guide/">// Guide</a>
+      <ol><li><a href="/guide/setup/">Setup</a></li><li><a href="/guide/data/" aria-current="page">Data</a></li><li><a href="/guide/pretraining/">Pretraining</a></li><li><a href="/guide/sft/">Supervised fine-tuning</a></li><li><a href="/guide/rl/">Reinforcement learning with GSPO</a></li><li><a href="/guide/evaluation/">Evaluation</a></li><li><a href="/guide/serving/">Serving</a></li><li><a href="/guide/control-run/">The control run</a></li><li><a href="/guide/distillation-and-4bit/">Distillation and 4-bit training</a></li><li><a href="/guide/converting-checkpoints/">Converting checkpoints</a></li><li><a href="/guide/monitoring/">Monitoring</a></li><li><a href="/guide/checkpoints/">Checkpoints</a></li><li><a href="/guide/testing/">Testing the pipeline</a></li><li><a href="/guide/troubleshooting/">Troubleshooting</a></li></ol>
+    </div></aside>
+    <article class="article doc-article">
+      <div class="post-kicker"><span class="sq" aria-hidden="true"></span>Guide</div>
+      <h1 class="doc-title">Data</h1>
+      <p class="doc-sum">How to build the RL curriculum and test sets, 2.6B tokens of FineWeb-Edu in Megatron&#39;s format, and the packed SFT set, then stage them with checksums for the GPU machine.</p>
+      <nav class="onpage" aria-label="On this page"><span class="toc-label">On this page</span>
+        <a href="#what-you-will-do">What you will do</a><a href="#hardware-and-time">Hardware and time</a><a href="#before-you-start">Before you start</a><a href="#step-1-the-tokenizer">Step 1: the tokenizer</a><a href="#step-2-the-rl-curriculum-and-the-held-out-test-sets">Step 2: the RL curriculum and the held-out test sets</a><a href="#step-3-fineweb-edu-for-pretraining">Step 3: FineWeb-Edu for pretraining</a><a href="#step-4-the-sft-set">Step 4: the SFT set</a><a href="#step-5-the-rl-prompt-must-be-the-sft-user-turn">Step 5: the RL prompt must be the SFT user turn</a><a href="#step-6-stage-the-data-for-the-gpu-machine">Step 6: stage the data for the GPU machine</a><a href="#check-that-it-worked">Check that it worked</a><a href="#common-problems">Common problems</a><a href="#read-more">Read more</a></nav>
+      <section class="sec"><div class="kicker">// § 01</div><h2 id="what-you-will-do">What you will do<a aria-hidden="true" class="anchor" href="#what-you-will-do">#</a></h2>
+<ul>
+<li>Fetch the tokenizer and build the RL curriculum with its six held-out test sets.</li>
+<li>Turn a sample of FineWeb-Edu into Megatron’s binary format: 2.6 billion training tokens.</li>
+<li>Build the supervised fine-tuning (SFT) set from OpenMathInstruct-2, then pack it into 4,096-token lines.</li>
+<li>Check that the RL prompt is exactly the SFT user turn.</li>
+<li>Stage everything, with SHA-256 sums, in one folder that <a href="/guide/setup/">the setup script</a> downloads and checks.</li>
+</ul>
+<p>Decontamination comes up at every step. It means removing training text that overlaps the test questions, so a test
+score measures the model and not its memory.</p>
+</section><section class="sec"><div class="kicker">// § 02</div><h2 id="hardware-and-time">Hardware and time<a aria-hidden="true" class="anchor" href="#hardware-and-time">#</a></h2>
+<p>A laptop CPU is enough; no step here needs a GPU. On our laptop the FineWeb-Edu preparation took 910.6 s, at 2.86M
+training tokens per second.
+The SFT build took 851.6 s.
+The downloads were 10.76 GB for FineWeb-Edu, 9 min 03 s on our connection, and 7.58 GB for the SFT source, 8 minutes.</p>
+</section><section class="sec"><div class="kicker">// § 03</div><h2 id="before-you-start">Before you start<a aria-hidden="true" class="anchor" href="#before-you-start">#</a></h2>
+<p>Run <a href="/guide/setup/">the laptop setup</a> first, so <code>.venv</code> and <code>data/curriculum</code> exist. The pretraining data script writes
+Megatron’s own file format, so it needs Megatron-LM at our commit in <code>code/third_party/Megatron-LM</code>.</p>
+<p>These are the setup script’s own clone and patch lines, with that folder as the target:</p>
+<pre class="code" data-lang="bash"><code><span class="nv">MEGATRON_PATH</span><span class="o">=</span>code/third_party/Megatron-LM
+git<span class="w"> </span>clone<span class="w"> </span>-q<span class="w"> </span>https://github.com/NVIDIA/Megatron-LM.git<span class="w"> </span><span class="s2">"</span><span class="nv">$MEGATRON_PATH</span><span class="s2">"</span>
+git<span class="w"> </span>-C<span class="w"> </span><span class="s2">"</span><span class="nv">$MEGATRON_PATH</span><span class="s2">"</span><span class="w"> </span>checkout<span class="w"> </span>-q<span class="w"> </span>--detach<span class="w"> </span>d6316eb45bf1bfbb6f1f848c0b56e55166564d80
+git<span class="w"> </span>-C<span class="w"> </span><span class="s2">"</span><span class="nv">$MEGATRON_PATH</span><span class="s2">"</span><span class="w"> </span>apply<span class="w"> </span><span class="s2">"</span><span class="nv">$PWD</span><span class="s2">/code/patches/megatron-d6316eb45.patch"</span><span class="w">     </span><span class="c1"># git -C reads relative paths from MEGATRON_PATH</span>
+</code></pre>
+</section><section class="sec"><div class="kicker">// § 04</div><h2 id="step-1-the-tokenizer">Step 1: the tokenizer<a aria-hidden="true" class="anchor" href="#step-1-the-tokenizer">#</a></h2>
+<p>The model uses the Llama 3.2 tokenizer: 128,256 tokens, with <code>&lt;|end_of_text|&gt;</code> at id 128001.</p>
+<p>It comes from <code>unsloth/Llama-3.2-1B</code>, an ungated copy with the same vocabulary and token IDs as Meta’s.</p>
+<p>The setup script pins its revision; this is its download line, pointed at the laptop’s folder:</p>
+<pre class="code" data-lang="bash"><code>hf<span class="w"> </span>download<span class="w"> </span>unsloth/Llama-3.2-1B<span class="w"> </span>tokenizer.json<span class="w"> </span>tokenizer_config.json<span class="w"> </span>special_tokens_map.json<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--revision<span class="w"> </span>9535bd9b1d1dea6acafbdc4813b728796aeb28da<span class="w"> </span>--local-dir<span class="w"> </span>data/tokenizer/llama-3.2
+</code></pre>
+<p>The tokenizer is Llama 3.2 material under Meta’s Llama 3.2 Community License; read its terms before you publish
+weights trained with it.</p>
+</section><section class="sec"><div class="kicker">// § 05</div><h2 id="step-2-the-rl-curriculum-and-the-held-out-test-sets">Step 2: the RL curriculum and the held-out test sets<a aria-hidden="true" class="anchor" href="#step-2-the-rl-curriculum-and-the-held-out-test-sets">#</a></h2>
+<p>The laptop setup already ran this. To rebuild it on its own, from <code>code/</code>:</p>
+<pre class="code" data-lang="bash"><code>../.venv/bin/python<span class="w"> </span>scripts/build_curriculum.py
+</code></pre>
+<p>It reads every source dataset at a revision pinned in <code>code/rl/curriculum_data.py</code>, and writes <code>data/curriculum/</code>:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>File</th>
+<th>What it holds</th>
+<th>Problems</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>warmup.jsonl</code></td>
+<td>generated arithmetic, levels 1–2</td>
+<td>2,000</td>
+</tr>
+<tr>
+<td><code>easy.jsonl</code></td>
+<td>MAWPS + MultiArith</td>
+<td>1,195</td>
+</tr>
+<tr>
+<td><code>medium.jsonl</code></td>
+<td>ASDiv + SVAMP</td>
+<td>1,905</td>
+</tr>
+<tr>
+<td><code>hard.jsonl</code></td>
+<td>MATH levels 1–3 + GSM8K train</td>
+<td>10,400 (10,391 after the 9 dropped at run time)</td>
+</tr>
+<tr>
+<td><code>*_test.jsonl</code></td>
+<td>GSM8K, MATH, MAWPS, MultiArith, ASDiv, SVAMP</td>
+<td>1,319 / 5,000 / 520 / 180 / 407 / 300</td>
+</tr>
+</tbody>
+</table></div>
+<p>Only training splits go into the tiers. ASDiv has a single split, so 20% of it is held out by a hash of the normalised
+question.
+Nine MATH problems in the hard tier, whose answers our checker cannot grade reliably, are dropped at run time; 19 more
+are left out of the MATH test score.</p>
+</section><section class="sec"><div class="kicker">// § 06</div><h2 id="step-3-fineweb-edu-for-pretraining">Step 3: FineWeb-Edu for pretraining<a aria-hidden="true" class="anchor" href="#step-3-fineweb-edu-for-pretraining">#</a></h2>
+<h3 id="how-much-text-you-need">How much text you need<a aria-hidden="true" class="anchor" href="#how-much-text-you-need">#</a></h3>
+<p>Pretraining reads a fixed number of tokens:</p>
+<div class="math-display">\[N_{\text{train}} = S \times B \times L\]</div>
+<p>where <span class="math-inline">\(S\)</span> is the number of optimizer steps, <span class="math-inline">\(B\)</span> the global batch in sequences, and <span class="math-inline">\(L\)</span> the sequence length in tokens.</p>
+<p>In words: every step reads one batch of full-length sequences, so the tokens are steps times batch times length.</p>
+<p>Our run used <span class="math-inline">\(S = 1{,}240\)</span>, <span class="math-inline">\(B = 512\)</span> and <span class="math-inline">\(L = 4{,}096\)</span>, which gives about <span class="math-inline">\(2.60 \times 10^9\)</span> tokens.</p>
+<p>FineWeb-Edu counts its tokens with GPT-2’s tokenizer, so convert before you choose how many files to download:</p>
+<div class="math-display">\[N_{\text{raw}} \times r \times (1 - f_{\text{val}} - f_{\text{drop}}) \;\ge\; N_{\text{train}}\]</div>
+<p>where <span class="math-inline">\(N_{\text{raw}}\)</span> is the raw token count in GPT-2 tokens, <span class="math-inline">\(r\)</span> our tokenizer’s tokens per GPT-2 token,
+<span class="math-inline">\(f_{\text{val}}\)</span> the share held out for validation, and <span class="math-inline">\(f_{\text{drop}}\)</span> the share decontamination removes.</p>
+<p>In words: after the tokenizer change, the hold-out and the drops, the downloaded text must still cover the training
+target.</p>
+<p>On 1,000 sampled documents, Llama 3.2 gave 0.9804 tokens per GPT-2 token.
+Five files held 3,758,074,759 GPT-2 tokens, about 3.68 billion of ours.
+With 1% held out and 0.044% dropped, that leaves about <span class="math-inline">\(3.6 \times 10^9\)</span>, comfortably above the target.</p>
+<h3 id="download">Download<a aria-hidden="true" class="anchor" href="#download">#</a></h3>
+<pre class="code" data-lang="bash"><code>hf<span class="w"> </span>download<span class="w"> </span>HuggingFaceFW/fineweb-edu<span class="w"> </span>--repo-type<span class="w"> </span>dataset<span class="w"> </span>--include<span class="w"> </span><span class="s2">"sample/10BT/00[0-4]_00000.parquet"</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--local-dir<span class="w"> </span>data/fineweb-edu/raw
+</code></pre>
+<p>These are files 000–004 of the <code>sample/10BT</code> subset, which has 14 files and about 10B tokens.</p>
+<p>On our connection they took 9 min 03 s, and all five matched Hugging Face’s listed size and SHA-256.</p>
+<h3 id="prepare">Prepare<a aria-hidden="true" class="anchor" href="#prepare">#</a></h3>
+<p>From <code>code/</code>:</p>
+<pre class="code" data-lang="bash"><code>python3<span class="w"> </span>scripts/prepare_pretrain_data.py<span class="w"> </span>--input-dir<span class="w"> </span>../data/fineweb-edu/raw/sample/10BT<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--tokenizer<span class="w"> </span>../data/tokenizer/llama-3.2/tokenizer.json<span class="w"> </span>--heldout-dir<span class="w"> </span>../data/curriculum<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--out-dir<span class="w"> </span>../data/pretrain<span class="w"> </span>--max-train-tokens<span class="w"> </span><span class="m">2600000000</span><span class="w"> </span>--workers<span class="w"> </span><span class="m">7</span>
+</code></pre>
+<p><a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/prepare_pretrain_data.py" rel="noopener" target="_blank">code/scripts/prepare_pretrain_data.py</a> handles each document in file
+order, so the output is deterministic:</p>
+<ol>
+<li>It masks e-mail addresses and IPv4 addresses.</li>
+<li>It drops the document if any 10 consecutive words also occur in a held-out test question. That is 212,854 10-grams
+from all six test files.</li>
+<li>It puts the document in validation if a hash of its id falls in 1 of 100 buckets.</li>
+<li>It tokenizes with no special tokens added, then appends <code>&lt;|end_of_text|&gt;</code>.</li>
+<li>It writes Megatron’s <code>.bin</code>/<code>.idx</code> files with Megatron’s own <code>IndexedDatasetBuilder</code>, as 32-bit integers, since the
+vocabulary is larger than 65,535.</li>
+</ol>
+<p>It stops at <code>--max-train-tokens</code>, and writes <code>data/pretrain/manifest.json</code> with every count, the inputs’ and the
+tokenizer’s SHA-256, and the code and Megatron commits.</p>
+<h3 id="what-to-expect">What to expect<a aria-hidden="true" class="anchor" href="#what-to-expect">#</a></h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Measure</th>
+<th>Our result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Documents read</td>
+<td>2,622,000</td>
+</tr>
+<tr>
+<td>Dropped by the 10-gram rule</td>
+<td>1,141 (0.044%)</td>
+</tr>
+<tr>
+<td>E-mails / IPs masked</td>
+<td>75,946 / 21,665</td>
+</tr>
+<tr>
+<td>Training</td>
+<td>2,594,765 documents, 2,600,591,645 tokens</td>
+</tr>
+<tr>
+<td>Validation</td>
+<td>26,094 documents (1.00%), 26,012,769 tokens</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>A size check you can run on the output:</strong></p>
+<div class="math-display">\[\text{bytes}(\texttt{.bin}) = 4 \times N_{\text{tokens}}\]</div>
+<p>where <span class="math-inline">\(N_{\text{tokens}}\)</span> is the token count in the manifest, and 4 is the bytes of one 32-bit token.</p>
+<p>In words: each token is stored as one 32-bit integer, so the file size gives the token count back.</p>
+<p>Ours: <span class="math-inline">\(4 \times 2{,}600{,}591{,}645 = 10{,}402{,}366{,}580\)</span> bytes, the size of our training <code>.bin</code>.</p>
+<p>One check I did not run: reading documents back with Megatron’s reader and decoding them.</p>
+</section><section class="sec"><div class="kicker">// § 07</div><h2 id="step-4-the-sft-set">Step 4: the SFT set<a aria-hidden="true" class="anchor" href="#step-4-the-sft-set">#</a></h2>
+<h3 id="download-the-source">Download the source<a aria-hidden="true" class="anchor" href="#download-the-source">#</a></h3>
+<pre class="code" data-lang="bash"><code>bash<span class="w"> </span>code/scripts/download_openmathinstruct2.sh
+</code></pre>
+<p>It fetches the 32 parquet files of NVIDIA’s OpenMathInstruct-2 <code>train</code> split at a pinned revision, and checks each
+against the SHA-256 the Hub records.
+The dataset is CC BY 4.0, and its solutions were written by Llama-3.1-405B-Instruct.</p>
+<h3 id="build">Build<a aria-hidden="true" class="anchor" href="#build">#</a></h3>
+<p>From <code>code/</code>:</p>
+<pre class="code" data-lang="bash"><code>python3<span class="w"> </span>scripts/prepare_sft_data.py<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--input-dir<span class="w"> </span>../data/sft/openmathinstruct2/469216e3f46f4dacf476b382e192485ea51a143e<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--curriculum-dir<span class="w"> </span>../data/curriculum<span class="w"> </span>--tokenizer<span class="w"> </span>../data/tokenizer/llama-3.2/tokenizer.json<span class="w"> </span>--out-dir<span class="w"> </span>../data/sft
+</code></pre>
+<p>The script’s docstring lists every rule. The main ones:</p>
+<ul>
+<li>
+<p>It keeps the <code>augmented_gsm8k</code> questions, GSM8K-style word problems that do not overlap our RL questions.</p>
+</li>
+<li>
+<p>It keeps a question only if at least 16 of the dataset’s 32 votes agree on its answer, and only solutions whose every
+equation is exactly true.</p>
+</li>
+<li>
+<p>It decontaminates four ways: exact matches and 10-word overlaps against the test and RL questions, and, against the
+six test sets, 10-word overlaps with the numbers masked and near-duplicates by sentence embedding.</p>
+</li>
+<li>
+<p>It drops a question when at least half its solutions were rejected for rounding. Such questions usually have no
+exact answer.</p>
+</li>
+</ul>
+<p><strong>What to expect</strong> (our final build):</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Measure</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Kept questions</td>
+<td>55,083 (53,970 train, 1,113 validation)</td>
+</tr>
+<tr>
+<td>Dropped because at least half the solutions rounded</td>
+<td>7,997</td>
+</tr>
+<tr>
+<td>Response tokens: mean / median / max / total</td>
+<td>107.5 / 100 / 441 / 5.92M</td>
+</tr>
+</tbody>
+</table></div>
+<p>A blind check of 50 random kept examples found 0 wrong labels, a 95% upper bound of 7.1% on the error rate.</p>
+<h3 id="pack-it-for-megatron">Pack it for Megatron<a aria-hidden="true" class="anchor" href="#pack-it-for-megatron">#</a></h3>
+<p>Megatron’s SFT dataset turns each JSONL line into one 4,096-token row. One short example per line would make each row
+about 96% padding.
+So <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/make_megatron_sft.py" rel="noopener" target="_blank">code/scripts/make_megatron_sft.py</a> packs about 24 examples per line:</p>
+<pre class="code" data-lang="bash"><code>python<span class="w"> </span>-I<span class="w"> </span>code/scripts/make_megatron_sft.py<span class="w"> </span>--tokenizer<span class="w"> </span>data/tokenizer/llama-3.2<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--inputs<span class="w"> </span>data/sft/sft_train.jsonl<span class="w"> </span>data/sft/sft_valid.jsonl<span class="w"> </span>--out-dir<span class="w"> </span>data/sft/megatron
+</code></pre>
+<p>Each example becomes a user turn (the question and a newline) and an assistant turn:
+<code>&lt;think&gt;...&lt;/think&gt;\n&lt;answer&gt;X&lt;/answer&gt;</code> followed by <code>&lt;|end_of_text|&gt;</code>.
+Megatron adds no end-of-text token itself, so the model learns to stop only from this one.</p>
+<p>The script stops unless every example fits one line, every conversation tokenizes the same in pieces as whole, and
+each has exactly one end token.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>File</th>
+<th>Examples</th>
+<th>Lines</th>
+<th>Examples per line</th>
+<th>Fill</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>train</td>
+<td>53,970</td>
+<td>2,210</td>
+<td>24.4</td>
+<td>97.8%</td>
+</tr>
+<tr>
+<td>validation</td>
+<td>1,113</td>
+<td>46</td>
+<td>24.2</td>
+<td>96.0%</td>
+</tr>
+</tbody>
+</table></div>
+</section><section class="sec"><div class="kicker">// § 08</div><h2 id="step-5-the-rl-prompt-must-be-the-sft-user-turn">Step 5: the RL prompt must be the SFT user turn<a aria-hidden="true" class="anchor" href="#step-5-the-rl-prompt-must-be-the-sft-user-turn">#</a></h2>
+<p>RL feeds the model a prompt and grades what follows. If that prompt is tokenized differently from the SFT user turn,
+RL starts from a format the model never saw. <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/check_prompt_tokens.py" rel="noopener" target="_blank">code/scripts/check_prompt_tokens.py</a>
+compares them token by token:</p>
+<pre class="code" data-lang="bash"><code>python<span class="w"> </span>-I<span class="w"> </span>code/scripts/check_prompt_tokens.py<span class="w"> </span><span class="s2">"</span><span class="nv">$MEGATRON_PATH</span><span class="s2">"</span><span class="w"> </span>data/tokenizer/llama-3.2<span class="w"> </span>data/curriculum/*.jsonl
+</code></pre>
+<p>Expect <code>RL prompt != SFT user turn: 0 | RL prompts starting with BOS: 0</code>. On our data all 23,226 prompts matched.</p>
+<p>The GPU machine’s setup runs the same check again, because its tokenizer packages differ.</p>
+</section><section class="sec"><div class="kicker">// § 09</div><h2 id="step-6-stage-the-data-for-the-gpu-machine">Step 6: stage the data for the GPU machine<a aria-hidden="true" class="anchor" href="#step-6-stage-the-data-for-the-gpu-machine">#</a></h2>
+<p><a href="/guide/setup/">The setup script</a> downloads one dataset folder at a pinned revision and checks it with <code>sha256sum -c</code>
+before anything runs.
+Lay out your copy the way it expects:</p>
+<pre class="code" data-lang="text"><code>SHA256SUMS                  # sha256sum -c format: every file below except sft/megatron/ and the tokenizer
+tokenizer-SHA256SUMS        # tokenizer.json, tokenizer_config.json, special_tokens_map.json
+README.md
+curriculum/                 # warmup, easy, medium, hard, the six *_test.jsonl, report.json
+pretrain/                   # fineweb_edu_llama32_{train,valid}_text_document.{bin,idx}, manifest.json
+sft/                        # sft_train.jsonl, sft_valid.jsonl, manifest.json
+sft/megatron/               # the packed lines, manifest.json, and their own SHA256SUMS
+</code></pre>
+<p>The tokenizer itself is not in the folder: the setup script downloads it at the pinned revision and checks it
+against <code>tokenizer-SHA256SUMS</code>.</p>
+<p><strong>Specific to our machines:</strong> I uploaded the folder to a private Hugging Face dataset with <code>hf upload-large-folder</code>,
+which resumes after an interruption.
+Ours held 26 files, 10.6 GB, and took 15 min 22 s.
+Afterwards I checked all 26 against the local folder, by SHA-256 for the large files and by git blob id for the small
+ones.
+Set <code>HF_DATASET_REV</code> to the commit of your upload, so every machine reads the same bytes.</p>
+</section><section class="sec"><div class="kicker">// § 10</div><h2 id="check-that-it-worked">Check that it worked<a aria-hidden="true" class="anchor" href="#check-that-it-worked">#</a></h2>
+<ul>
+<li><code>data/pretrain/manifest.json</code> shows the token counts above, and the <code>.bin</code> sizes equal 4 bytes per token.</li>
+<li><code>sha256sum -c SHA256SUMS</code> passes in the staged folder, and in <code>sft/megatron/</code>.</li>
+<li><code>check_prompt_tokens.py</code> reports 0 mismatches and 0 prompts starting with a BOS token.</li>
+<li>On the GPU machine, setup step 6 prints <code>data: N + M files match</code>. Ours read 21 + 3.</li>
+</ul>
+</section><section class="sec"><div class="kicker">// § 11</div><h2 id="common-problems">Common problems<a aria-hidden="true" class="anchor" href="#common-problems">#</a></h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Symptom</th>
+<th>Cause</th>
+<th>Fix</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>a filter rejects far more than a 100-row sample suggested, yet its unit tests pass</td>
+<td>the converter took every <code>$</code> for a LaTeX delimiter, so currency amounts broke whole solutions</td>
+<td>a currency-aware <code>$</code>; read 10 real rejects of every filter</td>
+</tr>
+<tr>
+<td>the “equation false” filter flags correct solutions</td>
+<td>machine floats such as <code>0.6666666666666666</code> and labels read as numbers</td>
+<td>separate float artifacts from false equations; re-sample</td>
+</tr>
+<tr>
+<td>about 11% of questions have no exact answer</td>
+<td>the teacher’s own solutions round (“a fifth of 48 CDs”)</td>
+<td>drop questions whose solutions mostly round</td>
+</tr>
+<tr>
+<td>test questions with changed numbers survive decontamination</td>
+<td>a 10-word overlap misses a copy with new numbers</td>
+<td>add a numbers-masked 10-gram rule and embedding near-duplicates</td>
+</tr>
+<tr>
+<td>a few stock phrases drop real documents</td>
+<td>some MATH questions contain “0 1 2 3 4 5 6 7 8 9”</td>
+<td>accepted: 0.044% of documents, and over-dropping is the safe side</td>
+</tr>
+<tr>
+<td>the worker pool can deadlock</td>
+<td><code>fork</code> from a process that already runs threads</td>
+<td>the script uses <code>spawn</code></td>
+</tr>
+<tr>
+<td>a committed log holds your home path</td>
+<td>tools print absolute paths</td>
+<td>redact logs before committing</td>
+</tr>
+</tbody>
+</table></div>
+<p>The full list, with the fixes and where each was found, is in <a href="/guide/troubleshooting/">the troubleshooting table</a>.</p>
+</section><section class="sec"><div class="kicker">// § 12</div><h2 id="read-more">Read more<a aria-hidden="true" class="anchor" href="#read-more">#</a></h2>
+<ul>
+<li><a href="/blog/03-data-and-tokenizer/">Part 3: data and the tokenizer</a> tells the story of these builds and the traps.</li>
+<li><a href="/blog/08-rewards-and-graders/">Part 8: rewards and graders</a> covers the answer checker these test sets feed.</li>
+<li>Code: <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/build_curriculum.py" rel="noopener" target="_blank">code/scripts/build_curriculum.py</a>,
+<a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/prepare_pretrain_data.py" rel="noopener" target="_blank">code/scripts/prepare_pretrain_data.py</a>,
+<a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/download_openmathinstruct2.sh" rel="noopener" target="_blank">code/scripts/download_openmathinstruct2.sh</a>,
+<a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/prepare_sft_data.py" rel="noopener" target="_blank">code/scripts/prepare_sft_data.py</a>,
+<a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/make_megatron_sft.py" rel="noopener" target="_blank">code/scripts/make_megatron_sft.py</a>,
+<a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/check_prompt_tokens.py" rel="noopener" target="_blank">code/scripts/check_prompt_tokens.py</a>,
+<a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/rl/curriculum_data.py" rel="noopener" target="_blank">code/rl/curriculum_data.py</a>.</li>
+</ul>
+</section>
+    </article>
+  </div>
+</div>
+
+</main>
+<footer class="footer">
+  <div class="wrap footer-in">
+    <span>© 2026 Prince Osei Aboagye</span>
+    <span class="footer-links"><a href="mailto:prince@cs.utah.edu">Email</a> · <a href="https://github.com/poaboagye">GitHub</a> · <a href="https://scholar.google.com/citations?user=T2ZJ6xYAAAAJ&amp;hl=en">Google Scholar</a> · <a href="https://www.linkedin.com/in/prince-osei-aboagye/">LinkedIn</a> · <a href="https://x.com/kp_aboagye">X</a> · <a href="/feed.xml">RSS</a></span>
+  </div>
+</footer>
+<script src="/js/site.js" defer></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+  onload="document.querySelectorAll('.article').forEach(function(el){renderMathInElement(el,{delimiters:[{left:'\\[',right:'\\]',display:true},{left:'\\(',right:'\\)',display:false}],ignoredTags:['script','noscript','style','textarea','pre','code'],throwOnError:false,strict:'ignore'})})"></script>
+</body>
+</html>

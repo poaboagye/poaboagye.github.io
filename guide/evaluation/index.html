@@ -1,0 +1,345 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Evaluation · Prince Osei Aboagye</title>
+<meta name="description" content="How to run the held-out evaluations with Megatron&#39;s inference engine inside a time limit, read greedy, pass@8 and avg@8, compare two models with paired tests, and measure the evaluation&#39;s own noise.">
+<meta name="author" content="Prince Osei Aboagye">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Evaluation">
+<meta property="og:description" content="How to run the held-out evaluations with Megatron&#39;s inference engine inside a time limit, read greedy, pass@8 and avg@8, compare two models with paired tests, and measure the evaluation&#39;s own noise.">
+<meta property="og:url" content="https://poaboagye.github.io/guide/evaluation/">
+<meta name="twitter:card" content="summary">
+<link rel="alternate" type="application/rss+xml" title="Prince Osei Aboagye" href="/feed.xml">
+<link rel="icon" href="/img/favicon.svg" type="image/svg+xml">
+<script>
+(function(){ var t=null;var q=(location.search.match(/[?&]theme=(light|dark)/)||[])[1];try{t=q||localStorage.getItem('theme')}catch(e){t=q||null}
+if(t!=='light'&&t!=='dark'){t=(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light'}
+document.documentElement.setAttribute('data-theme',t)})();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="/css/site.css">
+<link rel="stylesheet" href="/css/pygments.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+</head>
+<body class="">
+<a class="skip" href="#main">Skip to content</a>
+<header class="topbar">
+  <div class="wrap topbar-in">
+    <a class="brand" href="/">Prince Osei Aboagye</a>
+    <nav class="nav" aria-label="Main">
+      <a href="/blog/">Blog</a>
+      <a href="/guide/" aria-current="page">Guide</a>
+      <a href="/reference/">Reference</a>
+      <a href="/projects/">Projects</a>
+      <button class="theme-toggle" type="button" aria-label="Switch between light and dark"><span class="tt-icon" aria-hidden="true">☾</span><span class="tt-label">Night</span></button>
+    </nav>
+  </div>
+</header>
+<main id="main">
+
+<div class="wrap doc">
+  <div class="doc-grid">
+    <aside class="doc-nav" aria-label="Guide pages"><div class="doc-nav-inner">
+      <a class="doc-nav-head" href="/guide/">// Guide</a>
+      <ol><li><a href="/guide/setup/">Setup</a></li><li><a href="/guide/data/">Data</a></li><li><a href="/guide/pretraining/">Pretraining</a></li><li><a href="/guide/sft/">Supervised fine-tuning</a></li><li><a href="/guide/rl/">Reinforcement learning with GSPO</a></li><li><a href="/guide/evaluation/" aria-current="page">Evaluation</a></li><li><a href="/guide/serving/">Serving</a></li><li><a href="/guide/control-run/">The control run</a></li><li><a href="/guide/distillation-and-4bit/">Distillation and 4-bit training</a></li><li><a href="/guide/converting-checkpoints/">Converting checkpoints</a></li><li><a href="/guide/monitoring/">Monitoring</a></li><li><a href="/guide/checkpoints/">Checkpoints</a></li><li><a href="/guide/testing/">Testing the pipeline</a></li><li><a href="/guide/troubleshooting/">Troubleshooting</a></li></ol>
+    </div></aside>
+    <article class="article doc-article">
+      <div class="post-kicker"><span class="sq" aria-hidden="true"></span>Guide</div>
+      <h1 class="doc-title">Evaluation</h1>
+      <p class="doc-sum">How to run the held-out evaluations with Megatron&#39;s inference engine inside a time limit, read greedy, pass@8 and avg@8, compare two models with paired tests, and measure the evaluation&#39;s own noise.</p>
+      <nav class="onpage" aria-label="On this page"><span class="toc-label">On this page</span>
+        <a href="#what-you-will-do">What you will do</a><a href="#hardware-and-time">Hardware and time</a><a href="#three-ways-to-read-accuracy">Three ways to read accuracy</a><a href="#steps">Steps</a><a href="#what-to-expect">What to expect</a><a href="#check-that-it-worked">Check that it worked</a><a href="#common-problems">Common problems</a><a href="#read-more">Read more</a></nav>
+      <section class="sec"><div class="kicker">// § 01</div><h2 id="what-you-will-do">What you will do<a aria-hidden="true" class="anchor" href="#what-you-will-do">#</a></h2>
+<ul>
+<li>Run the held-out evaluations through Megatron’s RL inference engine in inference-only mode, within a time limit.</li>
+<li>Measure the hold-out perplexity after each stage, to track forgetting.</li>
+<li>Compare two checkpoints on the same problems with paired statistics.</li>
+<li>Measure the evaluation’s own noise by evaluating the same weights twice.</li>
+</ul>
+</section><section class="sec"><div class="kicker">// § 02</div><h2 id="hardware-and-time">Hardware and time<a aria-hidden="true" class="anchor" href="#hardware-and-time">#</a></h2>
+<p>Evaluate on the machine that trained the model: 8×H100 for the mixture of experts, one H100 for the control run’s
+1.5B model. Our evaluations took 10–20 minutes each:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Evaluation</th>
+<th>Time</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Before SFT: the subset pass, 1,430 problems, against a 600 s limit</td>
+<td>686.7 s</td>
+</tr>
+<tr>
+<td>After SFT: the subset pass, then SVAMP and ASDiv whole</td>
+<td>1,147 s</td>
+</tr>
+<tr>
+<td>Control run, MATH-500, base model</td>
+<td>586 s</td>
+</tr>
+<tr>
+<td>Control run, five other sets: base / update 100</td>
+<td>1,012 s / 923 s</td>
+</tr>
+</tbody>
+</table></div>
+</section><section class="sec"><div class="kicker">// § 03</div><h2 id="three-ways-to-read-accuracy">Three ways to read accuracy<a aria-hidden="true" class="anchor" href="#three-ways-to-read-accuracy">#</a></h2>
+<ul>
+<li><strong>Greedy:</strong> one answer per problem, always the most likely next token.</li>
+<li><strong>pass@8:</strong> the share of problems with at least one right answer among 8 samples at temperature 1.</li>
+<li><strong>avg@8:</strong> the share of right answers among those 8 samples, averaged over problems.</li>
+</ul>
+<p>Samples use temperature 1 with no top-k or top-p cut, as in training.</p>
+<div class="math-display">\[\text{avg@}k = \frac{1}{N} \sum_{i=1}^{N} \frac{c_i}{k},
+\qquad
+\text{pass@}k = \frac{1}{N} \sum_{i=1}^{N} \mathbb{1}\left[ c_i \ge 1 \right]\]</div>
+<p>where <span class="math-inline">\(N\)</span> is the number of problems, <span class="math-inline">\(k\)</span> the samples per problem (8 here), and <span class="math-inline">\(c_i\)</span> how many of problem <span class="math-inline">\(i\)</span>’s samples
+are right.</p>
+<p>In words: avg@8 is the accuracy of a typical sample, and pass@8 counts the problems the model can solve at all.</p>
+<p><strong>Which one to report.</strong> avg@8 averages 8 samples, so it carries far less noise than one greedy answer. Our control
+run evaluated the same weights twice: avg@8 moved by −0.33 points, while greedy moved from 68.8% to 67.0%, and only 198
+of 500 greedy texts were identical.
+Greedy decoding is not repeatable here, because Megatron’s dynamic batching changes the bf16 arithmetic with each
+batch’s makeup, which flips near-tie tokens.
+So greedy accuracy carried about ±2 points of run-to-run noise.</p>
+<p><strong>Compare checkpoints problem by problem.</strong> A paired test cancels the problems’ own difficulty:</p>
+<div class="math-display">\[\bar{d} = \frac{1}{N} \sum_{i=1}^{N} \left( a_i - b_i \right),
+\qquad
+\mathrm{SE} = \frac{s_d}{\sqrt{N}},
+\qquad
+t = \frac{\bar{d}}{\mathrm{SE}}\]</div>
+<p>where <span class="math-inline">\(a_i\)</span> and <span class="math-inline">\(b_i\)</span> are problem <span class="math-inline">\(i\)</span>’s avg@8 after and before, <span class="math-inline">\(s_d\)</span> the standard deviation of the differences, and
+<span class="math-inline">\(\mathrm{SE}\)</span> the standard error of their mean.</p>
+<p>In words: average each problem’s change, and divide by how much that average would wobble by chance.</p>
+<p>Our control run on MATH-500, base to update 100: <span class="math-inline">\(\bar{d} = +32.17\)</span> points, <span class="math-inline">\(\mathrm{SE} = 1.41\)</span>, <span class="math-inline">\(t = 22.9\)</span>.</p>
+<p>For greedy answers, which are right or wrong, McNemar’s exact test counts the problems that went wrong → right against
+right → wrong.</p>
+<p><strong>Free-score floors.</strong> A model that always gives the most common answer still scores on some sets. Report gains next
+to these floors: SVAMP 8.33%, MultiArith 7.78%, ASDiv 4.91%, GSM8K 3.03%, MATH 2.96%, MAWPS 0.96%.</p>
+</section><section class="sec"><div class="kicker">// § 04</div><h2 id="steps">Steps<a aria-hidden="true" class="anchor" href="#steps">#</a></h2>
+<h3 id="1-the-stage-evaluations-within-a-time-limit">1. The stage evaluations, within a time limit<a aria-hidden="true" class="anchor" href="#1-the-stage-evaluations-within-a-time-limit">#</a></h3>
+<p><a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/eval_budget.py" rel="noopener" target="_blank">code/scripts/eval_budget.py</a> runs a fixed subset first: 200 problems per set
+by hash, and all 180 of MultiArith. Then it runs whole sets, smallest first, while the time limit lasts.</p>
+<p>A set’s whole-set number is reported only if that set finished. The subset pass is never cut short.</p>
+<pre class="code" data-lang="bash"><code>python<span class="w"> </span>-I<span class="w"> </span>code/scripts/eval_budget.py<span class="w"> </span>--name<span class="w"> </span>eval_base<span class="w"> </span>--ckpt<span class="w"> </span>/workspace/ckpt/pretrain<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--config<span class="w"> </span>code/rl/curriculum_env.yaml<span class="w"> </span>--budget-min<span class="w"> </span><span class="m">10</span>
+python<span class="w"> </span>-I<span class="w"> </span>code/scripts/eval_budget.py<span class="w"> </span>--name<span class="w"> </span>eval_sft<span class="w"> </span>--ckpt<span class="w"> </span>/workspace/ckpt/sft<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--config<span class="w"> </span>code/rl/heldout_eval_env.yaml<span class="w"> </span>--budget-min<span class="w"> </span><span class="m">15</span>
+python<span class="w"> </span>-I<span class="w"> </span>code/scripts/eval_budget.py<span class="w"> </span>--name<span class="w"> </span>eval_gspo<span class="w"> </span>--ckpt<span class="w"> </span>/workspace/ckpt/gspo<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--config<span class="w"> </span>code/rl/heldout_eval_env.yaml<span class="w"> </span>--budget-min<span class="w"> </span><span class="m">15</span>
+</code></pre>
+<p>Before SFT the config is <code>curriculum_env.yaml</code>: greedy everywhere, plus pass@1–8 on GSM8K’s first 50 problems. After
+SFT and GSPO, <code>heldout_eval_env.yaml</code> adds the 8 samples on every set.
+Expect the before-SFT pass to overrun its limit: the base model runs every answer to the 1,536-token stop.</p>
+<h3 id="2-one-evaluation-run">2. One evaluation run<a aria-hidden="true" class="anchor" href="#2-one-evaluation-run">#</a></h3>
+<p><code>eval_budget.py</code> calls <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/megatron/eval.sh" rel="noopener" target="_blank">code/scripts/megatron/eval.sh</a>, which you can also run
+yourself. It needs <code>EVAL_CKPT</code>, <code>EVAL_CONFIG</code> and <code>EVAL_PROMPTS</code>: 200 is the subset, and 5000 means every set in
+full.
+<code>EVAL_CKPT_STEP</code> picks a saved step other than the latest.
+This is the per-epoch format check from <a href="/guide/sft/">the SFT guide</a>:</p>
+<pre class="code" data-lang="bash"><code><span class="k">for</span><span class="w"> </span>e<span class="w"> </span><span class="k">in</span><span class="w"> </span><span class="m">35</span><span class="w"> </span><span class="m">70</span><span class="w"> </span><span class="m">104</span><span class="p">;</span><span class="w"> </span><span class="k">do</span>
+<span class="w">  </span><span class="nv">EVAL_CKPT</span><span class="o">=</span>/workspace/ckpt/sft<span class="w"> </span><span class="nv">EVAL_CKPT_STEP</span><span class="o">=</span><span class="nv">$e</span><span class="w"> </span><span class="nv">EVAL_CONFIG</span><span class="o">=</span>code/rl/dev_eval_env.yaml<span class="w"> </span><span class="nv">EVAL_PROMPTS</span><span class="o">=</span><span class="m">100</span><span class="w"> </span><span class="se">\</span>
+<span class="w">      </span>run<span class="w"> </span>sft_epoch_<span class="nv">$e</span><span class="w"> </span>bash<span class="w"> </span><span class="nv">$M</span>/eval.sh
+<span class="k">done</span>
+</code></pre>
+<p>And this is the control run’s base reading on all of MATH-500, outside the <code>run</code> helper:</p>
+<pre class="code" data-lang="bash"><code><span class="nv">RUN_DIR</span><span class="o">=</span>/workspace/runs/control_base<span class="w"> </span><span class="nv">RUN_NAME</span><span class="o">=</span>control_base<span class="w"> </span><span class="nv">EVAL_CKPT</span><span class="o">=</span>/workspace/qwen/megatron<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span><span class="nv">EVAL_CONFIG</span><span class="o">=</span>code/rl/control_eval500_env.yaml<span class="w"> </span><span class="nv">EVAL_PROMPTS</span><span class="o">=</span><span class="m">500</span><span class="w"> </span><span class="nv">EVAL_COLLECT_PROMPTS</span><span class="o">=</span><span class="m">16</span><span class="w"> </span><span class="nv">RL_SEQ</span><span class="o">=</span><span class="m">3584</span><span class="w"> </span><span class="nv">RL_CUDA_GRAPHS</span><span class="o">=</span><span class="m">1</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>bash<span class="w"> </span>code/scripts/megatron/eval.sh<span class="w"> </span>&gt;<span class="w"> </span>/workspace/runs/control_base.log<span class="w"> </span><span class="m">2</span>&gt;<span class="p">&amp;</span><span class="m">1</span>
+</code></pre>
+<p>Each run writes <code>eval_results.jsonl</code>, one record per problem with the greedy answer’s text. It also writes the
+rollouts and step summary of one curriculum batch, which inference-only mode collects before it evaluates.</p>
+<p>The means also go to the log, TensorBoard and W&amp;B, under <code>eval_only/</code>.</p>
+<h3 id="3-the-hold-out-perplexity">3. The hold-out perplexity<a aria-hidden="true" class="anchor" href="#3-the-hold-out-perplexity">#</a></h3>
+<p>One validation pass over the pretraining hold-out, about the whole 26M tokens once. No weights change.</p>
+<pre class="code" data-lang="bash"><code><span class="nv">LM_EVAL_CKPT</span><span class="o">=</span>/workspace/ckpt/sft<span class="w"> </span>run<span class="w"> </span>lm_sft<span class="w"> </span>bash<span class="w"> </span><span class="nv">$M</span>/lm_eval.sh
+</code></pre>
+<p>Ours: 20.97 before SFT, 22.74 after SFT, and 22.76 after GSPO. SFT caused the 8.4% rise; RL added none.</p>
+<h3 id="4-compare-two-evaluations">4. Compare two evaluations<a aria-hidden="true" class="anchor" href="#4-compare-two-evaluations">#</a></h3>
+<p><a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/analyze_control.py" rel="noopener" target="_blank">code/scripts/analyze_control.py</a> needs no torch, so it runs on a laptop
+too. These are the control run’s commands, where <code>&lt;runs&gt;</code> is your runs folder:</p>
+<pre class="code" data-lang="bash"><code>python3<span class="w"> </span>code/scripts/analyze_control.py<span class="w"> </span><span class="nb">eval</span><span class="w"> </span>&lt;runs&gt;/control_base/eval_results.jsonl<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>&lt;runs&gt;/control_gspo/eval_results.jsonl<span class="w"> </span>--after-eval<span class="w"> </span><span class="m">1</span><span class="w">      </span><span class="c1"># update 50; --after-eval 2 for update 100</span>
+python3<span class="w"> </span>code/scripts/analyze_control.py<span class="w"> </span>train<span class="w"> </span>&lt;runs&gt;/control_gspo/step_stats.jsonl
+</code></pre>
+<p>In-run evaluations append to one file, and their rows carry no update number, so the script splits the file where a
+problem repeats.
+It prints, per test set, the paired avg@8 (standard error, t, sign-flip p and a bootstrap interval), greedy with
+McNemar’s test, and the median answer length; then the training trend.</p>
+<h3 id="5-measure-the-noise-floor">5. Measure the noise floor<a aria-hidden="true" class="anchor" href="#5-measure-the-noise-floor">#</a></h3>
+<p>Evaluate the same weights twice and compare, exactly as you would compare two models. Our control run got this for
+free: Megatron validates once more after its last update, which wrote a third block to the same file.</p>
+<pre class="code" data-lang="bash"><code>python3<span class="w"> </span>code/scripts/analyze_control.py<span class="w"> </span><span class="nb">eval</span><span class="w"> </span>&lt;runs&gt;/control_gspo/eval_results.jsonl<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>&lt;runs&gt;/control_gspo/eval_results.jsonl<span class="w"> </span>--before-eval<span class="w"> </span><span class="m">2</span><span class="w"> </span>--after-eval<span class="w"> </span><span class="m">3</span>
+</code></pre>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>MATH-500</th>
+<th>First</th>
+<th>Repeat</th>
+<th>Paired</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>avg@8</td>
+<td>53.95%</td>
+<td>53.62%</td>
+<td>−0.33 points (SE 0.86, p 0.72)</td>
+</tr>
+<tr>
+<td>greedy</td>
+<td>68.80%</td>
+<td>67.00%</td>
+<td>9 wrong → right, 18 right → wrong (McNemar p 0.12)</td>
+</tr>
+<tr>
+<td>pass@8</td>
+<td>84.0%</td>
+<td>83.6%</td>
+<td>22 newly reached, 21 no longer</td>
+</tr>
+</tbody>
+</table></div>
+<p>The paired test finds nothing between identical weights, as it should. A gain smaller than this floor is not a gain.</p>
+</section><section class="sec"><div class="kicker">// § 05</div><h2 id="what-to-expect">What to expect<a aria-hidden="true" class="anchor" href="#what-to-expect">#</a></h2>
+<p><strong>Our base model, before SFT:</strong> 0.000 on every set, and no answer format. Its median answer ran 1,474–1,528 tokens, to
+the sequence stop.
+The answers are on-topic English that falls into repetition loops.
+After SFT and after GSPO, see the tables in <a href="/guide/sft/">the SFT guide</a> and <a href="/guide/rl/">the RL guide</a>.</p>
+<p><strong>The control run, MATH-500:</strong></p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th></th>
+<th>Base</th>
+<th>Update 50</th>
+<th>Update 100</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>avg@8</td>
+<td>21.77%</td>
+<td>41.42%</td>
+<td>53.95%</td>
+</tr>
+<tr>
+<td>greedy</td>
+<td>33.60%</td>
+<td>65.40%</td>
+<td>68.80%</td>
+</tr>
+<tr>
+<td>pass@8</td>
+<td>69.6%</td>
+<td>83.2%</td>
+<td>84.0%</td>
+</tr>
+</tbody>
+</table></div>
+</section><section class="sec"><div class="kicker">// § 06</div><h2 id="check-that-it-worked">Check that it worked<a aria-hidden="true" class="anchor" href="#check-that-it-worked">#</a></h2>
+<ul>
+<li>
+<p>The log shows the checkpoint loading, and no “will start from random”. Every evaluation launch has
+<code>--exit-on-missing-checkpoint</code>, so a wrong path stops the run.</p>
+</li>
+<li>
+<p><code>eval_results.jsonl</code> has one row per problem, with the answer text. Read ten answers yourself.</p>
+</li>
+<li>
+<p>If the model’s folder came from Hugging Face, <code>grep "Sampling defaults"</code> in the log shows <code>top_k=0</code>, not <code>top_k=1</code>.</p>
+</li>
+<li>
+<p>Format compliance clears its stage’s threshold: above 50% at the RL gate, 80% after SFT, 90% during RL.</p>
+</li>
+<li>
+<p>Every gain is read against the free-score floor and the noise floor.</p>
+</li>
+</ul>
+</section><section class="sec"><div class="kicker">// § 07</div><h2 id="common-problems">Common problems<a aria-hidden="true" class="anchor" href="#common-problems">#</a></h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Symptom</th>
+<th>Cause</th>
+<th>Fix</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>pass@k would read near 0 although answers are right (found in Megatron’s code, before any run)</td>
+<td>Megatron counts a pass only at reward exactly 1.0; a right, well-formatted answer of ours scores 1.1</td>
+<td>our evaluation agents judge correctness, not the reward</td>
+</tr>
+<tr>
+<td>an evaluation reports loss 11.85 and exits 0</td>
+<td>the checkpoint path was wrong, so Megatron started from random weights</td>
+<td><code>--exit-on-missing-checkpoint</code> on every load</td>
+</tr>
+<tr>
+<td><code>float(None)</code> in the learning-rate scheduler</td>
+<td>Megatron builds the scheduler even with <code>--skip-train</code></td>
+<td><code>--lr 0</code> in <code>eval.sh</code></td>
+</tr>
+<tr>
+<td><code>add_scalar('max_attention_logit', None)</code> after the curriculum batch</td>
+<td>inference-only mode has no training forward</td>
+<td>the flag is left out of <code>eval.sh</code></td>
+</tr>
+<tr>
+<td>every “sample” of a group is the same text</td>
+<td>the model folder’s <code>generation_config.json</code> turned sampling into greedy decoding</td>
+<td>leave that file out of the folder Megatron loads</td>
+</tr>
+<tr>
+<td>greedy accuracy moves by about 2 points between identical evaluations</td>
+<td>batch-dependent bf16 arithmetic flips near-ties</td>
+<td>report avg@8; compare by paired tests</td>
+</tr>
+<tr>
+<td><code>OSError: [Errno 9] Bad file descriptor</code> at the end</td>
+<td>the text server closes a socket twice at shutdown</td>
+<td>harmless: the exit code is 0</td>
+</tr>
+<tr>
+<td>a 4-bit checkpoint hangs</td>
+<td>ModelOpt’s attention cannot run in the dynamic engine</td>
+<td><code>eval.sh</code> refuses <code>EVAL_MODELOPT=1</code>; see <a href="/guide/distillation-and-4bit/">4-bit</a></td>
+</tr>
+</tbody>
+</table></div>
+</section><section class="sec"><div class="kicker">// § 08</div><h2 id="read-more">Read more<a aria-hidden="true" class="anchor" href="#read-more">#</a></h2>
+<ul>
+<li><a href="/blog/13-evaluation/">Part 13: evaluation</a> explains greedy, pass@k and avg@k, noise floors and paired tests.</li>
+<li>Code: <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/megatron/eval.sh" rel="noopener" target="_blank">code/scripts/megatron/eval.sh</a>,
+<a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/eval_budget.py" rel="noopener" target="_blank">code/scripts/eval_budget.py</a>,
+<a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/megatron/lm_eval.sh" rel="noopener" target="_blank">code/scripts/megatron/lm_eval.sh</a>,
+<a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/analyze_control.py" rel="noopener" target="_blank">code/scripts/analyze_control.py</a>,
+<a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/rl/stats.py" rel="noopener" target="_blank">code/rl/stats.py</a>, <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/rl/boxed_grader.py" rel="noopener" target="_blank">code/rl/boxed_grader.py</a>.</li>
+</ul>
+</section>
+    </article>
+  </div>
+</div>
+
+</main>
+<footer class="footer">
+  <div class="wrap footer-in">
+    <span>© 2026 Prince Osei Aboagye</span>
+    <span class="footer-links"><a href="mailto:prince@cs.utah.edu">Email</a> · <a href="https://github.com/poaboagye">GitHub</a> · <a href="https://scholar.google.com/citations?user=T2ZJ6xYAAAAJ&amp;hl=en">Google Scholar</a> · <a href="https://www.linkedin.com/in/prince-osei-aboagye/">LinkedIn</a> · <a href="https://x.com/kp_aboagye">X</a> · <a href="/feed.xml">RSS</a></span>
+  </div>
+</footer>
+<script src="/js/site.js" defer></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+  onload="document.querySelectorAll('.article').forEach(function(el){renderMathInElement(el,{delimiters:[{left:'\\[',right:'\\]',display:true},{left:'\\(',right:'\\)',display:false}],ignoredTags:['script','noscript','style','textarea','pre','code'],throwOnError:false,strict:'ignore'})})"></script>
+</body>
+</html>

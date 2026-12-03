@@ -1,0 +1,555 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Data and the tokenizer, and the traps inside public math data · Prince Osei Aboagye</title>
+<meta name="description" content="Every dataset behind the model: the Llama 3.2 tokenizer, 2.6B tokens of FineWeb-Edu, 55,083 checked SFT questions and a four-tier RL curriculum, with the checks that caught bad data before the 8×H100 run.">
+<meta name="author" content="Prince Osei Aboagye">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Data and the tokenizer, and the traps inside public math data">
+<meta property="og:description" content="Every dataset behind the model: the Llama 3.2 tokenizer, 2.6B tokens of FineWeb-Edu, 55,083 checked SFT questions and a four-tier RL curriculum, with the checks that caught bad data before the 8×H100 run.">
+<meta property="og:url" content="https://poaboagye.github.io/blog/03-data-and-tokenizer/">
+<meta name="twitter:card" content="summary">
+<link rel="alternate" type="application/rss+xml" title="Prince Osei Aboagye" href="/feed.xml">
+<link rel="icon" href="/img/favicon.svg" type="image/svg+xml">
+<script>
+(function(){ document.documentElement.setAttribute('data-theme','light');return;var t=null;var q=(location.search.match(/[?&]theme=(light|dark)/)||[])[1];try{t=q||localStorage.getItem('theme')}catch(e){t=q||null}
+if(t!=='light'&&t!=='dark'){t=(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light'}
+document.documentElement.setAttribute('data-theme',t)})();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="/css/site.css">
+<link rel="stylesheet" href="/css/pygments.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+</head>
+<body class="post-bg-tm">
+<a class="skip" href="#main">Skip to content</a>
+<header class="topbar">
+  <div class="wrap topbar-in">
+    <a class="brand" href="/">Prince Osei Aboagye</a>
+    <nav class="nav" aria-label="Main">
+      <a href="/blog/" aria-current="page">Blog</a>
+      <a href="/guide/">Guide</a>
+      <a href="/reference/">Reference</a>
+      <a href="/projects/">Projects</a>
+      
+    </nav>
+  </div>
+</header>
+<main id="main">
+
+<div class="wrap post">
+  <a class="back" href="/blog/">← All posts</a>
+  <div class="post-kicker"><span class="sq" aria-hidden="true"></span>Mini DeepSeek V4 / Part 03<span class="dot">·</span>Dec 2026</div>
+  <h1 class="post-title">Data and the tokenizer<span class="accent">and the traps inside public math data</span></h1>
+  <p class="spoiler"><span class="sp-label">Spoiler:</span> About 11% of NVIDIA&#39;s new math questions had no exact answer, and changed-number copies of test questions survived its decontamination.</p>
+  <div class="byline"><span class="by-author">Prince Osei Aboagye</span><span>December 3, 2026</span><span>~22 min read</span></div>
+  <div class="post-grid">
+    <aside class="toc" aria-label="Contents"><div class="toc-inner">
+      <div class="toc-label">Contents</div>
+      <ol><li class="toc-tldr"><a href="#tldr"><span class="toc-n">–</span><span class="toc-t">TL;DR</span></a></li><li class="toc-learn"><a href="#what-youll-learn"><span class="toc-n">01</span><span class="toc-t">What you’ll learn</span></a></li><li class="toc-body"><a href="#tokenizers-briefly"><span class="toc-n">02</span><span class="toc-t">Tokenizers, briefly</span></a></li><li class="toc-body"><a href="#the-pretraining-data-fineweb-edu"><span class="toc-n">03</span><span class="toc-t">The pretraining data: FineWeb-Edu</span></a></li><li class="toc-body"><a href="#the-sft-data"><span class="toc-n">04</span><span class="toc-t">The SFT data</span></a></li><li class="toc-body"><a href="#the-rl-curriculum"><span class="toc-n">05</span><span class="toc-t">The RL curriculum</span></a></li><li class="toc-body"><a href="#the-data-checks-before-the-gpu-run"><span class="toc-n">06</span><span class="toc-t">The data checks before the GPU run</span></a></li><li class="toc-run"><a href="#run-it-yourself"><span class="toc-n">07</span><span class="toc-t">Run it yourself</span></a></li><li class="toc-takeaways"><a href="#what-to-take-away"><span class="toc-n">08</span><span class="toc-t">What to take away</span></a></li><li class="toc-references"><a href="#references"><span class="toc-n">–</span><span class="toc-t">References</span></a></li></ol>
+      <div class="toc-series"><span class="sq" aria-hidden="true"></span><a href="/blog/">Mini DeepSeek V4 · 16 parts</a></div>
+    </div></aside>
+    <article class="article">
+      <section class="sec tldr"><h2 id="tldr">TL;DR<a aria-hidden="true" class="anchor" href="#tldr">#</a></h2>
+<p>The model reads text through the Llama 3.2 tokenizer, whose vocabulary has 128,256 tokens.
+Pretraining used 2,600,591,645 tokens of FineWeb-Edu, after dropping the 1,141 documents (0.044%) that shared 10 consecutive words with a test question.
+For SFT I kept 55,083 of NVIDIA’s 73,643 new GSM8K-style questions; about 11% had no exact answer, so I dropped them.
+The RL curriculum has four tiers built from training splits only, with a test set held out at every tier.
+NVIDIA’s decontamination had kept changed-number copies of test questions, and two of my own filters passed their unit tests while wrong.</p>
+</section><section class="sec learn"><div class="kicker">// § 01</div><h2 id="what-youll-learn">What you’ll learn<a aria-hidden="true" class="anchor" href="#what-youll-learn">#</a></h2>
+<ul>
+<li>What a tokenizer does, and how to check one against your data.</li>
+<li>How to turn web text into Megatron training files: masking, decontamination, a hash split and tokenizing.</li>
+<li>How to turn synthetic math data into exact-answer SFT data, and why every filter needs its own spot check.</li>
+<li>How to build an RL curriculum whose test questions never leak into training.</li>
+<li>Which data checks to run before a long GPU run.</li>
+</ul>
+</section><section class="sec"><div class="kicker">// § 02</div><h2 id="tokenizers-briefly">Tokenizers, briefly<a aria-hidden="true" class="anchor" href="#tokenizers-briefly">#</a></h2>
+<h3 id="what-a-tokenizer-does">What a tokenizer does<a aria-hidden="true" class="anchor" href="#what-a-tokenizer-does">#</a></h3>
+<p>A language model never sees characters. A tokenizer cuts text into pieces called tokens and maps each one to an integer id from a fixed list, the vocabulary. The model reads ids and, at every position, predicts the id of the next token. The vocabulary size <span class="math-inline">\(V\)</span> fixes the size of the embedding and the output layer, two of the model’s largest matrices.</p>
+<p>Most modern tokenizers use byte-pair encoding (BPE). Training starts from single bytes and keeps merging the most frequent adjacent pair into a new token. Common words end up as one token and rare words as several. Because the base units are bytes, any text can be encoded, so no “unknown” token is needed.</p>
+<p>Here is one question from our SFT data: 48 Llama 3.2 tokens, with a 66-token worked answer.</p>
+<pre class="code" data-lang="json"><code><span class="p">{</span><span class="nt">"id"</span><span class="p">:</span><span class="w"> </span><span class="s2">"0007c485660204e0"</span><span class="p">,</span><span class="w"> </span><span class="nt">"question"</span><span class="p">:</span><span class="w"> </span><span class="s2">"A theater performance had an audience of 240 people. The theater company had given 30 complimentary tickets to local arts students and 40 tickets to staff members. The remaining audience members were paying customers. How many paying customers attended the performance?"</span><span class="p">,</span><span class="w"> </span><span class="nt">"response"</span><span class="p">:</span><span class="w"> </span><span class="s2">"&lt;think&gt;\nThe theater company gave 30 + 40 = 70 tickets away for free.\nThere were 240 people in the audience.\nSo, the number of paying customers is 240 - 70 = 170.\nThus, 170 paying customers attended the performance.\n&lt;/think&gt;\n&lt;answer&gt;170&lt;/answer&gt;"</span><span class="p">,</span><span class="w"> </span><span class="nt">"answer"</span><span class="p">:</span><span class="w"> </span><span class="s2">"170"</span><span class="p">,</span><span class="w"> </span><span class="nt">"votes"</span><span class="p">:</span><span class="w"> </span><span class="mi">31</span><span class="p">,</span><span class="w"> </span><span class="nt">"passing_solutions"</span><span class="p">:</span><span class="w"> </span><span class="mi">31</span><span class="p">,</span><span class="w"> </span><span class="nt">"question_tokens"</span><span class="p">:</span><span class="w"> </span><span class="mi">48</span><span class="p">,</span><span class="w"> </span><span class="nt">"response_tokens"</span><span class="p">:</span><span class="w"> </span><span class="mi">66</span><span class="p">,</span><span class="w"> </span><span class="nt">"source"</span><span class="p">:</span><span class="w"> </span><span class="s2">"nvidia/OpenMathInstruct-2:augmented_gsm8k"</span><span class="p">}</span>
+</code></pre>
+<h3 id="ours-llama-32-and-why">Ours: Llama 3.2, and why<a aria-hidden="true" class="anchor" href="#ours-llama-32-and-why">#</a></h3>
+<p>My launch scripts start from the tested recipe in Hugging Face’s MoE training handbook [1]. It says: “We will use FineWeb-Edu and the Llama 3.2 tokenizer.” I kept both. I took the ungated copy <code>unsloth/Llama-3.2-1B</code> [2], where the handbook’s “comparison found matching vocabulary and token IDs” with Meta’s original.</p>
+<p>What the tokenizer file holds:</p>
+<ul>
+<li>128,000 BPE tokens plus 256 special tokens: 128,256 in all.</li>
+<li><code>&lt;|end_of_text|&gt;</code>, id 128001. I append it after every pretraining document and every SFT answer, so the model learns where text stops.</li>
+<li>A rule that splits runs of digits into chunks of at most three before the BPE merges. So a long number is always several tokens.</li>
+</ul>
+<p>A large vocabulary is not free, because each id owns one vector of the hidden size:</p>
+<div class="math-display">\[P_{\text{emb}} = V \times d = 128{,}256 \times 2{,}048 = 262{,}668{,}288 \tag{1}\]</div>
+<p>where <span class="math-inline">\(V\)</span> is the vocabulary size and <span class="math-inline">\(d = 2{,}048\)</span> is the model’s hidden size.</p>
+<p>In words: the token table holds about 263M parameters, and our model ties the input and output matrices, so this one table serves both.</p>
+<p>That is most of the 416M parameters every GPU holds outside the experts (<a href="/blog/02-the-model/">Part 2</a> has the full count).</p>
+<h3 id="checking-the-tokenizer-against-our-data">Checking the tokenizer against our data<a aria-hidden="true" class="anchor" href="#checking-the-tokenizer-against-our-data">#</a></h3>
+<p>FineWeb-Edu counts its tokens with GPT-2’s tokenizer, not ours. On a sample of 1,000 documents, Llama 3.2 gave 0.9804 tokens per GPT-2 token.  So the five files I downloaded held about</p>
+<div class="math-display">\[N_{\text{Llama}} \approx r \cdot N_{\text{GPT-2}} = 0.9804 \times 3{,}758{,}074{,}759 \approx 3.68 \times 10^{9} \tag{2}\]</div>
+<p>where <span class="math-inline">\(N_{\text{GPT-2}}\)</span> is the files’ token count by FineWeb-Edu’s own count and <span class="math-inline">\(r\)</span> is the measured ratio.</p>
+<p>In words: the download held about 3.68B tokens in our tokenizer, comfortably above the 2.5B target before any filtering.</p>
+<p>Every data manifest records the tokenizer file’s SHA-256. The GPU node downloads the same three files at a pinned revision and checks them.  The tokenizer is Llama 3.2 material under Meta’s community licence, whose attribution terms apply if trained weights are ever released.</p>
+</section><section class="sec"><div class="kicker">// § 03</div><h2 id="the-pretraining-data-fineweb-edu">The pretraining data: FineWeb-Edu<a aria-hidden="true" class="anchor" href="#the-pretraining-data-fineweb-edu">#</a></h2>
+<h3 id="what-i-used">What I used<a aria-hidden="true" class="anchor" href="#what-i-used">#</a></h3>
+<p>Pretraining needs a lot of clean, varied text. FineWeb-Edu [3] is a public English web dataset. Hugging Face’s Smol training playbook names it, with DCLM, among “the strongest open English web datasets at the time of training” [4].</p>
+<p>I took the <code>sample/10BT</code> subset: 14 files, 28.52 GB, about 10B tokens.  I downloaded files 000 to 004 (10.76 GB) in 9 min 03 s, and all five matched the Hub’s listed size and SHA-256.  They hold 3,661,000 documents.</p>
+<h3 id="preparation-step-by-step">Preparation, step by step<a aria-hidden="true" class="anchor" href="#preparation-step-by-step">#</a></h3>
+<p><a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/prepare_pretrain_data.py" rel="noopener" target="_blank">code/scripts/prepare_pretrain_data.py</a> treats each document in file order:</p>
+<ol>
+<li>Mask e-mail addresses (as <code>email@example.com</code>) and IPv4 addresses (as <code>0.0.0.0</code>).</li>
+<li>Drop the document if any 10 consecutive words also occur in a question of any held-out test set.</li>
+<li>Put it in validation if <code>int(sha1(id)[:8], 16) % 100 == 0</code>: a fixed 1% of documents, the same on every rebuild.</li>
+<li>Tokenize it with Llama 3.2, add no special tokens, then append <code>&lt;|end_of_text|&gt;</code>.</li>
+<li>Write Megatron’s <code>.bin</code>/<code>.idx</code> files with Megatron’s own builder.</li>
+</ol>
+<p>It stops at a token target. Its manifest records the SHA-256 of every input file, the tokenizer and the script itself.</p>
+<h3 id="the-math-the-n-gram-overlap-test">The math: the n-gram overlap test<a aria-hidden="true" class="anchor" href="#the-math-the-n-gram-overlap-test">#</a></h3>
+<p>Step 2 is the decontamination rule, and the same rule cleans the RL curriculum below. Write a text <span class="math-inline">\(x\)</span> as its words: lower-cased runs of letters and digits. Its set of <span class="math-inline">\(n\)</span>-grams is</p>
+<div class="math-display">\[G_n(x) = \{\, (w_i, w_{i+1}, \dots, w_{i+n-1}) \;:\; 1 \le i \le |w| - n + 1 \,\} \tag{3}\]</div>
+<p>where <span class="math-inline">\(w = (w_1, \dots, w_{|w|})\)</span> are the words of <span class="math-inline">\(x\)</span> and <span class="math-inline">\(n\)</span> is the window length.</p>
+<p>In words: <span class="math-inline">\(G_n(x)\)</span> is every run of <span class="math-inline">\(n\)</span> consecutive words in the text.</p>
+<p>A document <span class="math-inline">\(d\)</span> is dropped when</p>
+<div class="math-display">\[G_{10}(d) \;\cap \bigcup_{q \in \mathcal{T}} G_{10}(q) \neq \varnothing \tag{4}\]</div>
+<p>where <span class="math-inline">\(\mathcal{T}\)</span> is the set of questions in the six held-out test sets (GSM8K, MATH, MAWPS, MultiArith, ASDiv, SVAMP).</p>
+<p>In words: if any 10-word window of the document appears in any test question, the document goes.</p>
+<figure class="fig"><div class="fig-card"><svg aria-label="Diagram: a FineWeb-Edu page on Pythagoras' theorem and a MATH test question side by side, sharing the highlighted 10-word window &quot;is equal to the sum of the squares of the&quot;, with an arrow to &quot;page dropped&quot;" height="426" role="img" viewbox="0 0 792 426" width="792" xmlns="http://www.w3.org/2000/svg"><text class="ch-title" font-size="21" x="0" y="30">One shared 10-word window drops a document</text><text font-size="13.5" x="0" y="52">A real pilot drop: a web page and a MATH test question, as the lower-cased words the rule compares</text><g transform="translate(16,0)"><rect class="box-outline" height="148" rx="4" stroke-width="1.2" width="360" x="0" y="92"></rect><text class="ch-strong" font-size="13.5" font-weight="700" text-anchor="start" x="14.0" y="116.0">Pretraining web page (FineWeb-Edu)</text><text font-size="13.5" font-weight="400" text-anchor="start" x="14.0" y="146.0">… we know the square of the hypotenuse</text><text font-size="13.5" font-weight="400" text-anchor="start" x="14.0" y="170.0">of a right triangle</text><rect class="box-yellow" height="23.0" rx="3" stroke-width="0" width="344.0" x="8.0" y="178.0"></rect><text class="ch-strong" font-size="13.5" font-weight="400" text-anchor="start" x="14.0" y="194.0">is equal to the sum of the squares of the</text><text font-size="13.5" font-weight="400" text-anchor="start" x="14.0" y="218.0">sides containing the right angle …</text><rect class="box-outline" height="148" rx="4" stroke-width="1.2" width="360" x="400" y="92"></rect><text class="ch-strong" font-size="13.5" font-weight="700" text-anchor="start" x="414.0" y="116.0">MATH test question (held out)</text><text font-size="13.5" font-weight="400" text-anchor="start" x="414.0" y="146.0">katie has a list of real numbers such</text><text font-size="13.5" font-weight="400" text-anchor="start" x="414.0" y="170.0">that the sum of the numbers on her list</text><rect class="box-yellow" height="23.0" rx="3" stroke-width="0" width="344.0" x="408.0" y="178.0"></rect><text class="ch-strong" font-size="13.5" font-weight="400" text-anchor="start" x="414.0" y="194.0">is equal to the sum of the squares of the</text><text font-size="13.5" font-weight="400" text-anchor="start" x="414.0" y="218.0">numbers on her list compute the …</text><text font-size="13" font-weight="400" text-anchor="middle" x="380.0" y="274.0">the same 10 consecutive words in both texts</text><rect class="box-yellow" height="30.0" rx="3" stroke-width="0" width="64.0" x="28.5" y="286.0"></rect><text class="ch-strong" font-size="13.5" font-weight="700" text-anchor="middle" x="60.5" y="306.0">is</text><rect class="box-yellow" height="30.0" rx="3" stroke-width="0" width="64.0" x="99.5" y="286.0"></rect><text class="ch-strong" font-size="13.5" font-weight="700" text-anchor="middle" x="131.5" y="306.0">equal</text><rect class="box-yellow" height="30.0" rx="3" stroke-width="0" width="64.0" x="170.5" y="286.0"></rect><text class="ch-strong" font-size="13.5" font-weight="700" text-anchor="middle" x="202.5" y="306.0">to</text><rect class="box-yellow" height="30.0" rx="3" stroke-width="0" width="64.0" x="241.5" y="286.0"></rect><text class="ch-strong" font-size="13.5" font-weight="700" text-anchor="middle" x="273.5" y="306.0">the</text><rect class="box-yellow" height="30.0" rx="3" stroke-width="0" width="64.0" x="312.5" y="286.0"></rect><text class="ch-strong" font-size="13.5" font-weight="700" text-anchor="middle" x="344.5" y="306.0">sum</text><rect class="box-yellow" height="30.0" rx="3" stroke-width="0" width="64.0" x="383.5" y="286.0"></rect><text class="ch-strong" font-size="13.5" font-weight="700" text-anchor="middle" x="415.5" y="306.0">of</text><rect class="box-yellow" height="30.0" rx="3" stroke-width="0" width="64.0" x="454.5" y="286.0"></rect><text class="ch-strong" font-size="13.5" font-weight="700" text-anchor="middle" x="486.5" y="306.0">the</text><rect class="box-yellow" height="30.0" rx="3" stroke-width="0" width="64.0" x="525.5" y="286.0"></rect><text class="ch-strong" font-size="13.5" font-weight="700" text-anchor="middle" x="557.5" y="306.0">squares</text><rect class="box-yellow" height="30.0" rx="3" stroke-width="0" width="64.0" x="596.5" y="286.0"></rect><text class="ch-strong" font-size="13.5" font-weight="700" text-anchor="middle" x="628.5" y="306.0">of</text><rect class="box-yellow" height="30.0" rx="3" stroke-width="0" width="64.0" x="667.5" y="286.0"></rect><text class="ch-strong" font-size="13.5" font-weight="700" text-anchor="middle" x="699.5" y="306.0">the</text><line class="arrow" stroke-width="1.4" x1="180" x2="230" y1="240" y2="284"></line><polygon class="arrow-head" points="230.0,284.0 222.3,281.9 226.9,276.6"></polygon><line class="arrow" stroke-width="1.4" x1="580" x2="530" y1="240" y2="284"></line><polygon class="arrow-head" points="530.0,284.0 533.1,276.6 537.7,281.9"></polygon><line class="arrow" stroke-width="1.4" x1="380" x2="380" y1="318" y2="354"></line><polygon class="arrow-head" points="380.0,354.0 376.5,346.8 383.5,346.8"></polygon><rect class="box-grey" height="50" rx="4" stroke-width="1.2" width="260" x="250" y="356"></rect><text class="ch-strong" font-size="14.5" font-weight="700" text-anchor="middle" x="380.0" y="381.3">Page dropped</text><text class="ch-strong" font-size="13" text-anchor="middle" x="380.0" y="399.4">from the pretraining data</text><text font-size="12.5" font-weight="400" text-anchor="start" x="530.0" y="385.0">(the test question stays held out)</text></g></svg></div><figcaption><span class="fig-no">Figure 1.</span> one shared 10-word window is enough to drop a document. A real drop from the pilot: both texts are shown as the lower-cased words the rule compares. Source: the pretraining data’s manifest and the held-out MATH test set (<a href="/reference/results/">Results</a>).</figcaption></figure>
+<p>The union on the right holds 212,854 distinct 10-grams.  The rule over-matches stock phrases. In the pilot, pages were dropped for strings like “is equal to the sum of the squares of the”, found in a MATH test question.</p>
+<p>I kept the rule as written: at 0.03% of documents it lost almost nothing, and over-dropping is the safe side.</p>
+<h3 id="tests-then-a-pilot">Tests, then a pilot<a aria-hidden="true" class="anchor" href="#tests-then-a-pilot">#</a></h3>
+<p>Five unit tests came first. They cover the masking, the split, the token-target stop and the 10-word rule (a 9-word match is not flagged).  One runs end to end on a 300-document synthetic file, read back with Megatron’s reader.</p>
+<p>Testing found two bugs. The worker pool could not pickle the script’s function. It also forked a process that already ran threads, which can deadlock, so it now uses <code>spawn</code>.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Measure</th>
+<th>Pilot (stopped at 20M tokens)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Documents read / dropped</td>
+<td>21,000 / 7 (0.033%)</td>
+</tr>
+<tr>
+<td>Training tokens</td>
+<td>21,174,966 (20,788 documents)</td>
+</tr>
+<tr>
+<td>Validation tokens</td>
+<td>197,770 (205 documents, 0.98%)</td>
+</tr>
+<tr>
+<td>Time</td>
+<td>22.1 s, about 0.96M training tokens/s</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="the-full-build">The full build<a aria-hidden="true" class="anchor" href="#the-full-build">#</a></h3>
+<p>The full run took 910.6 s on the laptop with 7 worker processes and exited cleanly.  It averaged 2.86M training tokens/s, three times the pilot’s rate. A 22-second pilot never reaches steady speed, so my 45-minute estimate was wrong.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Measure</th>
+<th>Full build</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Row groups read</td>
+<td>2,622 of 3,661 (stopped at the target)</td>
+</tr>
+<tr>
+<td>Documents read</td>
+<td>2,622,000</td>
+</tr>
+<tr>
+<td>Dropped by the 10-gram rule</td>
+<td>1,141 (0.044%)</td>
+</tr>
+<tr>
+<td>E-mails / IPs masked</td>
+<td>75,946 / 21,665</td>
+</tr>
+<tr>
+<td>Training</td>
+<td>2,594,765 documents, <strong>2,600,591,645 tokens</strong></td>
+</tr>
+<tr>
+<td>Validation</td>
+<td>26,094 documents (1.00%), <strong>26,012,769 tokens</strong></td>
+</tr>
+</tbody>
+</table></div>
+<p>The file sizes check the token counts. Token ids run up to 128,255, beyond the 65,535 that 16 bits can hold. So each token is stored as a 4-byte integer:</p>
+<div class="math-display">\[\text{bytes}(\texttt{.bin}) = 4 \times N_{\text{tokens}} = 4 \times 2{,}600{,}591{,}645 = 10{,}402{,}366{,}580 \tag{5}\]</div>
+<p>where <span class="math-inline">\(N_{\text{tokens}}\)</span> is the training split’s token count.</p>
+<p>In words: the training file is exactly 4 bytes per token, and the validation file matches too: 104,051,076 bytes for 26,012,769 tokens.</p>
+<p>Pretraining used these tokens in about one pass: 634,880 sequences of 4,096 tokens, or 1,240 steps of 512 sequences (<a href="/blog/06-pretraining/">Part 6</a>).  Files 000 to 002 and part of 003 were used; the rest is spare.</p>
+<p>One check I skipped: reading real documents back through Megatron’s reader and decoding them. Only the synthetic unit test did that.</p>
+</section><section class="sec"><div class="kicker">// § 04</div><h2 id="the-sft-data">The SFT data<a aria-hidden="true" class="anchor" href="#the-sft-data">#</a></h2>
+<h3 id="what-it-had-to-teach">What it had to teach<a aria-hidden="true" class="anchor" href="#what-it-had-to-teach">#</a></h3>
+<p>Supervised fine-tuning (SFT) trains on question and answer pairs, with the loss on the answer only. Ours had one job: teach the answer format the RL reward reads, <code>&lt;think&gt;…&lt;/think&gt;</code> then <code>&lt;answer&gt;X&lt;/answer&gt;</code>.  The RL checker compares final answers exactly (<a href="/blog/08-rewards-and-graders/">Part 8</a>), so every SFT label had to be exactly right too.</p>
+<h3 id="the-choice">The choice<a aria-hidden="true" class="anchor" href="#the-choice">#</a></h3>
+<p>My plan named no dataset.  The obvious candidates each had a problem:</p>
+<ul>
+<li><strong>GSM8K train</strong> is my RL curriculum’s hard tier.</li>
+<li><strong>MetaMathQA</strong> is rewritten from GSM8K and MATH training questions, so it repeats RL questions.</li>
+<li><strong>NuminaMath’s <code>orca_math</code></strong>: a search found MultiArith and MAWPS test questions in it word for word (not re-checked).</li>
+<li><strong>Templating my own RL datasets</strong> would use up RL and test questions.</li>
+</ul>
+<p>I chose the <code>augmented_gsm8k</code> part of OpenMathInstruct-2 (Toshniwal et al., 2024) [5, 6]. Its questions are new, and its teacher is open-weight (Llama-3.1-405B-Instruct). Each question also carries the teacher’s own vote count, a confidence signal the others lack.</p>
+<h3 id="what-the-sources-say">What the sources say<a aria-hidden="true" class="anchor" href="#what-the-sources-say">#</a></h3>
+<ul>
+<li><strong>The labels are votes.</strong> The paper says “we instead use majority voting among the 32 generations as a proxy for the ground-truth answer” [5]. The card: “For augmented problems, it is the majority-voting answer.” [6]</li>
+<li><strong>There is no minimum vote.</strong> For an 8B student, minimum votes of 0, 8, 16 and 24 gave MATH validation accuracies of 50.1, 49.2, 44.4 and 42.0.  The data shrank from 381K to 160K examples, and the authors chose 0.</li>
+<li><strong>Four test sets were checked.</strong> Their decontamination, a MiniLM retriever plus a Llama-405B judge, “removes about 50K questions out of the 569K new questions synthesized” [5]. It covered GSM8K, MATH, AMC 2023 and AIME 2024, so four of my six test sets were never checked.</li>
+</ul>
+<p>In 100 real rows, all answers parsed as one number, but 16 were not integers, including rounded repeats such as 66.67.  One solution wrote “we round this to 26” for “2/3 of 40 chicks”, which has no whole answer.</p>
+<h3 id="the-build-rules">The build rules<a aria-hidden="true" class="anchor" href="#the-build-rules">#</a></h3>
+<p>My starting recipe was simple: one solution per question, shortest first; decontaminate; strip LaTeX; one template; spot-check 50 rows.  Checking it against the data changed most steps. <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/prepare_sft_data.py" rel="noopener" target="_blank">code/scripts/prepare_sft_data.py</a> lists every rule in its docstring.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Step</th>
+<th>Rule as built</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Labels</td>
+<td>keep a question only if at least 16 of the teacher’s 32 samples agreed</td>
+<td>a weak student needs clean labels more than hard questions</td>
+</tr>
+<tr>
+<td>Arithmetic</td>
+<td>every equation in the kept solution must be exactly true in fraction arithmetic; no rounding wording</td>
+<td>the checker compares exactly, so 66.67 for 200/3 would teach a wrong label</td>
+</tr>
+<tr>
+<td>LaTeX</td>
+<td>convert light LaTeX to text and replace <code>\boxed{X}</code> with X in place; drop the rest</td>
+<td>the answers are plain numbers; the LaTeX is in the working</td>
+</tr>
+<tr>
+<td>Overlap</td>
+<td>exact or 10-gram match with any test or RL question; a numbers-masked 10-gram rule; an embedding search against all six test sets</td>
+<td>changing the numbers defeats a plain 10-gram rule</td>
+</tr>
+<tr>
+<td>Length</td>
+<td>the shortest passing solution, at most 768 tokens</td>
+<td>verbose solutions hurt SFT, and 768 is where the RL length penalty starts</td>
+</tr>
+<tr>
+<td>Checks</td>
+<td>50 kept rows solved blind, and 10 drops per filter read</td>
+<td>an error rate needs an interval, and each filter needs its precision measured</td>
+</tr>
+</tbody>
+</table></div>
+<p>The numbers-masked rule applies test (4) after replacing every number with a placeholder:</p>
+<div class="math-display">\[\tilde w_i = \begin{cases} \texttt{N} &amp; \text{if } w_i \text{ is a number} \\ w_i &amp; \text{otherwise} \end{cases} \tag{6}\]</div>
+<p>where <span class="math-inline">\(w_i\)</span> is the <span class="math-inline">\(i\)</span>-th word of the question.</p>
+<p>In words: the same wording with different numbers counts as an overlap.</p>
+<p>The embedding search uses the retriever the dataset’s authors used, <code>multi-qa-MiniLM-L6-cos-v1</code> [7]. It compares two questions’ sentence vectors by their cosine:</p>
+<div class="math-display">\[\cos(u, v) = \frac{u \cdot v}{\lVert u \rVert \, \lVert v \rVert} \tag{7}\]</div>
+<p>where <span class="math-inline">\(u\)</span> and <span class="math-inline">\(v\)</span> are the embeddings of a training question and a test question.</p>
+<p>In words: how nearly the two questions point in the same direction in embedding space.</p>
+<p>A question is dropped if its cosine to the nearest test question reaches 0.90, or 0.80 when both share an answer. I wrote these thresholds down before computing any similarity.</p>
+<h3 id="build-1-and-what-reading-the-drops-showed">Build 1, and what reading the drops showed<a aria-hidden="true" class="anchor" href="#build-1-and-what-reading-the-drops-showed">#</a></h3>
+<p>The question filters ran first. Of 73,643 questions (2,111,683 solutions), 68,644 had one numeric answer and at least 16 of 32 votes.  The overlap rules left 63,247, and the embedding search 63,224.  After the solution checks, build 1 kept 60,379 questions.</p>
+<p>Of 1,895,559 solutions checked, 73.6% passed. LaTeX rejected 16.0%, rounding wording 6.7%, a false equation 2.1%, and an equation true only after rounding 1.5%.  The 16% LaTeX rate was far above what the 100-row sample suggested, so I treated it as suspect.  Seeded samples of every filter’s drops were then read one by one.</p>
+<h3 id="trap-1-two-filters-passed-their-unit-tests-and-were-wrong">Trap 1: two filters passed their unit tests and were wrong<a aria-hidden="true" class="anchor" href="#trap-1-two-filters-passed-their-unit-tests-and-were-wrong">#</a></h3>
+<ul>
+<li><strong>The LaTeX filter threw away money problems.</strong> 9 of 10 sampled rejects were good solutions.  The teacher marks money amounts with a lone <code>$</code> sign, on lines that also hold <code>$…$</code> math. My converter counted an odd number of <code>$</code> signs and rejected the whole solution.</li>
+<li><strong>The “false equation” filter caught no real slips.</strong> Of 10 sampled, 8 were machine floats (“2/3 * 7.5 = 0.6666666666666666 * 7.5 = 5”), which exact arithmetic cannot match. The other 2 read a label or a coefficient as a number.</li>
+</ul>
+<p>Build 2 fixed both: a <code>$</code> pair counts as math only if the text between them has a digit and no English word. LaTeX rejections fell from 303,597 to 7,481, and 593 money questions came back.</p>
+<p>It happened again in build 4, where a new rule stripped unit words to read arithmetic “as a person would”. Then 7 to 8 of 10 sampled “false equation” flags were false.  It read “gives x − 8 = 12” as “3 − 8 = 12”, and about 970 more questions lost every solution.  Build 5’s fix: that reading may flag a step as rounded, never as false.</p>
+<p>The unit tests passed throughout, because they tested the rules I wrote. Only real samples showed the teacher’s conventions.</p>
+<h3 id="trap-2-decontamination-that-keeps-changed-number-copies">Trap 2: decontamination that keeps changed-number copies<a aria-hidden="true" class="anchor" href="#trap-2-decontamination-that-keeps-changed-number-copies">#</a></h3>
+<p>Across all 73,643 questions, 78 shared a 10-word run with my test sets, 52 of them with GSM8K test.  Of 10 sampled, 2 were real copies of GSM8K test questions with new numbers. One test question begins “A plane travels 1200 miles in 3 hours. At the same rate…”; its copy, “A bus travels 280 miles in 4 hours. At the same rate…”.</p>
+<p>NVIDIA’s judge explains why they passed. Its prompt, in the authors’ NeMo-Skills code [8], defines a duplicate:</p>
+<blockquote>
+<p>“If the two problems are very similar and if they produce the same answer, we consider them to be the same problem.”</p>
+</blockquote>
+<p>New numbers give a new answer, so by that definition a changed-number copy is a different problem.  My rules dropped 5,126 questions for an exact or 10-gram overlap, 226 more under the numbers-masked rule and 23 under the embedding rule.  Of the 5,126, 5,042 overlapped my RL hard tier, which holds GSM8K train, the authors’ seed set.</p>
+<p>The numbers-masked rule has low precision. In a sample of 10 drops, about 1 was borderline; the rest were generic phrases like “N quarters, N dimes, N nickels and N pennies”.  I kept it, since it removes only 0.3% of questions.</p>
+<p>One limit remains. The closest kept questions (cosine 0.889 to 0.899) were the same topic but different problems: sentence embeddings separate topics, not problems.</p>
+<h3 id="trap-3-about-11-of-the-questions-have-no-exact-answer">Trap 3: about 11% of the questions have no exact answer<a aria-hidden="true" class="anchor" href="#trap-3-about-11-of-the-questions-have-no-exact-answer">#</a></h3>
+<p>Looking at examples found a rounded label that every check had missed. A question with 32 of 32 votes asks for an average; the kept answer says “11/3 hours”, then labels it 3.67.  Under an exact checker, a model answering 11/3 would be marked wrong.  Build 3 added a rule: reject a solution whose computed value differs from a decimal label but rounds to it.</p>
+<p>A blind check of build 3 found more of the kind. Its procedure was fixed before build 2. Fifty kept questions were drawn at random and solved from the question text alone, with the answers saved before any label was seen.</p>
+<ul>
+<li>44 of 50 agreed; 4 labels were not exact (two rounded, two ill-posed), and 2 were ambiguous but defensible.</li>
+<li>One cut-off sentence was NVIDIA’s own: “Thus, Rachel is \boxed{6} years ol”.</li>
+<li>My converter had turned the mixed number <code>9\frac{1}{3}</code> into “9(1/3)”, which reads as 9 × 1/3.</li>
+<li>Of 1,508 questions with a single passing solution, 7 of 8 sampled were rounded or ill-posed.</li>
+</ul>
+<p>The pattern: when the teacher keeps having to round, the question has no exact answer. Build 5 added a question-level rule:</p>
+<div class="math-display">\[\rho_q = \frac{\#\{\text{solutions of } q \text{ rejected for rounding}\}}{\#\{\text{solutions of } q\}}, \qquad \text{drop } q \text{ if } \rho_q \ge 0.5 \tag{8}\]</div>
+<p>where a rejection counts as rounding if the solution has rounding wording, a rounded equation, a rounded label or a machine float.</p>
+<p>In words: if the teacher itself had to round in at least half of its attempts, the question is unfit for exact-answer training.</p>
+<p>It dropped 7,997 of the 73,643 questions, about 11%.  Among those, the median share of rounding rejections was 0.92.  Of 12 sampled drops, 11 were ill-posed: “a fifth of 48 CDs”, “25 herbs divided evenly among 6 planters”, “two-thirds of an 800-meter bridge”.  The exception had an exact answer, 221/4 = 55.25 pounds.</p>
+<h3 id="matching-the-authors-own-recipe">Matching the authors’ own recipe<a aria-hidden="true" class="anchor" href="#matching-the-authors-own-recipe">#</a></h3>
+<p>I also read the authors’ own preparation code, NeMo-Skills at commit <code>bcf059af55c2</code> [8]. Its SFT step drops contaminated questions, anything over 1,024 tokens and solutions under 200 characters. It also cuts each solution after its final <code>\boxed{}</code> line.  Builds 3 to 5 apply all four steps, plus my checks.</p>
+<p>I did not run their code as is: it writes <code>\boxed{}</code> answers, not my reward’s format, and skips my extra test sets.</p>
+<h3 id="five-builds-and-when-to-stop">Five builds, and when to stop<a aria-hidden="true" class="anchor" href="#five-builds-and-when-to-stop">#</a></h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Build</th>
+<th>Questions kept</th>
+<th>What changed</th>
+<th>What the check found</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>60,379</td>
+<td>the rules above</td>
+<td>LaTeX and “false equation” filters mostly wrong</td>
+</tr>
+<tr>
+<td>2</td>
+<td>60,972</td>
+<td>currency-aware <code>$</code>; labels skipped; machine floats rejected</td>
+<td>8 of 10 “false equation” rejects now real</td>
+</tr>
+<tr>
+<td>3</td>
+<td>60,385</td>
+<td>the authors’ trim and 200-character minimum; the rounded-label rule</td>
+<td>blind check: 4 of 50 labels not exact</td>
+</tr>
+<tr>
+<td>4</td>
+<td>59,420</td>
+<td>arithmetic read “as a person would”; mixed numbers rejected</td>
+<td>7 to 8 of 10 “false equation” flags false</td>
+</tr>
+<tr>
+<td>5</td>
+<td><strong>55,083</strong></td>
+<td>rule (8); the unit-stripping reading may only flag rounding</td>
+<td>blind check: 0 of 50 wrong</td>
+</tr>
+</tbody>
+</table></div>
+<figure class="fig"><div class="fig-card"><svg aria-label="Bar chart of questions kept in SFT builds 1 to 5: 60,379, 60,972, 60,385, 59,420 and 55,083, with build 3's blind check (4 of 50 not exact) and build 5's (0 of 50 wrong) marked" height="420" role="img" viewbox="0 0 760 420" width="760" xmlns="http://www.w3.org/2000/svg"><text class="ch-title" font-size="21" x="0" y="30">The final build kept fewer questions and passed its blind check</text><text font-size="13.5" x="0" y="52">Questions kept in each build of the SFT set; builds 3 and 5 had 50 kept questions checked blind</text><text class="ch-strong" font-size="13" x="10" y="82">questions kept</text><line class="ch-grid" stroke-width="1" x1="64.0" x2="740.0" y1="384.0" y2="384.0"></line><text font-size="13" text-anchor="end" x="54.0" y="388.5">0</text><line class="ch-grid" stroke-width="1" x1="64.0" x2="740.0" y1="288.7" y2="288.7"></line><text font-size="13" text-anchor="end" x="54.0" y="293.2">25,000</text><line class="ch-grid" stroke-width="1" x1="64.0" x2="740.0" y1="193.3" y2="193.3"></line><text font-size="13" text-anchor="end" x="54.0" y="197.8">50,000</text><line class="ch-grid" stroke-width="1" x1="64.0" x2="740.0" y1="98.0" y2="98.0"></line><text font-size="13" text-anchor="end" x="54.0" y="102.5">75,000</text><text font-size="13" text-anchor="middle" x="142.0" y="406.0">build 1</text><text font-size="13" text-anchor="middle" x="272.0" y="406.0">build 2</text><text font-size="13" text-anchor="middle" x="402.0" y="406.0">build 3</text><text font-size="13" text-anchor="middle" x="532.0" y="406.0">build 4</text><text font-size="13" text-anchor="middle" x="662.0" y="406.0">build 5</text><line class="ch-axis" stroke-width="1" x1="64.0" x2="740.0" y1="384.0" y2="384.0"></line><rect class="bar-pale" height="230.2" stroke-width="0" width="93.6" x="95.2" y="153.8"></rect><text class="ch-strong" font-size="12.5" text-anchor="middle" x="142.0" y="147.8">60,379</text><rect class="bar-pale" height="232.5" stroke-width="0" width="93.6" x="225.2" y="151.5"></rect><text class="ch-strong" font-size="12.5" text-anchor="middle" x="272.0" y="145.5">60,972</text><rect class="bar-pale" height="230.3" stroke-width="0" width="93.6" x="355.2" y="153.7"></rect><text class="ch-strong" font-size="12.5" text-anchor="middle" x="402.0" y="147.7">60,385</text><rect class="bar-pale" height="226.6" stroke-width="0" width="93.6" x="485.2" y="157.4"></rect><text class="ch-strong" font-size="12.5" text-anchor="middle" x="532.0" y="151.4">59,420</text><rect class="bar-pale" height="210.0" stroke-width="0" width="93.6" x="615.2" y="174.0"></rect><text class="ch-strong" font-size="12.5" text-anchor="middle" x="662.0" y="168.0">55,083</text><text class="ch-strong" font-size="13" font-weight="400" text-anchor="middle" x="402.0" y="183.7">blind check:</text><text class="ch-strong" font-size="13" font-weight="700" text-anchor="middle" x="402.0" y="201.7">4 of 50 labels</text><text class="ch-strong" font-size="13" font-weight="400" text-anchor="middle" x="402.0" y="219.7">not exact</text><text class="ch-strong" font-size="13" font-weight="400" text-anchor="middle" x="662.0" y="204.0">blind check:</text><text class="ch-strong" font-size="13" font-weight="700" text-anchor="middle" x="662.0" y="222.0">0 of 50 wrong</text><text class="ch-strong" font-size="13" font-weight="400" text-anchor="middle" x="662.0" y="240.0">(≤ 7.1% at 95%)</text></svg></div><figcaption><span class="fig-no">Figure 2.</span> the last build kept the fewest questions and passed the blind check. Questions kept per build. Source: the five SFT builds’ saved manifests (<a href="/reference/results/">Results</a>).</figcaption></figure>
+<p>A blind check gives an error rate with an interval, not a certainty. With 0 errors in <span class="math-inline">\(n\)</span> questions, the exact (Clopper–Pearson) 95% upper bound is</p>
+<div class="math-display">\[p_{\text{upper}} = 1 - \left(\tfrac{\alpha}{2}\right)^{1/n} = 1 - 0.025^{1/50} \approx 0.071 \tag{9}\]</div>
+<p>where <span class="math-inline">\(n = 50\)</span> is the number of questions checked and <span class="math-inline">\(\alpha = 0.05\)</span> for a 95% interval.</p>
+<p>In words: if the true error rate were above 7.1%, a sample of 50 would show no error less than 2.5% of the time.</p>
+<p>Before build 5 ran, I wrote the stopping rule. A fresh blind check of 50 new questions decides: build 5 is frozen unless it shows a systematic bug, and more than 2 errors are documented.</p>
+<p>All 50 agreed, so the label error rate lies in [0%, 7.1%] at 95%, against build 3’s 4 of 50.  Ten kept responses read in full were complete, with exact arithmetic.  The known limits: questions needing rounding are mostly excluded, and the label checks cover 100 questions in all.</p>
+<h3 id="the-final-set-in-megatrons-format">The final set, in Megatron’s format<a aria-hidden="true" class="anchor" href="#the-final-set-in-megatrons-format">#</a></h3>
+<p>The frozen set has 55,083 questions: 53,970 for training and 1,113 for validation.  Its answers are 49,321 integers, 5,743 decimals and 19 fractions.  The responses average 107.5 tokens (median 100, maximum 441), 5.92M tokens in all.  The theater question above is one line of the final training file, exactly as stored.</p>
+<p><strong>The template.</strong> I used Megatron’s <code>identity</code> prompt format, which joins the messages’ text and adds nothing.  The default format writes Nemotron’s special markers, which Llama 3.2’s vocabulary lacks. The <code>default</code> format needs a chat template, which our base tokenizer lacks too.</p>
+<p>The question turn is the question plus a newline. The response turn is <code>&lt;think&gt;…&lt;/think&gt;\n&lt;answer&gt;X&lt;/answer&gt;</code> plus <code>&lt;|end_of_text|&gt;</code>, the model’s only stop signal: Megatron never adds it itself.</p>
+<p>I checked the conversion on all 55,083 examples with the real tokenizer and Megatron’s own calls. The turns’ tokens always joined into the whole conversation, and no end token was missing or doubled.  Examples ran to a median of 154 tokens (99th percentile 305, maximum 548).</p>
+<p>Two silent bugs turned up on the way.</p>
+<ul>
+<li><strong>The pad token.</strong> Megatron’s <code>identity</code> format pads with <code>&lt;unk&gt;</code>, which Llama 3.2 does not have, so SFT would crash at the first padding. Had a tokenizer mapped it to a real token, that token would silently drop out of the loss. Our Megatron patch uses the tokenizer’s own pad token (id 128004) and refuses a pad equal to the end token.</li>
+<li><strong>Padding.</strong> Megatron turns each JSONL line into one 4,096-token row, so one example per line would waste most of every row.</li>
+</ul>
+<div class="math-display">\[\text{padding share} = 1 - \frac{L_{\text{example}}}{L_{\text{row}}} = 1 - \frac{154}{4{,}096} \approx 0.96 \tag{10}\]</div>
+<p>where <span class="math-inline">\(L_{\text{example}}\)</span> is the median example length and <span class="math-inline">\(L_{\text{row}} = 4{,}096\)</span> tokens.</p>
+<p>In words: about 96% of every row would have been padding.</p>
+<p>So <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/make_megatron_sft.py" rel="noopener" target="_blank">code/scripts/make_megatron_sft.py</a> packs examples greedily into 4,096-token lines after a fixed shuffle (seed 1234). Each example starts with an empty system turn, where Megatron splits a line into conversations.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>File</th>
+<th>Examples</th>
+<th>Lines</th>
+<th>Examples per line</th>
+<th>Fill</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>train</td>
+<td>53,970</td>
+<td>2,210</td>
+<td>24.4</td>
+<td>97.8%</td>
+</tr>
+<tr>
+<td>validation</td>
+<td>1,113</td>
+<td>46</td>
+<td>24.2</td>
+<td>96.0%</td>
+</tr>
+</tbody>
+</table></div>
+<p>The line count sets the SFT run’s length:</p>
+<div class="math-display">\[\text{steps} = \frac{\text{epochs} \times \text{lines}}{\text{rows per step}} = \frac{3 \times 2{,}210}{64} \approx 104 \tag{11}\]</div>
+<p>where an epoch is one pass over the 2,210 training lines and each step takes 64 rows.</p>
+<p>In words: three epochs take 104 steps packed, against about 2,530 unpacked.</p>
+<p><a href="/blog/07-sft/">Part 7</a> covers the SFT run itself.</p>
+</section><section class="sec"><div class="kicker">// § 05</div><h2 id="the-rl-curriculum">The RL curriculum<a aria-hidden="true" class="anchor" href="#the-rl-curriculum">#</a></h2>
+<h3 id="what-a-curriculum-is-for">What a curriculum is for<a aria-hidden="true" class="anchor" href="#what-a-curriculum-is-for">#</a></h3>
+<p>In RL with a right-or-wrong reward, the model samples several answers per question. It learns from the difference between the right and wrong ones (<a href="/blog/09-rl-grpo-gspo/">Part 9</a>). A question it always fails, or always solves, teaches nothing. A curriculum orders questions by difficulty, so training can start where the model sometimes succeeds.</p>
+<h3 id="the-tiers">The tiers<a aria-hidden="true" class="anchor" href="#the-tiers">#</a></h3>
+<p><a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/rl/curriculum_data.py" rel="noopener" target="_blank">code/rl/curriculum_data.py</a> builds four tiers from public datasets, each loaded at a pinned revision.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Tier</th>
+<th>Training sources (training splits only)</th>
+<th>Items kept</th>
+<th>Held-out tests, never trained on</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>warm-up</td>
+<td>generated arithmetic, levels 1 and 2 of <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/rl/curriculum.py" rel="noopener" target="_blank">code/rl/curriculum.py</a> (“What is 58 + 27 − 19?”)</td>
+<td>2,000</td>
+<td>—</td>
+</tr>
+<tr>
+<td>easy</td>
+<td>MAWPS train, MultiArith train</td>
+<td>1,195</td>
+<td>MAWPS test (520), MultiArith test (180)</td>
+</tr>
+<tr>
+<td>medium</td>
+<td>ASDiv (80%), SVAMP train</td>
+<td>1,905</td>
+<td>ASDiv’s other 20% (407), SVAMP test (300)</td>
+</tr>
+<tr>
+<td>hard</td>
+<td>MATH levels 1–3 train, GSM8K train</td>
+<td>10,400</td>
+<td>GSM8K test (1,319), MATH test (5,000)</td>
+</tr>
+</tbody>
+</table></div>
+<p>MATH answers that are not plain numbers keep their LaTeX: 874 in the hard tier and 1,824 in MATH test.</p>
+<h3 id="version-1-leaked-nothing-but-tested-too-little">Version 1 leaked nothing, but tested too little<a aria-hidden="true" class="anchor" href="#version-1-leaked-nothing-but-tested-too-little">#</a></h3>
+<p>The first build used every split and held out only GSM8K test and MATH test, so the easy and medium tiers had no test set.  Version 2 trains on training splits only and holds out a test split at every tier.  ASDiv ships one 2,305-problem split, so 20% goes to test by a hash of the normalized question.</p>
+<h3 id="removing-test-questions-from-training-data">Removing test questions from training data<a aria-hidden="true" class="anchor" href="#removing-test-questions-from-training-data">#</a></h3>
+<p>The curriculum applies rule (4) to questions, plus an exact match after normalizing. A training question is dropped if its text equals a test question’s, or if the two share any 10-gram.  The same function later cleaned the SFT data against the test sets and every RL question.  Tiers are cleaned easiest first, so a question shared by two tiers stays in the easier one.</p>
+<p>Version 2 started from 1,509 easy, 2,391 medium and 10,975 hard items.  It removed 59 duplicates and 1,316 overlaps with held-out sets: MultiArith 278, SVAMP 326, ASDiv 126, MAWPS 14, MATH 555 and GSM8K 17.  By the audit’s rebuild (not re-checked), most of the 744 easy and medium removals overlap the dataset’s own test split: SVAMP 318, MultiArith 258, ASDiv 31.  The datasets overlap: MultiArith is part of MAWPS, and SVAMP is built from ASDiv problems.</p>
+<h3 id="later-changes">Later changes<a aria-hidden="true" class="anchor" href="#later-changes">#</a></h3>
+<ul>
+<li><strong>28 problems with a fooled checker.</strong> An audit of the answer checker (<a href="/blog/08-rewards-and-graders/">Part 8</a>) found 28 LaTeX problems where it accepted an altered answer, 6 of them real holes. The 9 in the hard tier are dropped from training; the 19 in MATH test are left out of its score.</li>
+<li><strong>A dev split.</strong> A fixed 2% of every tier, chosen by hash, is never trained on and serves the in-run checks.</li>
+<li><strong>The controller.</strong> Every 50 RL steps the mean solve rate moves the mix: above 0.8, half a tier harder; below 0.1, half a tier easier.</li>
+</ul>
+<p>In the main run, RL trained on the medium tier (<a href="/blog/09-rl-grpo-gspo/">Part 9</a>).</p>
+</section><section class="sec"><div class="kicker">// § 06</div><h2 id="the-data-checks-before-the-gpu-run">The data checks before the GPU run<a aria-hidden="true" class="anchor" href="#the-data-checks-before-the-gpu-run">#</a></h2>
+<figure class="fig"><div class="fig-card"><svg aria-label="Three funnels: pretraining documents from 3,661,000 to 2,594,765 training and 26,094 validation documents; SFT questions from 73,643 to 55,083; RL items from 14,875 to 13,500, plus 2,000 generated warm-up items" height="518" role="img" viewbox="0 0 792 518" width="792" xmlns="http://www.w3.org/2000/svg"><text class="ch-title" font-size="21" x="0" y="30">What survived each filter</text><text font-size="13.5" x="0" y="52">Counts at each step of the three data builds; each drop is labelled with its rule</text><g transform="translate(16,0)"><text class="ch-strong" font-size="14" font-weight="700" text-anchor="middle" x="118.0" y="106.0">Pretraining (documents)</text><rect class="bar-pale" height="26.0" rx="3" stroke-width="0" width="236.0" x="0.0" y="120.0"></rect><text class="ch-strong" font-size="13.5" font-weight="700" text-anchor="middle" x="118.0" y="138.0">3,661,000 in 5 files</text><text font-size="12.5" font-weight="400" text-anchor="middle" x="118.0" y="167.0">−1,039,000 never read:</text><text font-size="12.5" font-weight="400" text-anchor="middle" x="118.0" y="184.0">the token target was reached</text><rect class="bar-pale" height="26.0" rx="3" stroke-width="0" width="169.0" x="33.5" y="195.0"></rect><text class="ch-strong" font-size="13.5" font-weight="700" text-anchor="middle" x="118.0" y="213.0">2,622,000 read</text><text font-size="12.5" font-weight="400" text-anchor="middle" x="118.0" y="242.0">−1,141 share a 10-word window</text><text font-size="12.5" font-weight="400" text-anchor="middle" x="118.0" y="259.0">with a test question (0.044%)</text><rect class="bar-pale" height="26.0" rx="3" stroke-width="0" width="168.9" x="33.5" y="270.0"></rect><text class="ch-strong" font-size="13.5" font-weight="700" text-anchor="middle" x="118.0" y="288.0">2,620,859 kept</text><text font-size="12.5" font-weight="400" text-anchor="middle" x="118.0" y="317.0">2,594,765 training</text><text font-size="12.5" font-weight="400" text-anchor="middle" x="118.0" y="334.0">+ 26,094 validation (1%)</text><text class="ch-strong" font-size="14" font-weight="700" text-anchor="middle" x="380.0" y="106.0">SFT (questions)</text><rect class="bar-pale" height="26.0" rx="3" stroke-width="0" width="236.0" x="262.0" y="120.0"></rect><text class="ch-strong" font-size="13.5" font-weight="700" text-anchor="middle" x="380.0" y="138.0">73,643 questions</text><text font-size="12.5" font-weight="400" text-anchor="middle" x="380.0" y="167.0">−4,999: under 16 of 32 votes</text><text font-size="12.5" font-weight="400" text-anchor="middle" x="380.0" y="184.0">or not one numeric answer</text><rect class="bar-pale" height="26.0" rx="3" stroke-width="0" width="220.0" x="270.0" y="195.0"></rect><text class="ch-strong" font-size="13.5" font-weight="700" text-anchor="middle" x="380.0" y="213.0">68,644</text><text font-size="12.5" font-weight="400" text-anchor="middle" x="380.0" y="242.0">−5,397: overlap a test or RL</text><text font-size="12.5" font-weight="400" text-anchor="middle" x="380.0" y="259.0">question, or a duplicate</text><rect class="bar-pale" height="26.0" rx="3" stroke-width="0" width="202.7" x="278.7" y="270.0"></rect><text class="ch-strong" font-size="13.5" font-weight="700" text-anchor="middle" x="380.0" y="288.0">63,247</text><text font-size="12.5" font-weight="400" text-anchor="middle" x="380.0" y="317.0">−23: embedding near-duplicates</text><rect class="bar-pale" height="26.0" rx="3" stroke-width="0" width="202.6" x="278.7" y="328.0"></rect><text class="ch-strong" font-size="13.5" font-weight="700" text-anchor="middle" x="380.0" y="346.0">63,224</text><text font-size="12.5" font-weight="400" text-anchor="middle" x="380.0" y="375.0">−7,997: the rounding rule</text><rect class="bar-pale" height="26.0" rx="3" stroke-width="0" width="177.0" x="291.5" y="386.0"></rect><text class="ch-strong" font-size="13.5" font-weight="700" text-anchor="middle" x="380.0" y="404.0">55,227</text><text font-size="12.5" font-weight="400" text-anchor="middle" x="380.0" y="433.0">−144: no passing solution</text><rect class="bar-pale" height="26.0" rx="3" stroke-width="0" width="176.5" x="291.7" y="444.0"></rect><text class="ch-strong" font-size="13.5" font-weight="700" text-anchor="middle" x="380.0" y="462.0">55,083 kept</text><text font-size="12.5" font-weight="400" text-anchor="middle" x="380.0" y="491.0">53,970 train + 1,113 validation</text><text class="ch-strong" font-size="14" font-weight="700" text-anchor="middle" x="642.0" y="106.0">RL curriculum (items)</text><rect class="bar-pale" height="26.0" rx="3" stroke-width="0" width="236.0" x="524.0" y="120.0"></rect><text class="ch-strong" font-size="13.5" font-weight="700" text-anchor="middle" x="642.0" y="138.0">14,875 raw items</text><text font-size="12.5" font-weight="400" text-anchor="middle" x="642.0" y="167.0">easy 1,509 · medium 2,391</text><text font-size="12.5" font-weight="400" text-anchor="middle" x="642.0" y="184.0">hard 10,975</text><text font-size="12.5" font-weight="400" text-anchor="middle" x="642.0" y="208.0">−59 duplicates</text><rect class="bar-pale" height="26.0" rx="3" stroke-width="0" width="235.1" x="524.5" y="219.0"></rect><text class="ch-strong" font-size="13.5" font-weight="700" text-anchor="middle" x="642.0" y="237.0">14,816</text><text font-size="12.5" font-weight="400" text-anchor="middle" x="642.0" y="266.0">−1,316 overlap a held-out</text><text font-size="12.5" font-weight="400" text-anchor="middle" x="642.0" y="283.0">test question</text><rect class="bar-pale" height="26.0" rx="3" stroke-width="0" width="214.2" x="534.9" y="294.0"></rect><text class="ch-strong" font-size="13.5" font-weight="700" text-anchor="middle" x="642.0" y="312.0">13,500 kept</text><text font-size="12.5" font-weight="400" text-anchor="middle" x="642.0" y="341.0">easy 1,195 · medium 1,905</text><text font-size="12.5" font-weight="400" text-anchor="middle" x="642.0" y="358.0">hard 10,400</text><rect class="box-yellow" height="26.0" rx="3" stroke-width="0" width="31.7" x="524.0" y="375.0"></rect><text class="ch-strong" font-size="13" font-weight="400" text-anchor="start" x="563.7" y="393.0">+ 2,000 generated warm-up</text></g></svg></div><figcaption><span class="fig-no">Figure 3.</span> what survived each filter, for all three datasets; every count adds up. Source: the three data builds’ saved manifests and report (<a href="/reference/results/">Results</a>).</figcaption></figure>
+<p>Each check below ran on the laptop before the 8×H100 run.</p>
+<ol>
+<li><strong>Checksums.</strong> All 37 downloaded files matched their published SHA-256.</li>
+<li><strong>The answer checker on every problem.</strong> It scored 23,226 problems with constructed right, wrong and junk answers.  No numeric gold answer of 20,528 was rejected, no wrong numeric answer passed, and 6 of 2,698 LaTeX problems had real holes.</li>
+<li><strong>The score of always giving one answer.</strong> Answering “1” to every SVAMP test question scores 8.33%, and “9” to every MultiArith question 7.78%.  Results on those sets must be read against these floors (<a href="/blog/13-evaluation/">Part 13</a>).</li>
+<li><strong>The RL prompt is the SFT prompt.</strong> <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/check_prompt_tokens.py" rel="noopener" target="_blank">code/scripts/check_prompt_tokens.py</a> builds both tokenizers with Megatron’s own classes. On all 23,226 questions it found 0 mismatches and 0 prompts starting with a beginning-of-text token.  The GPU node runs it again, since its tokenizer libraries differ.</li>
+<li><strong>The SFT conversion on every example</strong>, as described above.</li>
+<li><strong>The upload, file by file.</strong> I uploaded the prepared files once to a private dataset repository: 26 files, 10.6 GB, in 15 min 22 s. All 26 matched the local copies afterwards.  On the GPU node, the files were checked again after copying to RAM: 21 of 21 matched their SHA-256.  Why RAM: on network storage, the data loader stalled the first training run (<a href="/blog/06-pretraining/">Part 6</a>).</li>
+</ol>
+</section><section class="sec run"><div class="kicker">// § 07</div><h2 id="run-it-yourself">Run it yourself<a aria-hidden="true" class="anchor" href="#run-it-yourself">#</a></h2>
+<p><strong>Hardware and time.</strong> Everything here ran on a laptop with an RTX 3060 (6 GB); only the SFT embedding search used the GPU.  Measured times:</p>
+<ul>
+<li>FineWeb-Edu download: 9 min 03 s; preparation: 910.6 s with 7 workers.</li>
+<li>OpenMathInstruct-2 download: 8 minutes; the SFT build: 851.6 s.</li>
+<li>The checker audit: 128 s.</li>
+</ul>
+<p><strong>Commands</strong>, from the repository root. <code>MEGATRON_PATH</code> is a Megatron-LM checkout at commit <code>d6316eb45</code> with <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/patches/megatron-d6316eb45.patch" rel="noopener" target="_blank">code/patches/megatron-d6316eb45.patch</a> applied (<a href="/guide/setup/">the setup guide</a>).</p>
+<pre class="code" data-lang="bash"><code><span class="c1"># 1. The tokenizer: three files at a pinned revision</span>
+hf<span class="w"> </span>download<span class="w"> </span>unsloth/Llama-3.2-1B<span class="w"> </span>tokenizer.json<span class="w"> </span>tokenizer_config.json<span class="w"> </span>special_tokens_map.json<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--revision<span class="w"> </span>9535bd9b1d1dea6acafbdc4813b728796aeb28da<span class="w"> </span>--local-dir<span class="w"> </span>data/tokenizer/llama-3.2
+
+<span class="c1"># 2. The RL curriculum and the six held-out test sets (dataset revisions pinned in the code)</span>
+<span class="o">(</span><span class="nb">cd</span><span class="w"> </span>code<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>python<span class="w"> </span>scripts/build_curriculum.py<span class="o">)</span>
+
+<span class="c1"># 3. FineWeb-Edu: five files, then 2.6B training tokens in Megatron's format</span>
+hf<span class="w"> </span>download<span class="w"> </span>HuggingFaceFW/fineweb-edu<span class="w"> </span>--repo-type<span class="w"> </span>dataset<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--include<span class="w"> </span><span class="s2">"sample/10BT/00[0-4]_00000.parquet"</span><span class="w"> </span>--local-dir<span class="w"> </span>data/fineweb-edu/raw
+<span class="o">(</span><span class="nb">cd</span><span class="w"> </span>code<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>python3<span class="w"> </span>scripts/prepare_pretrain_data.py<span class="w"> </span>--input-dir<span class="w"> </span>../data/fineweb-edu/raw/sample/10BT<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--tokenizer<span class="w"> </span>../data/tokenizer/llama-3.2/tokenizer.json<span class="w"> </span>--heldout-dir<span class="w"> </span>../data/curriculum<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--out-dir<span class="w"> </span>../data/pretrain<span class="w"> </span>--max-train-tokens<span class="w"> </span><span class="m">2600000000</span><span class="w"> </span>--workers<span class="w"> </span><span class="m">7</span><span class="o">)</span>
+
+<span class="c1"># 4. The SFT set: download and verify, build, then pack for Megatron</span>
+bash<span class="w"> </span>code/scripts/download_openmathinstruct2.sh
+<span class="o">(</span><span class="nb">cd</span><span class="w"> </span>code<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>python3<span class="w"> </span>scripts/prepare_sft_data.py<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--input-dir<span class="w"> </span>../data/sft/openmathinstruct2/469216e3f46f4dacf476b382e192485ea51a143e<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--curriculum-dir<span class="w"> </span>../data/curriculum<span class="w"> </span>--tokenizer<span class="w"> </span>../data/tokenizer/llama-3.2/tokenizer.json<span class="w"> </span>--out-dir<span class="w"> </span>../data/sft<span class="o">)</span>
+python<span class="w"> </span>-I<span class="w"> </span>code/scripts/make_megatron_sft.py<span class="w"> </span>--tokenizer<span class="w"> </span>data/tokenizer/llama-3.2<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--inputs<span class="w"> </span>data/sft/sft_train.jsonl<span class="w"> </span>data/sft/sft_valid.jsonl<span class="w"> </span>--out-dir<span class="w"> </span>data/sft/megatron
+
+<span class="c1"># 5. The checks: the answer checker on every problem, then RL prompt = SFT prompt</span>
+<span class="o">(</span><span class="nb">cd</span><span class="w"> </span>code<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>python3<span class="w"> </span>scripts/audit_checker.py<span class="w"> </span>--curriculum<span class="w"> </span>../data/curriculum<span class="w"> </span>--out<span class="w"> </span>../logs/checker_audit<span class="o">)</span>
+python<span class="w"> </span>-I<span class="w"> </span>code/scripts/check_prompt_tokens.py<span class="w"> </span><span class="s2">"</span><span class="nv">$MEGATRON_PATH</span><span class="s2">"</span><span class="w"> </span>data/tokenizer/llama-3.2<span class="w"> </span>data/curriculum/*.jsonl
+</code></pre>
+<p><strong>What to expect</strong> (our numbers):</p>
+<ul>
+<li><code>data/curriculum/report.json</code>: easy 1,195, medium 1,905, hard 10,400, warm-up 2,000.</li>
+<li><code>data/pretrain/manifest.json</code>: 2,600,591,645 training and 26,012,769 validation tokens; 1,141 documents dropped.</li>
+<li><code>data/sft/manifest.json</code>: 55,083 questions (53,970 train, 1,113 valid); packing: 2,210 training lines at 97.8% fill.</li>
+</ul>
+<p>Every number in this post is collected, with its source, in <a href="/reference/results/">all results</a>.</p>
+<p><strong>Config files:</strong> <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/rl/curriculum_env.yaml" rel="noopener" target="_blank">code/rl/curriculum_env.yaml</a> (the RL environment) and <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/rl/latex_flagged.json" rel="noopener" target="_blank">code/rl/latex_flagged.json</a> (the 28 flagged problems).</p>
+<p><strong>Code:</strong> <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/prepare_pretrain_data.py" rel="noopener" target="_blank">code/scripts/prepare_pretrain_data.py</a>, <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/prepare_sft_data.py" rel="noopener" target="_blank">code/scripts/prepare_sft_data.py</a>, <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/download_openmathinstruct2.sh" rel="noopener" target="_blank">code/scripts/download_openmathinstruct2.sh</a>, <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/make_megatron_sft.py" rel="noopener" target="_blank">code/scripts/make_megatron_sft.py</a>, <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/build_curriculum.py" rel="noopener" target="_blank">code/scripts/build_curriculum.py</a>, <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/rl/curriculum_data.py" rel="noopener" target="_blank">code/rl/curriculum_data.py</a>, <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/rl/curriculum.py" rel="noopener" target="_blank">code/rl/curriculum.py</a>, <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/audit_checker.py" rel="noopener" target="_blank">code/scripts/audit_checker.py</a> and <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/check_prompt_tokens.py" rel="noopener" target="_blank">code/scripts/check_prompt_tokens.py</a>. Tests: <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/tests/test_prepare_pretrain_data.py" rel="noopener" target="_blank">code/tests/test_prepare_pretrain_data.py</a>, <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/tests/test_prepare_sft_data.py" rel="noopener" target="_blank">code/tests/test_prepare_sft_data.py</a>, <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/tests/test_make_megatron_sft.py" rel="noopener" target="_blank">code/tests/test_make_megatron_sft.py</a> and <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/tests/test_curriculum_data.py" rel="noopener" target="_blank">code/tests/test_curriculum_data.py</a>. The step-by-step version is <a href="/guide/data/">the data guide</a>.</p>
+</section><section class="sec takeaways"><div class="kicker">// § 08</div><h2 id="what-to-take-away">What to take away<a aria-hidden="true" class="anchor" href="#what-to-take-away">#</a></h2>
+<ul>
+<li>Read real samples of every filter’s drops: two of my filters passed their unit tests and were still mostly wrong.</li>
+<li>“Decontaminated” depends on the definition. NVIDIA’s judge counts a changed-number copy of a test question as new; a numbers-masked n-gram rule catches it.</li>
+<li>Majority-vote labels can be confident and still wrong. When the teacher itself has to round, the question has no exact answer; about 11% of these did.</li>
+<li>Write the stopping rule before the last check. Build 5 was frozen by a rule fixed in advance, with a measured bound: 0 of 50 wrong, at most 7.1% at 95%.</li>
+<li>Check the plumbing token by token, and hold out a test set at every difficulty tier.</li>
+</ul>
+</section><section class="sec references"><h2 id="references">References<a aria-hidden="true" class="anchor" href="#references">#</a></h2>
+<ol>
+<li>N. Tazi, L. von Werra, T. Wolf, “The Ultimate MoE Training Handbook”, Hugging Face, 2026. <a href="https://huggingface.co/spaces/huggingface/moe-blogpost" rel="noopener" target="_blank">https://huggingface.co/spaces/huggingface/moe-blogpost</a></li>
+<li>The Llama 3.2 tokenizer, ungated copy: <code>unsloth/Llama-3.2-1B</code>. <a href="https://huggingface.co/unsloth/Llama-3.2-1B" rel="noopener" target="_blank">https://huggingface.co/unsloth/Llama-3.2-1B</a></li>
+<li>FineWeb-Edu, Hugging Face. <a href="https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu" rel="noopener" target="_blank">https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu</a></li>
+<li>Hugging Face, “The Smol Training Playbook”. <a href="https://huggingface.co/spaces/HuggingFaceTB/smol-training-playbook" rel="noopener" target="_blank">https://huggingface.co/spaces/HuggingFaceTB/smol-training-playbook</a></li>
+<li>S. Toshniwal et al., “OpenMathInstruct-2: Accelerating AI for Math with Massive Open-Source Instruction Data”, arXiv:2410.01560, 2024. <a href="https://arxiv.org/abs/2410.01560" rel="noopener" target="_blank">https://arxiv.org/abs/2410.01560</a></li>
+<li>OpenMathInstruct-2 dataset card, NVIDIA (CC BY 4.0). <a href="https://huggingface.co/datasets/nvidia/OpenMathInstruct-2" rel="noopener" target="_blank">https://huggingface.co/datasets/nvidia/OpenMathInstruct-2</a></li>
+<li><code>sentence-transformers/multi-qa-MiniLM-L6-cos-v1</code>. <a href="https://huggingface.co/sentence-transformers/multi-qa-MiniLM-L6-cos-v1" rel="noopener" target="_blank">https://huggingface.co/sentence-transformers/multi-qa-MiniLM-L6-cos-v1</a></li>
+<li>NVIDIA NeMo-Skills, the authors’ data-preparation code (read at commit <code>bcf059af55c2</code>). <a href="https://github.com/NVIDIA-NeMo/Skills" rel="noopener" target="_blank">https://github.com/NVIDIA-NeMo/Skills</a></li>
+</ol>
+</section>
+      <section class="sec cite-sec">
+        <h2 id="cite-this">Cite this</h2>
+<pre class="code bib"><code>@misc{aboagye2026minidsv4part03,
+  author       = {Aboagye, Prince Osei},
+  title        = {Mini DeepSeek V4, Part 3: Data and the tokenizer, and the traps inside public math data},
+  year         = {2026},
+  howpublished = {\url{https://poaboagye.github.io/blog/03-data-and-tokenizer/}}
+}</code></pre>
+      </section>
+      <nav class="series-nav" aria-label="Series">
+        <a class="sn sn-prev" href="/blog/02-the-model/"><span>← Part 02</span><b>The model: a DeepSeek-V4-style mixture of experts</b></a>
+        <a class="sn sn-next" href="/blog/04-training-system/"><span>Part 04 →</span><b>The training system: Megatron-LM on 8×H100</b></a>
+      </nav>
+    </article>
+  </div>
+</div>
+
+</main>
+<footer class="footer">
+  <div class="wrap footer-in">
+    <span>© 2026 Prince Osei Aboagye</span>
+    <span class="footer-links"><a href="mailto:prince@cs.utah.edu">Email</a> · <a href="https://github.com/poaboagye">GitHub</a> · <a href="https://scholar.google.com/citations?user=T2ZJ6xYAAAAJ&amp;hl=en">Google Scholar</a> · <a href="https://www.linkedin.com/in/prince-osei-aboagye/">LinkedIn</a> · <a href="https://x.com/kp_aboagye">X</a> · <a href="/feed.xml">RSS</a></span>
+  </div>
+</footer>
+<script src="/js/site.js" defer></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+  onload="document.querySelectorAll('.article').forEach(function(el){renderMathInElement(el,{delimiters:[{left:'\\[',right:'\\]',display:true},{left:'\\(',right:'\\)',display:false}],ignoredTags:['script','noscript','style','textarea','pre','code'],throwOnError:false,strict:'ignore'})})"></script>
+</body>
+</html>

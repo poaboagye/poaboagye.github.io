@@ -1,0 +1,511 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pretraining · Prince Osei Aboagye</title>
+<meta name="description" content="How to run the router study and the main pretraining of the 6.86B-parameter mixture of experts on 8×H100 with Megatron-LM, size it before launch, watch it, and check the result against our numbers.">
+<meta name="author" content="Prince Osei Aboagye">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Pretraining">
+<meta property="og:description" content="How to run the router study and the main pretraining of the 6.86B-parameter mixture of experts on 8×H100 with Megatron-LM, size it before launch, watch it, and check the result against our numbers.">
+<meta property="og:url" content="https://poaboagye.github.io/guide/pretraining/">
+<meta name="twitter:card" content="summary">
+<link rel="alternate" type="application/rss+xml" title="Prince Osei Aboagye" href="/feed.xml">
+<link rel="icon" href="/img/favicon.svg" type="image/svg+xml">
+<script>
+(function(){ var t=null;var q=(location.search.match(/[?&]theme=(light|dark)/)||[])[1];try{t=q||localStorage.getItem('theme')}catch(e){t=q||null}
+if(t!=='light'&&t!=='dark'){t=(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light'}
+document.documentElement.setAttribute('data-theme',t)})();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="/css/site.css">
+<link rel="stylesheet" href="/css/pygments.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+</head>
+<body class="">
+<a class="skip" href="#main">Skip to content</a>
+<header class="topbar">
+  <div class="wrap topbar-in">
+    <a class="brand" href="/">Prince Osei Aboagye</a>
+    <nav class="nav" aria-label="Main">
+      <a href="/blog/">Blog</a>
+      <a href="/guide/" aria-current="page">Guide</a>
+      <a href="/reference/">Reference</a>
+      <a href="/projects/">Projects</a>
+      <button class="theme-toggle" type="button" aria-label="Switch between light and dark"><span class="tt-icon" aria-hidden="true">☾</span><span class="tt-label">Night</span></button>
+    </nav>
+  </div>
+</header>
+<main id="main">
+
+<div class="wrap doc">
+  <div class="doc-grid">
+    <aside class="doc-nav" aria-label="Guide pages"><div class="doc-nav-inner">
+      <a class="doc-nav-head" href="/guide/">// Guide</a>
+      <ol><li><a href="/guide/setup/">Setup</a></li><li><a href="/guide/data/">Data</a></li><li><a href="/guide/pretraining/" aria-current="page">Pretraining</a></li><li><a href="/guide/sft/">Supervised fine-tuning</a></li><li><a href="/guide/rl/">Reinforcement learning with GSPO</a></li><li><a href="/guide/evaluation/">Evaluation</a></li><li><a href="/guide/serving/">Serving</a></li><li><a href="/guide/control-run/">The control run</a></li><li><a href="/guide/distillation-and-4bit/">Distillation and 4-bit training</a></li><li><a href="/guide/converting-checkpoints/">Converting checkpoints</a></li><li><a href="/guide/monitoring/">Monitoring</a></li><li><a href="/guide/checkpoints/">Checkpoints</a></li><li><a href="/guide/testing/">Testing the pipeline</a></li><li><a href="/guide/troubleshooting/">Troubleshooting</a></li></ol>
+    </div></aside>
+    <article class="article doc-article">
+      <div class="post-kicker"><span class="sq" aria-hidden="true"></span>Guide</div>
+      <h1 class="doc-title">Pretraining</h1>
+      <p class="doc-sum">How to run the router study and the main pretraining of the 6.86B-parameter mixture of experts on 8×H100 with Megatron-LM, size it before launch, watch it, and check the result against our numbers.</p>
+      <nav class="onpage" aria-label="On this page"><span class="toc-label">On this page</span>
+        <a href="#what-you-will-do">What you will do</a><a href="#hardware-and-time">Hardware and time</a><a href="#the-configuration">The configuration</a><a href="#size-it-before-you-launch">Size it before you launch</a><a href="#steps">Steps</a><a href="#what-to-expect">What to expect</a><a href="#check-that-it-worked">Check that it worked</a><a href="#rehearse-on-one-h100">Rehearse on one H100</a><a href="#common-problems">Common problems</a><a href="#read-more">Read more</a></nav>
+      <section class="sec"><div class="kicker">// § 01</div><h2 id="what-you-will-do">What you will do<a aria-hidden="true" class="anchor" href="#what-you-will-do">#</a></h2>
+<ul>
+<li>Check the model’s size and memory before you launch.</li>
+<li>Optionally, run the balancing study: a dense baseline and 40-step mixture-of-experts (MoE) arms that differ only in
+the router.</li>
+<li>Run the main pretraining: 1,240 steps of 512 sequences of 4,096 tokens, with DeepSeek V4’s router scores and
+quantile balancing.</li>
+<li>Watch loss, speed and expert balance while it runs, then check the end state and measure the base model.</li>
+</ul>
+<p>Two terms first. In an MoE layer, a small network called the <strong>router</strong> sends each token to 8 of 64 expert networks.
+<strong>MaxVio</strong> measures how unevenly the experts are loaded: 0 is perfectly even, and 7 means every token went to the same
+8 experts. <a href="/guide/monitoring/">The monitoring guide</a> defines it exactly.</p>
+</section><section class="sec"><div class="kicker">// § 02</div><h2 id="hardware-and-time">Hardware and time<a aria-hidden="true" class="anchor" href="#hardware-and-time">#</a></h2>
+<p>The full model needs 8×H100 SXM. Our main run took 14,715 s, or 4.09 h, for all 1,240 steps.</p>
+<p>Each 40-step study arm took 651 s (forced-even routing) to 949 s (a collapsed router); I sized the main run after
+the study.</p>
+<p>On one H100 you can rehearse every command with a shrunk model (see <a href="#rehearse-on-one-h100">Rehearse on one H100</a>). It
+tests the plumbing, not the model.</p>
+</section><section class="sec"><div class="kicker">// § 03</div><h2 id="the-configuration">The configuration<a aria-hidden="true" class="anchor" href="#the-configuration">#</a></h2>
+<p>All pretraining flags live in <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/megatron/common.sh" rel="noopener" target="_blank">code/scripts/megatron/common.sh</a>, built from
+the Hugging Face MoE handbook’s tested launch script, with V4’s router flags on top.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Group</th>
+<th>Settings</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Parallel layout</td>
+<td>tensor 1, pipeline 1, context 1; expert parallelism 8; expert-tensor parallelism 1</td>
+</tr>
+<tr>
+<td>Shape</td>
+<td>16 layers; hidden size 2,048; 32 attention heads in 4 query groups of 64 channels; RMSNorm on Q and K; sequence 4,096; RoPE base 500,000</td>
+</tr>
+<tr>
+<td>Experts</td>
+<td>64 routed, top-8, expert FFN width 1,024; all-to-all token dispatcher; grouped GEMM; router in fp32; SwiGLU clamped at 10</td>
+</tr>
+<tr>
+<td>Optimizer</td>
+<td>distributed Adam (0.9, 0.95); micro-batch 8, global batch 512; learning rate 5e-4 after 2,000 warm-up samples; warmup-stable-decay (WSD), decaying over the last 20%; gradient clip 1; weight decay 0.1; bf16</td>
+</tr>
+<tr>
+<td>Memory</td>
+<td>full activation recomputation, one layer at a time</td>
+</tr>
+<tr>
+<td>Logging</td>
+<td>validation every 100 steps on 5 batches; expert counts every 100 steps; full checkpoints every 200 steps; PyTorch Profiler on steps 50–53</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>The router.</strong> <code>MAIN_ROUTER=qb</code> selects V4’s square-root-softplus scores with quantile balancing, no auxiliary loss,
+and a routed scaling of 2.5.
+The default in <code>common.sh</code> is still <code>v4</code>, the sign-rule router that collapsed.
+On our node <code>/workspace/env.sh</code> exported <code>MAIN_ROUTER=qb</code> for every later stage. Export it yourself before every
+launch, or add it to <code>env.sh</code> as <a href="/guide/setup/">the setup guide</a> shows, because SFT, evaluation, serving and RL must
+route the same way as the weights were trained.</p>
+</section><section class="sec"><div class="kicker">// § 04</div><h2 id="size-it-before-you-launch">Size it before you launch<a aria-hidden="true" class="anchor" href="#size-it-before-you-launch">#</a></h2>
+<h3 id="parameters">Parameters<a aria-hidden="true" class="anchor" href="#parameters">#</a></h3>
+<p>Most of the parameters sit in the experts. One SwiGLU expert has three matrices of <span class="math-inline">\(d \times f\)</span>:</p>
+<div class="math-display">\[P_{\text{total}} = P_{\text{shared}} + n_{\text{L}}\,E \cdot 3 d f,
+\qquad
+P_{\text{active}} = P_{\text{shared}} + n_{\text{L}}\,k \cdot 3 d f\]</div>
+<p>where <span class="math-inline">\(P_{\text{shared}}\)</span> is everything outside the experts (embedding, attention, routers, norms), <span class="math-inline">\(n_{\text{L}}\)</span> the
+number of layers, <span class="math-inline">\(E\)</span> the experts per layer, <span class="math-inline">\(k\)</span> the experts each token uses, <span class="math-inline">\(d\)</span> the hidden size and <span class="math-inline">\(f\)</span> the expert FFN
+width.</p>
+<p>In words: the experts multiply the parameter count, but each token only pays for the <span class="math-inline">\(k\)</span> it uses.</p>
+<p>With <span class="math-inline">\(d = 2{,}048\)</span> and <span class="math-inline">\(f = 1{,}024\)</span>, one expert has 6.29M parameters, so the 1,024 experts hold 6.44B. A token uses
+<span class="math-inline">\(16 \times 8\)</span> of them, 0.81B.
+The shared part is about 0.42B, most of it the 128,256 × 2,048 embedding. That gives 6.86B in total and 1.22B active,
+the sizes we report.</p>
+<h3 id="memory-per-gpu">Memory per GPU<a aria-hidden="true" class="anchor" href="#memory-per-gpu">#</a></h3>
+<p>With expert parallelism 8, each GPU holds the shared part and 8 of the 64 experts in every layer. The distributed
+optimizer splits the shared part’s optimizer state 8 ways. The experts’ state is not split further: each expert lives
+on one GPU only.</p>
+<div class="math-display">\[M_{\text{state}} \approx 2\,P_{\text{local}} + 4\,P_{\text{local}} + 12\,P_{\text{opt}}\]</div>
+<p>where <span class="math-inline">\(P_{\text{local}}\)</span> is the parameters on one GPU, <span class="math-inline">\(P_{\text{opt}}\)</span> the parameters whose optimizer state that GPU
+owns, 2 bytes the bf16 weight, 4 bytes the fp32 gradient, and 12 bytes the fp32 master weight and Adam’s two moments.</p>
+<p>In words: before any activation, each GPU stores its weights, their gradients, and its share of the optimizer state.</p>
+<p>Here <span class="math-inline">\(P_{\text{local}} \approx 0.42\text{B} + 0.81\text{B} = 1.22\text{B}\)</span> and $P_{\text{opt}} \approx 0.42\text{B}/8 +
+0.81\text{B} \approx 0.86\text{B}$, so about 7.3 GB plus 10.3 GB.
+The metrics reference’s own estimate is about 18 GB per GPU.
+Activations take the rest: the MoE study arms peaked at 58.8 GiB allocated with full recomputation, inside an 80 GB
+H100.
+Keep peak allocated memory under 70 GB for headroom.</p>
+<h3 id="tokens-and-time">Tokens and time<a aria-hidden="true" class="anchor" href="#tokens-and-time">#</a></h3>
+<div class="math-display">\[N_{\text{tokens}} = S \times B \times L,
+\qquad
+T \approx S \cdot t_{\text{step}} + N_{\text{save}}\, t_{\text{save}} + N_{\text{eval}}\, t_{\text{eval}}\]</div>
+<p>where <span class="math-inline">\(S\)</span> is the number of steps, <span class="math-inline">\(B\)</span> the global batch in sequences, <span class="math-inline">\(L\)</span> the sequence length, <span class="math-inline">\(t_{\text{step}}\)</span> the
+time of one step, and <span class="math-inline">\(N_{\text{save}}, t_{\text{save}}, N_{\text{eval}}, t_{\text{eval}}\)</span> the number and time of
+checkpoint saves and validation passes.</p>
+<p>In words: the token target fixes the steps, and the run takes the steps’ time plus the saves and the evaluations.</p>
+<p>Ours: <span class="math-inline">\(1{,}240 \times 512 \times 4{,}096 \approx 2.60 \times 10^9\)</span> tokens, written in <code>common.sh</code> as 634,880 samples.</p>
+<p>At the measured median of 10.93 s per step, the steps alone take 13,553 s; the run took 14,715 s.</p>
+<p>The difference is the collapsed start (17.3 s per step for the first 50 steps), 7 saves and the evaluations.</p>
+<p>Size from a measured step time, not from the first steps. The router study’s 40-step rate was the collapsed one, so I
+started all 1,240 steps and re-sized at step 200.
+There the remaining 964 steps at 11.05 s, five saves and the evaluations came to about 3.0 h, which fit the cap.</p>
+</section><section class="sec"><div class="kicker">// § 05</div><h2 id="steps">Steps<a aria-hidden="true" class="anchor" href="#steps">#</a></h2>
+<h3 id="0-before-you-start">0. Before you start<a aria-hidden="true" class="anchor" href="#0-before-you-start">#</a></h3>
+<p>Finish <a href="/guide/setup/">the setup</a>, so <code>env.sh</code>, the <code>run</code> helper, <code>M</code> and <code>RW</code> exist. Then, in the shell you launch
+from:</p>
+<pre class="code" data-lang="bash"><code><span class="nb">source</span><span class="w"> </span>/workspace/env.sh
+<span class="nb">unset</span><span class="w"> </span>NPROC<span class="w"> </span>EXTRA_ARGS
+<span class="nb">export</span><span class="w"> </span><span class="nv">MAIN_ROUTER</span><span class="o">=</span>qb
+</code></pre>
+<h3 id="1-the-balancing-study-optional">1. The balancing study (optional)<a aria-hidden="true" class="anchor" href="#1-the-balancing-study-optional">#</a></h3>
+<p>This repeats our router decision. Each arm runs 40 steps on the same model, data order, optimizer and seed, and saves
+weights only.</p>
+<pre class="code" data-lang="bash"><code>run<span class="w"> </span>dense<span class="w">        </span>bash<span class="w"> </span><span class="nv">$M</span>/dense_baseline.sh
+run<span class="w"> </span>forced_even<span class="w">  </span>bash<span class="w"> </span><span class="nv">$M</span>/moe_forced_even.sh
+run<span class="w"> </span>aux_loss<span class="w">     </span>bash<span class="w"> </span><span class="nv">$M</span>/moe_aux.sh<span class="w">      </span><span class="c1"># not "aux": our network volume refused that folder name</span>
+<span class="nv">LAUNCH_PREFIX</span><span class="o">=</span><span class="s2">"env -u BASH_ENV nsys profile -t cuda,nvtx,osrt -s none --capture-range=cudaProfilerApi \</span>
+<span class="s2">    --capture-range-end=stop -o /workspace/runs/v4router/nsys --force-overwrite true"</span><span class="w"> </span><span class="se">\</span>
+<span class="nv">EXTRA_ARGS</span><span class="o">=</span><span class="s2">"--profile --profile-step-start 36 --profile-step-end 38 --profile-ranks 0"</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>run<span class="w"> </span>v4router<span class="w"> </span>bash<span class="w"> </span><span class="nv">$M</span>/moe_v4router.sh<span class="w">      </span><span class="c1"># the nsys capture; the arm's throughput: iterations 10-35</span>
+<span class="nb">unset</span><span class="w"> </span>LAUNCH_PREFIX<span class="w"> </span>EXTRA_ARGS
+run<span class="w"> </span>nvlink_off<span class="w">   </span>bash<span class="w"> </span><span class="nv">$M</span>/moe_nvlink_off.sh
+run<span class="w"> </span>overlap<span class="w">      </span>bash<span class="w"> </span><span class="nv">$M</span>/moe_overlap_test.sh
+<span class="k">for</span><span class="w"> </span>arm<span class="w"> </span><span class="k">in</span><span class="w"> </span>forced_even<span class="w"> </span>aux_loss<span class="w"> </span>v4router<span class="w"> </span>nvlink_off<span class="w"> </span>overlap<span class="p">;</span><span class="w"> </span><span class="k">do</span>
+<span class="w">  </span>python<span class="w"> </span><span class="nv">$GIST_DIR</span>/router_watch.py<span class="w"> </span>counts<span class="w"> </span>/workspace/runs/<span class="nv">$arm</span>/save/tokens_per_expert<span class="w"> </span>--num-experts<span class="w"> </span><span class="m">64</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--ranks<span class="w"> </span><span class="m">0</span><span class="w"> </span><span class="m">1</span><span class="w"> </span><span class="m">2</span><span class="w"> </span><span class="m">3</span><span class="w"> </span><span class="m">4</span><span class="w"> </span><span class="m">5</span><span class="w"> </span><span class="m">6</span><span class="w"> </span><span class="m">7</span><span class="w"> </span>--expert-map<span class="w"> </span><span class="nv">$M</span>/expert_map_ep8.json<span class="w"> </span>--pool-ranks<span class="w"> </span>&gt;<span class="w"> </span>/workspace/runs/<span class="nv">$arm</span>/maxvio.jsonl
+<span class="w">  </span>rm<span class="w"> </span>-rf<span class="w"> </span>/workspace/runs/<span class="nv">$arm</span>/save/iter_*<span class="w">        </span><span class="c1"># keep tokens_per_expert/, drop the weights-only checkpoint</span>
+<span class="k">done</span>
+</code></pre>
+<p>The arm that won, V4’s scores with quantile balancing, is
+<a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/megatron/moe_v4_qb.sh" rel="noopener" target="_blank">code/scripts/megatron/moe_v4_qb.sh</a>. Run it the same way, as
+<code>run v4_qb bash $M/moe_v4_qb.sh</code>, and add <code>v4_qb</code> to the loop.</p>
+<p>The study’s reports, from the run folders and the GPU log:</p>
+<pre class="code" data-lang="bash"><code>python<span class="w"> </span>-I<span class="w"> </span>code/scripts/run_report.py<span class="w"> </span>--run<span class="w"> </span><span class="nv">dense</span><span class="o">=</span>/workspace/runs/dense<span class="w"> </span>--run<span class="w"> </span><span class="nv">forced_even</span><span class="o">=</span>/workspace/runs/forced_even<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--run<span class="w"> </span><span class="nv">aux</span><span class="o">=</span>/workspace/runs/aux_loss<span class="w"> </span>--run<span class="w"> </span><span class="nv">v4router</span><span class="o">=</span>/workspace/runs/v4router<span class="w"> </span>--run<span class="w"> </span><span class="nv">nvlink_off</span><span class="o">=</span>/workspace/runs/nvlink_off<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--run<span class="w"> </span><span class="nv">overlap</span><span class="o">=</span>/workspace/runs/overlap<span class="w"> </span>--gpu-csv<span class="w"> </span>/workspace/gpu.csv<span class="w"> </span>--nccl<span class="w"> </span>/workspace/nccl_alltoall.txt<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--nccl<span class="w"> </span>/workspace/nccl_alltoall_p2p_off.txt<span class="w"> </span>--json<span class="w"> </span>/workspace/runs/study_report.json<span class="w"> </span>&gt;<span class="w"> </span>/workspace/runs/study_report.md
+nsys<span class="w"> </span>stats<span class="w"> </span>--report<span class="w"> </span>cuda_gpu_kern_sum<span class="w"> </span>--format<span class="w"> </span>csv<span class="w"> </span>--output<span class="w"> </span>/workspace/runs/v4router/nsys<span class="w"> </span>/workspace/runs/v4router/nsys.nsys-rep
+python<span class="w"> </span>-I<span class="w"> </span>code/scripts/profile_report.py<span class="w"> </span>--compare<span class="w"> </span><span class="nv">forced_even</span><span class="o">=</span>/workspace/runs/forced_even<span class="w"> </span>--compare<span class="w"> </span><span class="nv">aux</span><span class="o">=</span>/workspace/runs/aux_loss<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--compare<span class="w"> </span><span class="nv">nvlink_off</span><span class="o">=</span>/workspace/runs/nvlink_off<span class="w"> </span>--compare<span class="w"> </span><span class="nv">overlap</span><span class="o">=</span>/workspace/runs/overlap<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--compare<span class="w"> </span><span class="nv">v4router_nsys</span><span class="o">=</span>/workspace/runs/v4router/nsys_cuda_gpu_kern_sum.csv<span class="w"> </span>&gt;<span class="w"> </span>/workspace/runs/study_profile.md
+</code></pre>
+<p><strong>Our study</strong> (medians over iterations 11–40; the dense baseline over 11–120):</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Arm</th>
+<th>Step time</th>
+<th>TFLOP/s per GPU</th>
+<th>Loss, last 10 steps</th>
+<th>MaxVio at step 40</th>
+<th>Peak allocated</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Dense baseline</td>
+<td>5.70 s</td>
+<td>373.1</td>
+<td>6.900</td>
+<td>—</td>
+<td>50.9 GiB</td>
+</tr>
+<tr>
+<td>MoE, forced-even routing (the speed ceiling)</td>
+<td>10.69 s</td>
+<td>199.0</td>
+<td>7.756</td>
+<td>0.011</td>
+<td>58.8 GiB</td>
+</tr>
+<tr>
+<td>MoE, auxiliary-loss router</td>
+<td>17.63 s</td>
+<td>120.7</td>
+<td>7.771</td>
+<td>7.000</td>
+<td>58.8 GiB</td>
+</tr>
+<tr>
+<td>MoE, V4 sign rule at 1e-3</td>
+<td>17.80 s</td>
+<td>119.6</td>
+<td>7.621</td>
+<td>7.000</td>
+<td>58.8 GiB</td>
+</tr>
+<tr>
+<td>MoE, V4 sign rule at 1e-2</td>
+<td>17.37 s</td>
+<td>122.5</td>
+<td>7.664</td>
+<td>7.000</td>
+<td>—</td>
+</tr>
+<tr>
+<td><strong>MoE, V4 scores + quantile balancing</strong></td>
+<td><strong>17.04 s</strong></td>
+<td><strong>124.9</strong></td>
+<td><strong>7.667</strong></td>
+<td><strong>5.186, falling</strong></td>
+<td>—</td>
+</tr>
+<tr>
+<td>MoE, communication overlap</td>
+<td>out of memory at step 1</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+</tbody>
+</table></div>
+<p>Forced-even routing sends every expert the same share of tokens. Its loss means nothing, but its speed is the ceiling
+the real routers are measured against.
+The sign-rule and auxiliary-loss routers were at MaxVio 7.000, the maximum, in all 16 layers at step 10 and again at
+step 40. Only the sign rule at 1e-2 dipped once, to a layer mean of 6.870 at step 30.</p>
+<p>The quantile arm started there too (6.999 at step 10), but fell to 5.186 by step 40, with 15 of 16 layers below 7.</p>
+<p>I did not run the NVLink-off training arm in the end; nccl-tests measured the bandwidth without NVLink instead.</p>
+<h3 id="2-the-main-pretraining">2. The main pretraining<a aria-hidden="true" class="anchor" href="#2-the-main-pretraining">#</a></h3>
+<pre class="code" data-lang="bash"><code><span class="nv">CKPT_DIR</span><span class="o">=</span>/workspace/ckpt/pretrain<span class="w"> </span>run<span class="w"> </span>pretrain<span class="w"> </span>bash<span class="w"> </span><span class="nv">$M</span>/moe_pretrain.sh<span class="w">      </span><span class="c1"># [TRAIN_SAMPLES=...] if capped</span>
+</code></pre>
+<p><code>EXIT_MINS</code> sets the safety net: Megatron saves and exits after that many minutes. The default is 435; our run used 373,
+my time cap plus 15 minutes.
+If your projection at step 200 passes your cap, restart from the step-200 checkpoint with a lower <code>TRAIN_SAMPLES</code> and
+<code>--override-opt_param-scheduler</code>. WSD is flat until its last 20%, so only the decay moves.</p>
+<p><strong>Check the first lines of the log.</strong> Ours showed <code>moe_router_load_balancing_type = quantile_balancing</code>,
+<code>moe_router_score_function = sqrtsoftplus</code>, <code>moe_router_topk_scaling_factor = 2.5</code>, <code>moe_aux_loss_coeff = 0.0</code> and
+<code>train_samples = 634880</code>.
+If the load-balancing type reads anything else, stop: <code>MAIN_ROUTER</code> was not exported.</p>
+<h3 id="3-watch-it">3. Watch it<a aria-hidden="true" class="anchor" href="#3-watch-it">#</a></h3>
+<ul>
+<li>Loss, validation loss, gradient norm and throughput in W&amp;B or TensorBoard (<code>$RUN_DIR/tb</code>), and <code>gpu.csv</code>.</li>
+<li>MaxVio from the expert counts, every 100 steps. The command re-reads the whole file, so run it at any time:</li>
+</ul>
+<pre class="code" data-lang="bash"><code><span class="nv">RW</span><span class="o">=</span><span class="s2">"--num-experts 64 --ranks 0 1 2 3 4 5 6 7 --expert-map </span><span class="nv">$M</span><span class="s2">/expert_map_ep8.json --pool-ranks"</span>
+python<span class="w"> </span><span class="nv">$GIST_DIR</span>/router_watch.py<span class="w"> </span>counts<span class="w"> </span>/workspace/ckpt/pretrain/tokens_per_expert<span class="w"> </span><span class="nv">$RW</span><span class="w"> </span>&gt;<span class="w"> </span>/workspace/runs/pretrain/maxvio.jsonl
+</code></pre>
+<p>The rule for pretraining: investigate MaxVio above 2.
+The in-run check I set before the main run: MaxVio at most 2 by step 200, the second count.</p>
+<p><a href="/guide/monitoring/">The monitoring guide</a> lists every other alarm.</p>
+<h3 id="4-after-it-ends">4. After it ends<a aria-hidden="true" class="anchor" href="#4-after-it-ends">#</a></h3>
+<p>The checks fixed before the run, from its log:</p>
+<pre class="code" data-lang="bash"><code>python3<span class="w"> </span>code/scripts/pretrain_checks.py<span class="w"> </span>/workspace/runs/pretrain.log
+</code></pre>
+<p>The run’s report and its profile of steps 50–52:</p>
+<pre class="code" data-lang="bash"><code>python<span class="w"> </span>-I<span class="w"> </span>code/scripts/run_report.py<span class="w"> </span>--run<span class="w"> </span><span class="nv">pretrain</span><span class="o">=</span>/workspace/runs/pretrain<span class="w"> </span>--run<span class="w"> </span><span class="nv">dense</span><span class="o">=</span>/workspace/runs/dense<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--gpu-csv<span class="w"> </span>/workspace/gpu.csv<span class="w"> </span>--sizes<span class="w"> </span>--json<span class="w"> </span>/workspace/runs/pretrain_report.json<span class="w"> </span>&gt;<span class="w"> </span>/workspace/runs/pretrain_report.md
+python<span class="w"> </span>-I<span class="w"> </span>code/scripts/profile_report.py<span class="w"> </span>/workspace/runs/pretrain<span class="w"> </span>--json<span class="w"> </span>/workspace/runs/pretrain/profile.json<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>&gt;<span class="w"> </span>/workspace/runs/pretrain/profile.md
+</code></pre>
+<p>Before you delete old checkpoints to free disk, keep what lives only in them: the router’s bias at every save, and
+the expert counts.</p>
+<pre class="code" data-lang="bash"><code>python<span class="w"> </span>-I<span class="w"> </span>code/scripts/checkpoint_router_bias.py<span class="w"> </span><span class="s2">"</span><span class="nv">$MEGATRON_PATH</span><span class="s2">"</span><span class="w"> </span>/workspace/ckpt/pretrain<span class="w"> </span>--all<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>&gt;<span class="w"> </span>/workspace/runs/pretrain/router_bias.jsonl
+cp<span class="w"> </span>-r<span class="w"> </span>/workspace/ckpt/pretrain/tokens_per_expert<span class="w"> </span>/workspace/runs/pretrain/
+</code></pre>
+<p>Then keep the last checkpoint and delete the older ones. <a href="/guide/checkpoints/">The checkpoints guide</a> shows how to make
+a weights-only copy and check it.</p>
+<p><strong>The base model’s hold-out perplexity</strong> (the baseline for measuring forgetting later), and the rogue-expert check:</p>
+<pre class="code" data-lang="bash"><code><span class="nv">LM_EVAL_CKPT</span><span class="o">=</span>/workspace/ckpt/pretrain<span class="w"> </span>run<span class="w"> </span>lm_pretrain<span class="w"> </span>bash<span class="w"> </span><span class="nv">$M</span>/lm_eval.sh
+<span class="nv">ROGUE_CKPT</span><span class="o">=</span>/workspace/ckpt/pretrain<span class="w"> </span>run<span class="w"> </span>rogue<span class="w"> </span>bash<span class="w"> </span><span class="nv">$M</span>/rogue_experts.sh
+python<span class="w"> </span><span class="nv">$GIST_DIR</span>/expert_watch.py<span class="w"> </span>--unpadded<span class="w"> </span>--expert-tp-size<span class="w"> </span><span class="m">1</span><span class="w"> </span>/workspace/runs/rogue/save/activations/iter_0000001/*<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>&gt;<span class="w"> </span>/workspace/runs/rogue/expert_norms.jsonl
+rm<span class="w"> </span>-rf<span class="w"> </span>/workspace/runs/rogue/save
+</code></pre>
+<p>The activation dump is about 10 GB per GPU, so read it and delete it.</p>
+</section><section class="sec"><div class="kicker">// § 06</div><h2 id="what-to-expect">What to expect<a aria-hidden="true" class="anchor" href="#what-to-expect">#</a></h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Step</th>
+<th>100</th>
+<th>200</th>
+<th>400</th>
+<th>600</th>
+<th>800</th>
+<th>1,000</th>
+<th>1,200</th>
+<th>1,240</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Validation loss</td>
+<td>6.722</td>
+<td>5.863</td>
+<td>4.459</td>
+<td>3.718</td>
+<td>3.389</td>
+<td>3.222</td>
+<td>3.061</td>
+<td><strong>3.046</strong></td>
+</tr>
+<tr>
+<td>MaxVio, mean over layers</td>
+<td>0.737</td>
+<td>0.437</td>
+<td>0.240</td>
+<td>0.224</td>
+<td>0.262</td>
+<td>0.171</td>
+<td>—</td>
+<td>—</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li>
+<p><strong>The end:</strong> validation loss 3.046, a perplexity of 21.0, with every step of the plan run.</p>
+</li>
+<li>
+<p><strong>Speed:</strong> a median of 10.93 s per step, 194.7 TFLOP/s per GPU, and 1.92×10⁵ tokens/s on the 8 GPUs. Steps after 100
+ran at about 97% of the forced-even ceiling.</p>
+</li>
+<li>
+<p><strong>Stability:</strong> no NaN and no skipped step; the gradient norm fell from 4.76 to 0.10–0.26.</p>
+</li>
+<li>
+<p><strong>Checkpoints:</strong> 7 full saves of 89.46 GiB each, 44.6 s to 54.3 s per save.</p>
+</li>
+<li>
+<p><strong>GPUs:</strong> peak temperatures of 60–67 °C, one-second power peaks of 700.6–714.9 W at the 700 W cap, and no ECC
+errors.</p>
+</li>
+<li>
+<p><strong>After the run:</strong> hold-out loss 3.0430, a perplexity of 20.97. No rogue expert: the largest expert’s mean output
+norm was 3.47× its layer’s median, against a threshold of 10×.</p>
+</li>
+</ul>
+<p><strong>A check on the speed: model FLOPs utilization (MFU).</strong></p>
+<div class="math-display">\[\text{MFU} = \frac{6\,P_{\text{active}}\,B\,L}{n_{\text{GPU}}\,F_{\text{peak}}\,t_{\text{step}}}\]</div>
+<p>where <span class="math-inline">\(6\,P_{\text{active}}\)</span> is the training FLOPs per token (forward and backward), <span class="math-inline">\(B\,L\)</span> the tokens per step,
+<span class="math-inline">\(n_{\text{GPU}}\)</span> the number of GPUs, <span class="math-inline">\(F_{\text{peak}}\)</span> one GPU’s peak bf16 FLOP/s, and <span class="math-inline">\(t_{\text{step}}\)</span> the step time.</p>
+<p>In words: the share of the GPUs’ peak that went into the model’s own arithmetic.</p>
+<p>$6 \times 1.22 \times 10^9 \times 512 \times 4{,}096 ,/, (8 \times 989 \times 10^{12} \times 10.93,\text{s}) \approx
+17.7%$, as our report gives.
+Megatron’s own FLOP count gives 19.7%.
+The handbook measured 13–15% for its MoE on H100.</p>
+<p><strong>The base model answers nothing.</strong> Scored before SFT, it gets 0 on every test set and loops to the length limit.
+That is expected: pretraining teaches neither the answer format nor when to stop.
+<a href="/guide/evaluation/">The evaluation guide</a> runs that measurement.</p>
+</section><section class="sec"><div class="kicker">// § 07</div><h2 id="check-that-it-worked">Check that it worked<a aria-hidden="true" class="anchor" href="#check-that-it-worked">#</a></h2>
+<ul>
+<li>
+<p><code>pretrain_checks.py</code> passes all three checks: validation loss below its value 500 steps earlier, no NaN or
+unrecovered spike, and the run ended by its schedule. Ours read PASS, PASS, ended at step 1,240 of 1,240.</p>
+</li>
+<li>
+<p>MaxVio is at most 2 by step 200, and no expert gets under 1% of an even share.</p>
+</li>
+<li>
+<p>The validation loss tracks the training loss.</p>
+</li>
+<li>
+<p>The hold-out perplexity is close to the run’s last validation perplexity.</p>
+</li>
+</ul>
+</section><section class="sec"><div class="kicker">// § 08</div><h2 id="rehearse-on-one-h100">Rehearse on one H100<a aria-hidden="true" class="anchor" href="#rehearse-on-one-h100">#</a></h2>
+<p>The full model does not fit one GPU, so the rehearsal shrinks it and runs every script for a few dozen steps.</p>
+<pre class="code" data-lang="bash"><code><span class="nv">SHRINK</span><span class="o">=</span><span class="s2">"--num-layers 2 --hidden-size 512 --ffn-hidden-size 2048 --num-attention-heads 8 --num-query-groups 2"</span>
+<span class="nb">export</span><span class="w"> </span><span class="nv">NPROC</span><span class="o">=</span><span class="m">1</span><span class="w"> </span><span class="nv">EXTRA_ARGS</span><span class="o">=</span><span class="s2">"</span><span class="nv">$SHRINK</span><span class="s2"> --num-experts 8 --moe-ffn-hidden-size 256 --moe-router-topk 2 \</span>
+<span class="s2">  --expert-model-parallel-size 1 --micro-batch-size 2 --global-batch-size 16"</span><span class="w">                    </span><span class="c1"># MoE runs</span>
+<span class="nv">DENSE_EXTRA</span><span class="o">=</span><span class="s2">"</span><span class="nv">$SHRINK</span><span class="s2"> --micro-batch-size 1 --global-batch-size 16"</span><span class="w">                               </span><span class="c1"># dense runs</span>
+<span class="nv">EXTRA_ARGS</span><span class="o">=</span><span class="s2">"</span><span class="nv">$DENSE_EXTRA</span><span class="s2">"</span><span class="w"> </span>run<span class="w"> </span>r_dense<span class="w"> </span>bash<span class="w"> </span><span class="nv">$M</span>/dense_baseline.sh
+</code></pre>
+<p><code>EXTRA_ARGS</code> comes last on the command line, and Megatron keeps a flag’s last value, so it overrides the full shape.</p>
+<p>Expect a first loss near <span class="math-inline">\(\ln 128{,}256 = 11.76\)</span>, what an untrained model gives. Our shrunk dense run went from 11.87
+to 6.75 in 120 iterations.
+Unset <code>NPROC</code> and <code>EXTRA_ARGS</code> before the real run.</p>
+</section><section class="sec"><div class="kicker">// § 09</div><h2 id="common-problems">Common problems<a aria-hidden="true" class="anchor" href="#common-problems">#</a></h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Symptom</th>
+<th>Cause</th>
+<th>Fix</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>MaxVio 7.0 in every layer by step 10; ~55 of 64 experts starved</td>
+<td>the sign-rule bias moves at most 1e-3 per step, while balance needed biases of ±4–6 logits</td>
+<td><code>MAIN_ROUTER=qb</code>: quantile balancing solves the bias each step</td>
+</tr>
+<tr>
+<td>step time 3× too long, GPUs at 0%</td>
+<td>data files on network storage</td>
+<td>stage the data in <code>/dev/shm</code> (<a href="/guide/setup/">setup</a>)</td>
+</tr>
+<tr>
+<td><code>ValueError: Path is not a file: .../latest_checkpointed_iteration.txt</code> after a save</td>
+<td>Megatron’s W&amp;B hook raced the tracker file across ranks</td>
+<td>our patch waits for the file and never stops training</td>
+</tr>
+<tr>
+<td>the nsys run sits for minutes in <code>make</code></td>
+<td><code>BASH_ENV</code> makes every shell under nsys slow to start</td>
+<td>start the prefix with <code>env -u BASH_ENV</code></td>
+</tr>
+<tr>
+<td>the overlap arm runs out of memory at step 1</td>
+<td>overlap needs selective recomputation, about 19 GB more here</td>
+<td>keep full recomputation without overlap</td>
+</tr>
+<tr>
+<td>a 40-step arm has no <code>tokens_per_expert/</code></td>
+<td>counts are written only on multiples of the interval (100)</td>
+<td>the study arms count every 10 steps</td>
+</tr>
+<tr>
+<td>no TFLOP/s or step time in W&amp;B</td>
+<td>Megatron sends them only with <code>--log-timers-to-tensorboard</code></td>
+<td>the flag is in the shared logging array</td>
+</tr>
+<tr>
+<td>a resumed run profiles the wrong steps</td>
+<td>the profiler counts steps from each launch</td>
+<td>set the profiler window per launch</td>
+</tr>
+</tbody>
+</table></div>
+<p>Two identical launches do not give identical losses: without deterministic mode, GPU reductions sum in varying order.
+Ours differed by up to about 0.3% by iteration 37.
+More problems, and where each was caught, are in <a href="/guide/troubleshooting/">the troubleshooting table</a>.</p>
+</section><section class="sec"><div class="kicker">// § 10</div><h2 id="read-more">Read more<a aria-hidden="true" class="anchor" href="#read-more">#</a></h2>
+<ul>
+<li><a href="/blog/06-pretraining/">Part 6: pretraining, and the router that collapsed</a> tells the story of the router decision.</li>
+<li><a href="/blog/02-the-model/">Part 2: the model</a> and <a href="/blog/04-training-system/">Part 4: the training system</a> explain the
+architecture and the parallel layout.</li>
+<li>Code: <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/megatron/common.sh" rel="noopener" target="_blank">code/scripts/megatron/common.sh</a>,
+<a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/megatron/moe_pretrain.sh" rel="noopener" target="_blank">code/scripts/megatron/moe_pretrain.sh</a>,
+<a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/megatron/moe_v4_qb.sh" rel="noopener" target="_blank">code/scripts/megatron/moe_v4_qb.sh</a>,
+<a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/pretrain_checks.py" rel="noopener" target="_blank">code/scripts/pretrain_checks.py</a>,
+<a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/run_report.py" rel="noopener" target="_blank">code/scripts/run_report.py</a>,
+<a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/checkpoint_router_bias.py" rel="noopener" target="_blank">code/scripts/checkpoint_router_bias.py</a>.</li>
+</ul>
+</section>
+    </article>
+  </div>
+</div>
+
+</main>
+<footer class="footer">
+  <div class="wrap footer-in">
+    <span>© 2026 Prince Osei Aboagye</span>
+    <span class="footer-links"><a href="mailto:prince@cs.utah.edu">Email</a> · <a href="https://github.com/poaboagye">GitHub</a> · <a href="https://scholar.google.com/citations?user=T2ZJ6xYAAAAJ&amp;hl=en">Google Scholar</a> · <a href="https://www.linkedin.com/in/prince-osei-aboagye/">LinkedIn</a> · <a href="https://x.com/kp_aboagye">X</a> · <a href="/feed.xml">RSS</a></span>
+  </div>
+</footer>
+<script src="/js/site.js" defer></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+  onload="document.querySelectorAll('.article').forEach(function(el){renderMathInElement(el,{delimiters:[{left:'\\[',right:'\\]',display:true},{left:'\\(',right:'\\)',display:false}],ignoredTags:['script','noscript','style','textarea','pre','code'],throwOnError:false,strict:'ignore'})})"></script>
+</body>
+</html>

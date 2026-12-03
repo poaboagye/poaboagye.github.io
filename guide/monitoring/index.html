@@ -1,0 +1,475 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Monitoring · Prince Osei Aboagye</title>
+<meta name="description" content="What to watch at each stage of the pipeline, the threshold that turns each signal into an alarm, what an alarm looks like, and the scripts that check them for you.">
+<meta name="author" content="Prince Osei Aboagye">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Monitoring">
+<meta property="og:description" content="What to watch at each stage of the pipeline, the threshold that turns each signal into an alarm, what an alarm looks like, and the scripts that check them for you.">
+<meta property="og:url" content="https://poaboagye.github.io/guide/monitoring/">
+<meta name="twitter:card" content="summary">
+<link rel="alternate" type="application/rss+xml" title="Prince Osei Aboagye" href="/feed.xml">
+<link rel="icon" href="/img/favicon.svg" type="image/svg+xml">
+<script>
+(function(){ var t=null;var q=(location.search.match(/[?&]theme=(light|dark)/)||[])[1];try{t=q||localStorage.getItem('theme')}catch(e){t=q||null}
+if(t!=='light'&&t!=='dark'){t=(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light'}
+document.documentElement.setAttribute('data-theme',t)})();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="/css/site.css">
+<link rel="stylesheet" href="/css/pygments.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+</head>
+<body class="">
+<a class="skip" href="#main">Skip to content</a>
+<header class="topbar">
+  <div class="wrap topbar-in">
+    <a class="brand" href="/">Prince Osei Aboagye</a>
+    <nav class="nav" aria-label="Main">
+      <a href="/blog/">Blog</a>
+      <a href="/guide/" aria-current="page">Guide</a>
+      <a href="/reference/">Reference</a>
+      <a href="/projects/">Projects</a>
+      <button class="theme-toggle" type="button" aria-label="Switch between light and dark"><span class="tt-icon" aria-hidden="true">☾</span><span class="tt-label">Night</span></button>
+    </nav>
+  </div>
+</header>
+<main id="main">
+
+<div class="wrap doc">
+  <div class="doc-grid">
+    <aside class="doc-nav" aria-label="Guide pages"><div class="doc-nav-inner">
+      <a class="doc-nav-head" href="/guide/">// Guide</a>
+      <ol><li><a href="/guide/setup/">Setup</a></li><li><a href="/guide/data/">Data</a></li><li><a href="/guide/pretraining/">Pretraining</a></li><li><a href="/guide/sft/">Supervised fine-tuning</a></li><li><a href="/guide/rl/">Reinforcement learning with GSPO</a></li><li><a href="/guide/evaluation/">Evaluation</a></li><li><a href="/guide/serving/">Serving</a></li><li><a href="/guide/control-run/">The control run</a></li><li><a href="/guide/distillation-and-4bit/">Distillation and 4-bit training</a></li><li><a href="/guide/converting-checkpoints/">Converting checkpoints</a></li><li><a href="/guide/monitoring/" aria-current="page">Monitoring</a></li><li><a href="/guide/checkpoints/">Checkpoints</a></li><li><a href="/guide/testing/">Testing the pipeline</a></li><li><a href="/guide/troubleshooting/">Troubleshooting</a></li></ol>
+    </div></aside>
+    <article class="article doc-article">
+      <div class="post-kicker"><span class="sq" aria-hidden="true"></span>Guide</div>
+      <h1 class="doc-title">Monitoring</h1>
+      <p class="doc-sum">What to watch at each stage of the pipeline, the threshold that turns each signal into an alarm, what an alarm looks like, and the scripts that check them for you.</p>
+      <nav class="onpage" aria-label="On this page"><span class="toc-label">On this page</span>
+        <a href="#what-you-will-do">What you will do</a><a href="#hardware">Hardware</a><a href="#the-tools">The tools</a><a href="#maxvio-the-routing-health-number">MaxVio, the routing health number</a><a href="#what-to-watch-stage-by-stage">What to watch, stage by stage</a><a href="#when-an-alarm-fires">When an alarm fires</a><a href="#what-an-alarm-looks-like">What an alarm looks like</a><a href="#watch-for-silence-too">Watch for silence too</a><a href="#at-the-end-the-coverage-check">At the end: the coverage check</a><a href="#common-problems">Common problems</a><a href="#read-more">Read more</a></nav>
+      <section class="sec"><div class="kicker">// § 01</div><h2 id="what-you-will-do">What you will do<a aria-hidden="true" class="anchor" href="#what-you-will-do">#</a></h2>
+<ul>
+<li>Start the loggers that run for as long as the machine does: the GPU logger and the monitor loop.</li>
+<li>Know the handful of signals to watch at each stage, what healthy looks like, and what makes an alarm.</li>
+<li>Read an alarm, and know the first thing to do about it.</li>
+<li>Check, at the end, that every metric you meant to record was recorded.</li>
+</ul>
+<p>All thresholds come from the project’s metrics reference, and <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/run_monitor.py" rel="noopener" target="_blank">code/scripts/run_monitor.py</a>
+implements them.</p>
+</section><section class="sec"><div class="kicker">// § 02</div><h2 id="hardware">Hardware<a aria-hidden="true" class="anchor" href="#hardware">#</a></h2>
+<p>Every level. The loops run on the GPU machine; the reports also run on a laptop, from the copied outputs.</p>
+</section><section class="sec"><div class="kicker">// § 03</div><h2 id="the-tools">The tools<a aria-hidden="true" class="anchor" href="#the-tools">#</a></h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Tool</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>the GPU logger</td>
+<td><code>nvidia-smi</code> every 10 s into <code>gpu.csv</code>: utilization, temperature, power, memory, clocks, uncorrected ECC errors</td>
+</tr>
+<tr>
+<td><a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/run_monitor.py" rel="noopener" target="_blank">run_monitor.py</a></td>
+<td>one pass over every run’s outputs and <code>gpu.csv</code>; one line per alarm, then a summary</td>
+</tr>
+<tr>
+<td>W&amp;B and TensorBoard</td>
+<td>each run’s scalars; <code>$RUN_DIR/tb</code> is the local record</td>
+</tr>
+<tr>
+<td><a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/stall_guard.py" rel="noopener" target="_blank">stall_guard.py</a></td>
+<td>stops a run whose logs stop changing (the <code>run</code> helper of <a href="/guide/setup/">the setup guide</a>)</td>
+</tr>
+<tr>
+<td><code>router_watch.py</code></td>
+<td>MaxVio and dead experts from the expert counts; routing entropy from the routing traces</td>
+</tr>
+<tr>
+<td><a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/gspo_run_report.py" rel="noopener" target="_blank">gspo_run_report.py</a></td>
+<td>GSPO’s KL median and p99, clipping by mini-batch, the first-update ratio, the sampler–learner gap</td>
+</tr>
+<tr>
+<td><a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/metrics_report.py" rel="noopener" target="_blank">metrics_report.py</a></td>
+<td>the final coverage check: every row of the metrics reference has a producer (it needs that reference, which is not in the public repository)</td>
+</tr>
+</tbody>
+</table></div>
+<p><code>router_watch.py</code> and <code>expert_watch.py</code> come from the Hugging Face MoE handbook’s companion gist, which the setup script
+clones at a pinned commit.</p>
+<h3 id="start-the-monitor-loop">Start the monitor loop<a aria-hidden="true" class="anchor" href="#start-the-monitor-loop">#</a></h3>
+<pre class="code" data-lang="bash"><code>nohup<span class="w"> </span>bash<span class="w"> </span>-c<span class="w"> </span><span class="s1">'while sleep 120; do python -I code/scripts/run_monitor.py --runs /workspace/runs --gpu-csv \</span>
+<span class="s1">    /workspace/gpu.csv --json /workspace/runs/monitor.json &gt; /workspace/runs/monitor_latest.txt 2&gt;&amp;1; done'</span><span class="w"> </span>&gt;/dev/null<span class="w"> </span><span class="m">2</span>&gt;<span class="p">&amp;</span><span class="m">1</span><span class="w"> </span><span class="p">&amp;</span>
+</code></pre>
+<p>Every 2 minutes it rewrites <code>/workspace/runs/monitor_latest.txt</code>. A missing input is reported as “no data”, never
+silently skipped.</p>
+<h3 id="make-sure-the-metrics-reach-wb">Make sure the metrics reach W&amp;B<a aria-hidden="true" class="anchor" href="#make-sure-the-metrics-reach-wb">#</a></h3>
+<p>Two Megatron details decide whether your dashboard has curves at all:</p>
+<ul>
+<li>
+<p>Megatron sends its training scalars to W&amp;B only inside its TensorBoard branch, so <code>--tensorboard-dir</code> is required.</p>
+</li>
+<li>
+<p>Without <code>--log-timers-to-tensorboard</code>, TFLOP/s and step time appear only in the text log. Our rehearsal’s dense run
+had 21 TensorBoard tags and neither of them.</p>
+</li>
+</ul>
+<p>Both are in the shared logging arrays of <code>common.sh</code>. A configured metric is not a recorded one: open the output and
+check that the numbers are there.</p>
+</section><section class="sec"><div class="kicker">// § 04</div><h2 id="maxvio-the-routing-health-number">MaxVio, the routing health number<a aria-hidden="true" class="anchor" href="#maxvio-the-routing-health-number">#</a></h2>
+<div class="math-display">\[\text{MaxVio} = \frac{\max_e c_e}{\bar{c}} - 1\]</div>
+<p>where <span class="math-inline">\(c_e\)</span> is the number of tokens routed to expert <span class="math-inline">\(e\)</span> in one layer and step, and <span class="math-inline">\(\bar{c}\)</span> the mean over that
+layer’s experts.</p>
+<p>In words: how far the busiest expert is above an even share, as a multiple of that share.</p>
+<p>0 is perfectly even. If every token’s <span class="math-inline">\(k\)</span> choices land on the same <span class="math-inline">\(k\)</span> of <span class="math-inline">\(E\)</span> experts, those get <span class="math-inline">\(E/k\)</span> times the mean,
+so the maximum is <span class="math-inline">\(E/k - 1\)</span>. For 64 experts and top-8 that is 7, the value our collapsed routers sat at.</p>
+<p>We report the “whole-layer” value, pooled over the 8 GPUs; one GPU’s 8 local experts give a different number.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Stage</th>
+<th>What our healthy MaxVio looked like</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>pretraining, after the collapsed start</td>
+<td>0.737 at step 100, 0.437 at step 200, then 0.17–0.30</td>
+</tr>
+<tr>
+<td>SFT</td>
+<td>0.062 at step 26, 0.039 at step 104</td>
+</tr>
+<tr>
+<td>GSPO</td>
+<td>6.29–6.41 at every step, flat: padding tokens dominate the counts</td>
+</tr>
+</tbody>
+</table></div>
+<p>The GSPO row is why RL uses a relative rule: compare MaxVio with its own value at the start of the stage, not with an
+absolute number.</p>
+</section><section class="sec"><div class="kicker">// § 05</div><h2 id="what-to-watch-stage-by-stage">What to watch, stage by stage<a aria-hidden="true" class="anchor" href="#what-to-watch-stage-by-stage">#</a></h2>
+<h3 id="pretraining-and-sft">Pretraining and SFT<a aria-hidden="true" class="anchor" href="#pretraining-and-sft">#</a></h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Signal</th>
+<th>Healthy</th>
+<th>Alarm</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>training loss</td>
+<td>falls smoothly</td>
+<td>a spike above 10× the median of the previous 50 logged losses; or iterations 151–200 not below iterations 1–50</td>
+</tr>
+<tr>
+<td>NaN iterations</td>
+<td>0</td>
+<td>any</td>
+</tr>
+<tr>
+<td>gradient norm</td>
+<td>settles after the warm-up</td>
+<td>a spike above 10× the running median</td>
+</tr>
+<tr>
+<td>peak allocated memory</td>
+<td>under 70 GB</td>
+<td>above 70 GB</td>
+</tr>
+<tr>
+<td>MaxVio</td>
+<td>falls, then stays level</td>
+<td>above 2 in pretraining; above 2× its first value in the stage, for SFT</td>
+</tr>
+<tr>
+<td>dead experts</td>
+<td>none</td>
+<td>an expert with 0 tokens in a pooled step</td>
+</tr>
+<tr>
+<td>format compliance (SFT)</td>
+<td>above 80% after SFT</td>
+<td>below 50% at the RL gate</td>
+</tr>
+</tbody>
+</table></div>
+<p>Ours, for scale: the main run’s gradient norm fell from 4.76 to 0.10–0.26, with no NaN or skipped step, and its MoE
+study arms peaked at 58.8 GiB allocated.
+Megatron’s own spike detector, <code>--check-for-spiky-loss</code>, flags a loss above 10× the maximum of the first 100 steps
+and re-runs that step once.</p>
+<h3 id="gspo">GSPO<a aria-hidden="true" class="anchor" href="#gspo">#</a></h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Signal</th>
+<th>Healthy</th>
+<th>Alarm</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>reward spread within the batch</td>
+<td>above 0</td>
+<td>0: no learning signal</td>
+</tr>
+<tr>
+<td>solve rate</td>
+<td>between 0.1 and 0.8</td>
+<td>below 0.1 (too hard) or above 0.8 (too easy)</td>
+</tr>
+<tr>
+<td>mixed groups</td>
+<td>at least 30%</td>
+<td>below 30%</td>
+</tr>
+<tr>
+<td>first update’s ratio</td>
+<td>exactly 1</td>
+<td>anything else</td>
+</tr>
+<tr>
+<td>KL to the reference, 10-step mean</td>
+<td>rises slowly, under 0.1</td>
+<td>above 0.1</td>
+</tr>
+<tr>
+<td>clipped share, updates 2–4 of a step</td>
+<td>under 0.30</td>
+<td>above 0.30</td>
+</tr>
+<tr>
+<td>sampler–learner gap</td>
+<td>level</td>
+<td>above 2× its level over the first 5 steps</td>
+</tr>
+<tr>
+<td>MaxVio</td>
+<td>level</td>
+<td>above 2× its step-1 value</td>
+</tr>
+<tr>
+<td>answer length</td>
+<td>stable</td>
+<td>median of 2 tokens or less (collapse); p99 at the 1,536-token stop for 5 steps running (explosion)</td>
+</tr>
+<tr>
+<td>mean reward against solve rate</td>
+<td>move together</td>
+<td>over 10 steps, the reward rises while the solve rate falls (reward hacking)</td>
+</tr>
+<tr>
+<td>format compliance</td>
+<td>above 90%</td>
+<td>below 90%</td>
+</tr>
+</tbody>
+</table></div>
+<p>The sampler–learner gap is the per-token difference between the log-probabilities the inference engine sampled with
+and the ones the trainer computes, at the same weights.
+Ours was 0.0133 nats per token on the one-GPU rehearsal and 0.0072 on the one-GPU control run.</p>
+<p>On our 8-GPU run the first update’s ratio was not exactly 1, so that alarm fired for a known reason: see
+<a href="/guide/rl/">the RL guide</a>.</p>
+<h3 id="gpus-the-whole-time">GPUs, the whole time<a aria-hidden="true" class="anchor" href="#gpus-the-whole-time">#</a></h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Signal</th>
+<th>Alarm</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>temperature</td>
+<td>above 83 °C, where throttling starts</td>
+</tr>
+<tr>
+<td>uncorrected ECC errors</td>
+<td>above 0</td>
+</tr>
+<tr>
+<td>power</td>
+<td>above 705 W, as a warning: the H100’s 700 W limit plus the reading’s 5 W tolerance</td>
+</tr>
+</tbody>
+</table></div>
+<p>Ours peaked at 60–67 °C with no ECC errors through pretraining. One-second power readings of 706–715 W at the 700 W
+cap showed up as warnings, not alarms.</p>
+</section><section class="sec"><div class="kicker">// § 06</div><h2 id="when-an-alarm-fires">When an alarm fires<a aria-hidden="true" class="anchor" href="#when-an-alarm-fires">#</a></h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Alarm</th>
+<th>First action</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>MaxVio above 2× its baseline</td>
+<td>raise β from 0.01 to 0.05, then halve the learning rate</td>
+</tr>
+<tr>
+<td>a dead expert</td>
+<td>investigate at once: a router or balancing bug</td>
+</tr>
+<tr>
+<td>a loss spike above 10×</td>
+<td>Megatron re-runs the step; check the data, the gradients, the routing, the hardware</td>
+</tr>
+<tr>
+<td>a gradient-norm spike above 10×</td>
+<td>in RL, check for a kernel mismatch; otherwise a hardware fault</td>
+</tr>
+<tr>
+<td>KL above 0.1</td>
+<td>raise β to 0.05, then halve the learning rate</td>
+</tr>
+<tr>
+<td>clipping above 0.30</td>
+<td>lower the learning rate</td>
+</tr>
+<tr>
+<td>solve rate below 0.1 or above 0.8</td>
+<td>move to an easier or a harder tier</td>
+</tr>
+<tr>
+<td>mixed groups below 30%</td>
+<td>the difficulty is wrong for the model</td>
+</tr>
+<tr>
+<td>ECC errors above 0</td>
+<td>investigate before continuing</td>
+</tr>
+<tr>
+<td>the first update’s ratio is not 1</td>
+<td>check that the kernels and the batch layout match</td>
+</tr>
+<tr>
+<td>the sampler–learner gap doubles</td>
+<td>check the kernels and the precision</td>
+</tr>
+</tbody>
+</table></div>
+</section><section class="sec"><div class="kicker">// § 07</div><h2 id="what-an-alarm-looks-like">What an alarm looks like<a aria-hidden="true" class="anchor" href="#what-an-alarm-looks-like">#</a></h2>
+<p><code>run_monitor.py</code> prints one line per alarm, with its severity, run, check and detail, then a summary line.</p>
+<p>Three real examples from our runs:</p>
+<ul>
+<li><strong>A true alarm on a known cause.</strong> The rehearsal’s shrunk model solves nothing, so the monitor raised the expected
+alarms: solve rate 0, mixed groups 0, format compliance 0%.</li>
+<li><strong>An alarm from a bug in the monitor.</strong> During pretraining it reported “MaxVio &gt; 2x baseline”, for example “layer 1
+step 100: 0.527 vs 0.210”, on values that were falling. It had compared one GPU’s MaxVio with another GPU’s first
+value. After the fix, pretraining had 0 such alarms.</li>
+<li><strong>A line that looks like an error and is not.</strong> Megatron’s re-run check logged “found unexpected large grads”,
+re-ran the step, reproduced the value, and logged “Continuing normal execution because failed validation was not
+fatal”.
+A reproduced value means the batch caused the spike, not the GPU. Gradient clipping then scaled that update down.</li>
+</ul>
+</section><section class="sec"><div class="kicker">// § 08</div><h2 id="watch-for-silence-too">Watch for silence too<a aria-hidden="true" class="anchor" href="#watch-for-silence-too">#</a></h2>
+<p>An alarm needs a log line, and a hung run writes none. After its one error line, a crashed RL run once sat for 24
+minutes at 0% GPU, holding 25.9 GB.
+A grader once spun forever on the thread that drives generation, and the log went silent mid-step.</p>
+<p>So:</p>
+<ul>
+<li>
+<p>every run goes through the stall guard, which stops it after 15 quiet minutes (<code>STALL_MIN</code>);</p>
+</li>
+<li>
+<p>any watch you write must report silence, not only the lines it expects;</p>
+</li>
+<li>
+<p>before you call a run finished, check that its process is gone and its GPU is free.</p>
+</li>
+</ul>
+</section><section class="sec"><div class="kicker">// § 09</div><h2 id="at-the-end-the-coverage-check">At the end: the coverage check<a aria-hidden="true" class="anchor" href="#at-the-end-the-coverage-check">#</a></h2>
+<p><a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/metrics_report.py" rel="noopener" target="_blank">code/scripts/metrics_report.py</a> reads the project’s metrics reference, lists
+every row with its producer and status, and exits non-zero if any row has none.
+That reference document is not in the public repository, so the script cannot run from it: it looks for
+<code>pretraining/Metrics-and-Monitoring-Reference.md</code> beside <code>code/</code>, and its unit test skips itself.</p>
+<p>What you can use instead: the script’s <code>MAP</code> table names, for every metric we tracked, what writes it and where it
+lands, and <a href="/reference/metrics-glossary/">the metrics glossary</a> defines each one. At the end of a run, check by hand
+that each run folder holds the numbers you meant to record.
+A producer is whatever writes the number down: a Megatron flag, one of our scripts, or a step a person takes.</p>
+<p>At the end of our main run, all 281 rows had one: 113 verified, 110 built, 23 configuration, 13 done, 8 claims, 6 not
+applicable, 4 manual, 3 needing 8 GPUs, and 1 to do.</p>
+</section><section class="sec"><div class="kicker">// § 10</div><h2 id="common-problems">Common problems<a aria-hidden="true" class="anchor" href="#common-problems">#</a></h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Symptom</th>
+<th>Cause</th>
+<th>Fix</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>no TFLOP/s or step time in W&amp;B</td>
+<td><code>--log-timers-to-tensorboard</code> missing</td>
+<td>the flag is in the shared logging array</td>
+</tr>
+<tr>
+<td>no training curves in W&amp;B at all</td>
+<td>no TensorBoard writer</td>
+<td><code>--tensorboard-dir</code> on every run</td>
+</tr>
+<tr>
+<td>W&amp;B’s step axis jumps during RL</td>
+<td>the inference engine’s own W&amp;B logging writes without a step number</td>
+<td>leave <code>--inference-wandb-logging</code> off</td>
+</tr>
+<tr>
+<td>RL tokens/s looks too high</td>
+<td>Megatron’s RL tokens/s counts padding</td>
+<td>compute tokens/s from <code>rollouts.jsonl</code> and the rollout timer</td>
+</tr>
+<tr>
+<td>a background wait never fires</td>
+<td>it matched a field name the file does not use (“step” against “iter”)</td>
+<td>test a wait’s pattern on a real file first</td>
+</tr>
+<tr>
+<td>a renamed metric silently loses its producer</td>
+<td>the coverage tracker still used the old name</td>
+<td>a test fails on any reference row without a producer</td>
+</tr>
+</tbody>
+</table></div>
+</section><section class="sec"><div class="kicker">// § 11</div><h2 id="read-more">Read more<a aria-hidden="true" class="anchor" href="#read-more">#</a></h2>
+<ul>
+<li><a href="/blog/13-evaluation/">Part 13: evaluation</a> and <a href="/blog/15-lessons/">Part 15: lessons</a> discuss what the alarms
+caught.</li>
+<li>The <a href="/reference/metrics-glossary/">metrics glossary</a> defines every metric named here.</li>
+<li>Code: <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/run_monitor.py" rel="noopener" target="_blank">code/scripts/run_monitor.py</a>,
+<a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/stall_guard.py" rel="noopener" target="_blank">code/scripts/stall_guard.py</a>,
+<a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/gspo_run_report.py" rel="noopener" target="_blank">code/scripts/gspo_run_report.py</a>,
+<a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/run_report.py" rel="noopener" target="_blank">code/scripts/run_report.py</a>,
+<a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/metrics_report.py" rel="noopener" target="_blank">code/scripts/metrics_report.py</a>,
+<a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/gpu_health_check.py" rel="noopener" target="_blank">code/scripts/gpu_health_check.py</a>.</li>
+</ul>
+</section>
+    </article>
+  </div>
+</div>
+
+</main>
+<footer class="footer">
+  <div class="wrap footer-in">
+    <span>© 2026 Prince Osei Aboagye</span>
+    <span class="footer-links"><a href="mailto:prince@cs.utah.edu">Email</a> · <a href="https://github.com/poaboagye">GitHub</a> · <a href="https://scholar.google.com/citations?user=T2ZJ6xYAAAAJ&amp;hl=en">Google Scholar</a> · <a href="https://www.linkedin.com/in/prince-osei-aboagye/">LinkedIn</a> · <a href="https://x.com/kp_aboagye">X</a> · <a href="/feed.xml">RSS</a></span>
+  </div>
+</footer>
+<script src="/js/site.js" defer></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+  onload="document.querySelectorAll('.article').forEach(function(el){renderMathInElement(el,{delimiters:[{left:'\\[',right:'\\]',display:true},{left:'\\(',right:'\\)',display:false}],ignoredTags:['script','noscript','style','textarea','pre','code'],throwOnError:false,strict:'ignore'})})"></script>
+</body>
+</html>

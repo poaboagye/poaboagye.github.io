@@ -1,0 +1,454 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Evaluation: how to tell if training worked · Prince Osei Aboagye</title>
+<meta name="description" content="Greedy, pass@k and avg@k defined, with the unbiased pass@k estimator; paired tests in plain words; noise floors from evaluating the same weights twice; sharpening against reach; and a checklist for honest RL evaluation.">
+<meta name="author" content="Prince Osei Aboagye">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Evaluation: how to tell if training worked">
+<meta property="og:description" content="Greedy, pass@k and avg@k defined, with the unbiased pass@k estimator; paired tests in plain words; noise floors from evaluating the same weights twice; sharpening against reach; and a checklist for honest RL evaluation.">
+<meta property="og:url" content="https://poaboagye.github.io/blog/13-evaluation/">
+<meta name="twitter:card" content="summary">
+<link rel="alternate" type="application/rss+xml" title="Prince Osei Aboagye" href="/feed.xml">
+<link rel="icon" href="/img/favicon.svg" type="image/svg+xml">
+<script>
+(function(){ document.documentElement.setAttribute('data-theme','light');return;var t=null;var q=(location.search.match(/[?&]theme=(light|dark)/)||[])[1];try{t=q||localStorage.getItem('theme')}catch(e){t=q||null}
+if(t!=='light'&&t!=='dark'){t=(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light'}
+document.documentElement.setAttribute('data-theme',t)})();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="/css/site.css">
+<link rel="stylesheet" href="/css/pygments.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+</head>
+<body class="post-bg-tm">
+<a class="skip" href="#main">Skip to content</a>
+<header class="topbar">
+  <div class="wrap topbar-in">
+    <a class="brand" href="/">Prince Osei Aboagye</a>
+    <nav class="nav" aria-label="Main">
+      <a href="/blog/" aria-current="page">Blog</a>
+      <a href="/guide/">Guide</a>
+      <a href="/reference/">Reference</a>
+      <a href="/projects/">Projects</a>
+      
+    </nav>
+  </div>
+</header>
+<main id="main">
+
+<div class="wrap post">
+  <a class="back" href="/blog/">← All posts</a>
+  <div class="post-kicker"><span class="sq" aria-hidden="true"></span>Mini DeepSeek V4 / Part 13<span class="dot">·</span>Dec 2026</div>
+  <h1 class="post-title">Evaluation<span class="accent">how to tell if training worked</span></h1>
+  <p class="spoiler"><span class="sp-label">Spoiler:</span> Score with avg@k and paired tests, and measure the noise floor first: the same weights evaluated twice barely moved avg@8 but changed most greedy answers.</p>
+  <div class="byline"><span class="by-author">Prince Osei Aboagye</span><span>December 3, 2026</span><span>~17 min read</span></div>
+  <div class="post-grid">
+    <aside class="toc" aria-label="Contents"><div class="toc-inner">
+      <div class="toc-label">Contents</div>
+      <ol><li class="toc-tldr"><a href="#tldr"><span class="toc-n">–</span><span class="toc-t">TL;DR</span></a></li><li class="toc-learn"><a href="#what-youll-learn"><span class="toc-n">01</span><span class="toc-t">What you’ll learn</span></a></li><li class="toc-body"><a href="#three-ways-to-score-one-problem"><span class="toc-n">02</span><span class="toc-t">Three ways to score one problem</span></a></li><li class="toc-body"><a href="#the-held-out-sets"><span class="toc-n">03</span><span class="toc-t">The held-out sets</span></a></li><li class="toc-body"><a href="#paired-tests-in-plain-words"><span class="toc-n">04</span><span class="toc-t">Paired tests, in plain words</span></a></li><li class="toc-body"><a href="#why-avg8-detects-smaller-changes"><span class="toc-n">05</span><span class="toc-t">Why avg@8 detects smaller changes</span></a></li><li class="toc-body"><a href="#noise-floors-the-same-weights-evaluated-twice"><span class="toc-n">06</span><span class="toc-t">Noise floors: the same weights, evaluated twice</span></a></li><li class="toc-body"><a href="#sharpening-versus-reach"><span class="toc-n">07</span><span class="toc-t">Sharpening versus reach</span></a></li><li class="toc-body"><a href="#how-evaluation-settings-move-a-base-models-score"><span class="toc-n">08</span><span class="toc-t">How evaluation settings move a base model’s score</span></a></li><li class="toc-body"><a href="#a-checklist-for-honest-rl-evaluation"><span class="toc-n">09</span><span class="toc-t">A checklist for honest RL evaluation</span></a></li><li class="toc-run"><a href="#run-it-yourself"><span class="toc-n">10</span><span class="toc-t">Run it yourself</span></a></li><li class="toc-takeaways"><a href="#what-to-take-away"><span class="toc-n">11</span><span class="toc-t">What to take away</span></a></li><li class="toc-references"><a href="#references"><span class="toc-n">–</span><span class="toc-t">References</span></a></li></ol>
+      <div class="toc-series"><span class="sq" aria-hidden="true"></span><a href="/blog/">Mini DeepSeek V4 · 16 parts</a></div>
+    </div></aside>
+    <article class="article">
+      <section class="sec tldr"><h2 id="tldr">TL;DR<a aria-hidden="true" class="anchor" href="#tldr">#</a></h2>
+<p>I scored models three ways on held-out problems: the greedy answer, avg@8 (share of 8 samples right) and pass@8 (any right).
+On the 8×H100 run, the gain from reinforcement learning (RL) over the fine-tuned model had p = 0.002 in avg@8, but 0.038 in pass@8.
+Evaluating the same weights twice moved MATH-500 avg@8 by 0.33 points, yet only 198 of 500 greedy answers came out identical.</p>
+<p>On the control run, RL raised avg@8 by 32.2 points but pass@8 only from 69.6% to 84.0%: mostly sharpening, with a smaller gain in reach (about 12 points, all by update 50).
+Paired tests, a measured noise floor and matched settings make such numbers trustworthy, and the post ends with a checklist.</p>
+</section><section class="sec learn"><div class="kicker">// § 01</div><h2 id="what-youll-learn">What you’ll learn<a aria-hidden="true" class="anchor" href="#what-youll-learn">#</a></h2>
+<ul>
+<li>What greedy, avg@k and pass@k measure, and the unbiased pass@k estimator.</li>
+<li>Four paired tests in plain words, as implemented in <code>code/rl/stats.py</code>.</li>
+<li>Why avg@8 detected a change that pass@8 and greedy barely did.</li>
+<li>How to measure a noise floor, and why greedy answers change with the batch.</li>
+<li>How to separate sharpening from new reach, and how settings move a base model’s score.</li>
+</ul>
+</section><section class="sec"><div class="kicker">// § 02</div><h2 id="three-ways-to-score-one-problem">Three ways to score one problem<a aria-hidden="true" class="anchor" href="#three-ways-to-score-one-problem">#</a></h2>
+<p>A held-out problem goes to the model, and a grader checks the final answer against the reference (<a href="/blog/08-rewards-and-graders/">Part 8</a>). The model can answer greedily or by sampling. Sampling at temperature 1 draws each token from the model’s own probabilities, so repeated answers differ.</p>
+<h3 id="greedy">Greedy<a aria-hidden="true" class="anchor" href="#greedy">#</a></h3>
+<p>Greedy decoding takes the single most likely token at every step. It gives one answer per problem, marked right or wrong.</p>
+<h3 id="avgk">avg@k<a aria-hidden="true" class="anchor" href="#avgk">#</a></h3>
+<div class="math-display">\[\text{avg@}n(x) = \frac{c_x}{n} \tag{1}\]</div>
+<p>where <span class="math-inline">\(n\)</span> is the number of answers sampled independently at temperature 1 for problem <span class="math-inline">\(x\)</span>, and <span class="math-inline">\(c_x\)</span> is how many the grader marks right. The benchmark score is the mean over problems.</p>
+<p>In words: the share of a problem’s sampled answers that are right, averaged over the test set.</p>
+<p>It estimates <span class="math-inline">\(p_x\)</span>, the chance that one sample is right. PocketRL’s paper defines avg@8 as “the fraction of correct answers across eight sampled answers per question at temperature 1” [3].</p>
+<h3 id="passk">pass@k<a aria-hidden="true" class="anchor" href="#passk">#</a></h3>
+<div class="math-display">\[\text{pass@}k(x) = 1 - (1 - p_x)^k \tag{2}\]</div>
+<p>where <span class="math-inline">\(p_x\)</span> is the per-sample chance of a right answer on problem <span class="math-inline">\(x\)</span>, and <span class="math-inline">\(k\)</span> is the number of independent attempts.</p>
+<p>In words: the chance that at least one of <span class="math-inline">\(k\)</span> samples is right.</p>
+<p>Sha Li puts it well: pass@k “is best read as a measure of potential” [2]. It asks whether a right answer exists somewhere in what the model can sample. To estimate it from <span class="math-inline">\(n \ge k\)</span> samples, use the unbiased estimator of Chen and colleagues [1]:</p>
+<div class="math-display">\[\widehat{\text{pass@}k}(x) = 1 - \frac{\binom{n - c_x}{k}}{\binom{n}{k}} \tag{3}\]</div>
+<p>where <span class="math-inline">\(\binom{a}{b}\)</span> counts the ways to choose <span class="math-inline">\(b\)</span> items from <span class="math-inline">\(a\)</span>, and the formula needs <span class="math-inline">\(n \ge k\)</span>.</p>
+<p>In words: of all the ways to pick <span class="math-inline">\(k\)</span> of the <span class="math-inline">\(n\)</span> samples, the share that contain at least one right answer.</p>
+<p>Two special cases matter. At <span class="math-inline">\(k = 1\)</span> the estimator is <span class="math-inline">\(c_x / n\)</span>, so avg@n is the unbiased estimate of pass@1. At <span class="math-inline">\(n = k\)</span> the ratio is 1 when <span class="math-inline">\(c_x = 0\)</span> and 0 otherwise:</p>
+<div class="math-display">\[\widehat{\text{pass@}n}(x) = \mathbb{1}[c_x &gt; 0] \tag{4}\]</div>
+<p>where <span class="math-inline">\(\mathbb{1}[\cdot]\)</span> is 1 when the condition holds and 0 otherwise.</p>
+<p>In words: with exactly as many samples as attempts, pass@k only asks whether any sample was right.</p>
+<p>All my pass@8 numbers used 8 samples, so they are equation (4): unbiased, but one bit per problem.</p>
+<h3 id="derivation-why-equation-3-is-unbiased">Derivation: why equation (3) is unbiased<a aria-hidden="true" class="anchor" href="#derivation-why-equation-3-is-unbiased">#</a></h3>
+<p>The <span class="math-inline">\(n\)</span> samples are independent, each right with chance <span class="math-inline">\(p_x\)</span>. Pick <span class="math-inline">\(k\)</span> of them at random, without replacement: they are themselves <span class="math-inline">\(k\)</span> independent samples, all wrong with chance <span class="math-inline">\((1 - p_x)^k\)</span>. Given <span class="math-inline">\(c_x\)</span> right answers among <span class="math-inline">\(n\)</span>, a random <span class="math-inline">\(k\)</span>-subset is all wrong with chance <span class="math-inline">\(\binom{n - c_x}{k} / \binom{n}{k}\)</span>, so that ratio’s expectation is <span class="math-inline">\((1 - p_x)^k\)</span>. The plug-in <span class="math-inline">\(1 - (1 - c_x/n)^k\)</span> is biased low instead, because <span class="math-inline">\((1 - \hat p)^k\)</span> is convex in <span class="math-inline">\(\hat p\)</span> (Jensen’s inequality).</p>
+<p>Megatron computes equation (3) as <span class="math-inline">\(1 - \prod_{i = n - c + 1}^{n} (1 - k/i)\)</span>, which avoids huge factorials.
+Our evaluation stores pass@1 to pass@8 for every problem.</p>
+<h3 id="which-problems-each-metric-rewards">Which problems each metric rewards<a aria-hidden="true" class="anchor" href="#which-problems-each-metric-rewards">#</a></h3>
+<div class="math-display">\[\frac{d\,\text{pass@}k}{dp} = k\,(1 - p)^{k - 1} \tag{5}\]</div>
+<p>where <span class="math-inline">\(p\)</span> is one problem’s per-sample accuracy and <span class="math-inline">\(k\)</span> the number of attempts.</p>
+<p>In words: raising <span class="math-inline">\(p\)</span> on a hard problem moves pass@k a lot, while raising it on a problem the model often solves barely moves it.</p>
+<p>Sha Li puts a number on it: “at <span class="math-inline">\(k = 8\)</span>, a prompt with <span class="math-inline">\(p = 0.1\)</span> counts about 60 times as much as one with <span class="math-inline">\(p = 0.5\)</span>” [4].
+By contrast, avg@k weights every problem equally, since its derivative in <span class="math-inline">\(p\)</span> is 1. Greedy follows only the single most likely answer.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Metric</th>
+<th>Per problem</th>
+<th>Estimates</th>
+<th>The question it answers</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Greedy</td>
+<td>1 if the greedy answer is right</td>
+<td>the greedy policy’s accuracy</td>
+<td>What does deterministic decoding give?</td>
+</tr>
+<tr>
+<td>avg@8</td>
+<td><span class="math-inline">\(c_x / 8\)</span></td>
+<td><span class="math-inline">\(p_x\)</span>, the per-sample accuracy</td>
+<td>How reliable is one sample?</td>
+</tr>
+<tr>
+<td>pass@8</td>
+<td><span class="math-inline">\(\mathbb{1}[c_x &gt; 0]\)</span></td>
+<td><span class="math-inline">\(1 - (1 - p_x)^8\)</span></td>
+<td>Can the model reach a right answer in 8 tries?</td>
+</tr>
+</tbody>
+</table></div>
+<figure class="fig"><div class="fig-card"><svg aria-label="A diagram of one problem scored three ways: one greedy answer marked right or wrong, and eight sampled answers whose count of right ones gives avg@8 as a share and pass@8 as any-right" height="408" role="img" viewbox="0 0 792 408" width="792" xmlns="http://www.w3.org/2000/svg"><text class="ch-title" font-size="21" x="0" y="30">Greedy, avg@8 and pass@8 from the same nine answers</text><text font-size="13.5" x="0" y="52">One problem scored three ways; the 3-of-8 example is illustrative</text><g transform="translate(16,0)"><rect class="box-yellow" height="72" rx="4" stroke-width="1.2" width="110" x="0" y="196"></rect><text class="ch-strong" font-size="15" font-weight="700" text-anchor="middle" x="55.0" y="232.4">One problem</text><text class="ch-strong" font-size="13" text-anchor="middle" x="55.0" y="251.2">held out</text><line class="arrow" stroke-width="1.4" x1="110" x2="194" y1="214" y2="142"></line><polygon class="arrow-head" points="194.0,142.0 190.8,149.3 186.3,144.0"></polygon><rect class="box-grey" height="40" rx="4" stroke-width="0" width="40" x="200" y="116"></rect><line class="s2" stroke-linecap="round" stroke-width="3" x1="226.0" x2="214.0" y1="130.0" y2="142.0"></line><line class="s2" stroke-linecap="round" stroke-width="3" x1="214.0" x2="226.0" y1="130.0" y2="142.0"></line><text class="ch-strong" font-size="13" font-weight="700" text-anchor="start" x="254" y="132">1 greedy answer</text><text class="" font-size="13" font-weight="400" text-anchor="start" x="254" y="150">the top token at each step</text><line class="arrow" stroke-width="1.4" x1="450" x2="574" y1="136" y2="136"></line><polygon class="arrow-head" points="574.0,136.0 566.8,139.5 566.8,132.5"></polygon><line class="arrow" stroke-width="1.4" x1="110" x2="194" y1="250" y2="292"></line><polygon class="arrow-head" points="194.0,292.0 186.0,291.9 189.1,285.7"></polygon><text class="ch-strong" font-size="13" font-weight="700" text-anchor="start" x="200" y="264">8 samples at temperature 1</text><rect class="box-grey" height="40" rx="4" stroke-width="0" width="36" x="200" y="276"></rect><polyline class="line s5" points="211.2,296.4 216.2,301.4 225.2,290.1" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"></polyline><rect class="box-grey" height="40" rx="4" stroke-width="0" width="36" x="244" y="276"></rect><line class="s2" stroke-linecap="round" stroke-width="3" x1="267.4" x2="256.6" y1="290.6" y2="301.4"></line><line class="s2" stroke-linecap="round" stroke-width="3" x1="256.6" x2="267.4" y1="290.6" y2="301.4"></line><rect class="box-grey" height="40" rx="4" stroke-width="0" width="36" x="288" y="276"></rect><line class="s2" stroke-linecap="round" stroke-width="3" x1="311.4" x2="300.6" y1="290.6" y2="301.4"></line><line class="s2" stroke-linecap="round" stroke-width="3" x1="300.6" x2="311.4" y1="290.6" y2="301.4"></line><rect class="box-grey" height="40" rx="4" stroke-width="0" width="36" x="332" y="276"></rect><polyline class="line s5" points="343.2,296.4 348.2,301.4 357.2,290.1" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"></polyline><rect class="box-grey" height="40" rx="4" stroke-width="0" width="36" x="376" y="276"></rect><line class="s2" stroke-linecap="round" stroke-width="3" x1="399.4" x2="388.6" y1="290.6" y2="301.4"></line><line class="s2" stroke-linecap="round" stroke-width="3" x1="388.6" x2="399.4" y1="290.6" y2="301.4"></line><rect class="box-grey" height="40" rx="4" stroke-width="0" width="36" x="420" y="276"></rect><line class="s2" stroke-linecap="round" stroke-width="3" x1="443.4" x2="432.6" y1="290.6" y2="301.4"></line><line class="s2" stroke-linecap="round" stroke-width="3" x1="432.6" x2="443.4" y1="290.6" y2="301.4"></line><rect class="box-grey" height="40" rx="4" stroke-width="0" width="36" x="464" y="276"></rect><polyline class="line s5" points="475.2,296.4 480.2,301.4 489.2,290.1" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"></polyline><rect class="box-grey" height="40" rx="4" stroke-width="0" width="36" x="508" y="276"></rect><line class="s2" stroke-linecap="round" stroke-width="3" x1="531.4" x2="520.6" y1="290.6" y2="301.4"></line><line class="s2" stroke-linecap="round" stroke-width="3" x1="520.6" x2="531.4" y1="290.6" y2="301.4"></line><text class="ch-strong" font-size="13" font-weight="400" text-anchor="start" x="200" y="338">c = 3 of 8 right</text><line class="arrow" stroke-width="1.4" x1="550" x2="574" y1="288" y2="264"></line><polygon class="arrow-head" points="574.0,264.0 571.4,271.6 566.4,266.6"></polygon><line class="arrow" stroke-width="1.4" x1="550" x2="574" y1="306" y2="338"></line><polygon class="arrow-head" points="574.0,338.0 566.9,334.3 572.5,330.1"></polygon><rect class="box" height="60" rx="4" stroke-width="1.2" width="182" x="578" y="106"></rect><text class="ch-strong" font-size="15" font-weight="700" text-anchor="middle" x="669.0" y="136.4">greedy = 0</text><text class="ch-strong" font-size="13" text-anchor="middle" x="669.0" y="155.2">1 if it is right, else 0</text><rect class="box" height="60" rx="4" stroke-width="1.2" width="182" x="578" y="226"></rect><text class="ch-strong" font-size="15" font-weight="700" text-anchor="middle" x="669.0" y="256.4">avg@8 = 3/8</text><text class="ch-strong" font-size="13" text-anchor="middle" x="669.0" y="275.2">the share of samples right</text><rect class="box" height="60" rx="4" stroke-width="1.2" width="182" x="578" y="310"></rect><text class="ch-strong" font-size="15" font-weight="700" text-anchor="middle" x="669.0" y="340.4">pass@8 = 1</text><text class="ch-strong" font-size="13" text-anchor="middle" x="669.0" y="359.2">1 if any sample is right</text><text class="" font-size="13" font-weight="400" text-anchor="start" x="0" y="388">pass@1 estimated from the same 8 samples is c/8, which is avg@8 (equation 3 at k = 1)</text></g></svg></div><figcaption><span class="fig-no">Figure 1.</span> greedy, avg@8 and pass@8 come from the same nine answers per problem but ask different questions. Diagram, no data.</figcaption></figure>
+</section><section class="sec"><div class="kicker">// § 03</div><h2 id="the-held-out-sets">The held-out sets<a aria-hidden="true" class="anchor" href="#the-held-out-sets">#</a></h2>
+<p>Every number here comes from problems the models never trained on.</p>
+<ul>
+<li><strong>Laptop (Phase 0):</strong> 200 held-out problems from the warm-up tier of our arithmetic curriculum, 8 samples each.</li>
+<li><strong>8×H100 run:</strong> six sets, GSM8K (1,319 problems), MATH (5,000), MAWPS (520), MultiArith (180), ASDiv (407) and SVAMP (300).  The evaluations after SFT and after RL used a fixed subset of about 200 per set: 1,178 problems in all.  ASDiv and SVAMP are the “near” sets, because the RL training tier was built from them.</li>
+<li><strong>Control run (one H100):</strong> PocketRL’s six sets, 1,547 problems in all.  They are MATH-500 (500), AIME 2024 (30), AIME 2025 (30), AMC 2023 (40), Minerva Math (272) and OlympiadBench (675).  A dev split of 166 training-distribution problems, scored greedily, serves as a check.</li>
+</ul>
+<p>On the 8×H100 run and the control run, each problem gets one greedy answer and 8 samples at temperature 1; the laptop’s 8 samples used temperature 0.8, top-k 50 and top-p 0.85.
+Small sets need care. Always answering the most common gold answer scores 8.33% on SVAMP and 7.78% on MultiArith; GSM8K’s floor is 3.0%.
+On AIME, a single problem is worth 3.3 points.</p>
+</section><section class="sec"><div class="kicker">// § 04</div><h2 id="paired-tests-in-plain-words">Paired tests, in plain words<a aria-hidden="true" class="anchor" href="#paired-tests-in-plain-words">#</a></h2>
+<h3 id="why-pair">Why pair<a aria-hidden="true" class="anchor" href="#why-pair">#</a></h3>
+<p>Both evaluations score the same problems, before and after training. Problems differ far more in difficulty than two nearby models differ in skill, so each problem is compared with itself:</p>
+<div class="math-display">\[\operatorname{SE}(\bar d) = \sqrt{\frac{\sigma_0^2 + \sigma_1^2 - 2\rho\,\sigma_0 \sigma_1}{N}} \tag{6}\]</div>
+<p>where <span class="math-inline">\(\sigma_0\)</span> and <span class="math-inline">\(\sigma_1\)</span> are the spreads of the per-problem scores before and after, and <span class="math-inline">\(\rho\)</span> is their correlation across problems. <span class="math-inline">\(N\)</span> is the number of problems.</p>
+<p>In words: the more the two evaluations agree on which problems are hard, the more noise cancels in the per-problem difference.</p>
+<p>Unpaired, <span class="math-inline">\(\rho\)</span> drops out and the noise is larger.</p>
+<h3 id="the-paired-difference-its-standard-error-and-t">The paired difference, its standard error and t<a aria-hidden="true" class="anchor" href="#the-paired-difference-its-standard-error-and-t">#</a></h3>
+<div class="math-display">\[d_i = a_i^{\text{after}} - a_i^{\text{before}}, \quad \bar d = \frac{1}{N} \sum_{i=1}^{N} d_i, \quad s_d = \sqrt{\frac{\sum_i (d_i - \bar d)^2}{N - 1}}, \quad \operatorname{SE} = \frac{s_d}{\sqrt{N}}, \quad t = \frac{\bar d}{\operatorname{SE}} \tag{7}\]</div>
+<p>where <span class="math-inline">\(a_i\)</span> is problem <span class="math-inline">\(i\)</span>’s score (its avg@8, between 0 and 1) and <span class="math-inline">\(N\)</span> the number of problems in both evaluations. <span class="math-inline">\(s_d\)</span> is the standard deviation of the differences.</p>
+<p>In words: average the per-problem changes, then measure that average in units of its own standard error.</p>
+<p>On MATH-500, from the base model to update 100, <span class="math-inline">\(\bar d\)</span> was +32.17 points, with SE 1.41 and t 22.9.
+In code, this is <code>paired_ci</code> in <code>code/rl/stats.py</code>, called by <code>compare_env</code> in <code>code/scripts/analyze_control.py</code>.</p>
+<h3 id="the-sign-flip-test">The sign-flip test<a aria-hidden="true" class="anchor" href="#the-sign-flip-test">#</a></h3>
+<div class="math-display">\[p = \frac{1 + \#\Big\{ b : \Big| \sum_i \varepsilon_i^{(b)} d_i \Big| \ge \Big| \sum_i d_i \Big| \Big\}}{B + 1} \tag{8}\]</div>
+<p>where each <span class="math-inline">\(\varepsilon_i^{(b)}\)</span> is a random sign, +1 or −1 with equal chance, drawn afresh in each of <span class="math-inline">\(B = 20{,}000\)</span> rounds with seed 0.
+Zero differences are dropped, and the two 1s count the observed signs as one more round.</p>
+<p>In words: flip a fair coin for the sign of each problem’s change, many times, and count how often chance matches the real total.</p>
+<p>The test assumes only that, with no effect, each change is as likely to go up as down. Its smallest possible value is 1/20,001 ≈ 0.00005, which is why large effects print “sign-flip p 0.00005”.</p>
+<h3 id="the-bootstrap-interval">The bootstrap interval<a aria-hidden="true" class="anchor" href="#the-bootstrap-interval">#</a></h3>
+<div class="math-display">\[\Big[\, \bar d^{*}_{2.5\%}, \;\; \bar d^{*}_{97.5\%} \,\Big] \tag{9}\]</div>
+<p>where each <span class="math-inline">\(\bar d^{*}\)</span> is the mean of <span class="math-inline">\(N\)</span> differences drawn with replacement from the observed ones. It is recomputed 10,000 times with seed 0, and the subscripts are percentiles.</p>
+<p>In words: treat the test problems as the whole world, resample them, and keep the middle 95% of the resampled mean changes.</p>
+<p>The interval covers the luck of which problems were drawn, not the luck of training. One run per model says nothing about a second run.
+When items are not independent, such as conversations sharing a first prompt, <code>cluster_paired_ci</code> resamples whole groups instead.</p>
+<h3 id="mcnemars-exact-test-on-yes-or-no-outcomes">McNemar’s exact test on yes-or-no outcomes<a aria-hidden="true" class="anchor" href="#mcnemars-exact-test-on-yes-or-no-outcomes">#</a></h3>
+<p>Greedy gives one right-or-wrong per problem, and so does pass@8. Only the problems that changed carry information. In this subsection only, <span class="math-inline">\(b\)</span> counts problems that went from wrong to right, and <span class="math-inline">\(c\)</span> those that went from right to wrong, as in <code>mcnemar_exact(b, c)</code>:</p>
+<div class="math-display">\[p = \min\!\Big(1, \; 2 \sum_{i=0}^{\min(b, c)} \binom{b + c}{i} \, 2^{-(b + c)} \Big) \tag{10}\]</div>
+<p>where <span class="math-inline">\(b + c\)</span> is the number of problems that changed, and with no effect each would go either way with chance 1/2.</p>
+<p>In words: with no effect, the flips split about evenly both ways, and <span class="math-inline">\(p\)</span> is the chance of a split at least this lopsided.</p>
+<p>From the base model to update 100, MATH-500’s greedy answers went 194 wrong-to-right and 18 right-to-wrong: p = 2e-38.</p>
+<p>For PocketRL’s six-set mean, <code>set_means</code> adds the sets’ errors in squares, <span class="math-inline">\(\operatorname{SE} = \sqrt{\sum_s w_s^2 \operatorname{SE}_s^2}\)</span> with <span class="math-inline">\(w_s = 1/6\)</span>, because the sets are independent samples.
+On the control run, that mean rose by 13.54 points, with SE 0.89 and t 15.2.
+The <a href="/reference/statistics-primer/">statistics primer</a> collects these tests on one page.</p>
+</section><section class="sec"><div class="kicker">// § 05</div><h2 id="why-avg8-detects-smaller-changes">Why avg@8 detects smaller changes<a aria-hidden="true" class="anchor" href="#why-avg8-detects-smaller-changes">#</a></h2>
+<p>On the 8×H100 run, GSPO-A was the RL model trained from the supervised fine-tuned (SFT) model (<a href="/blog/09-rl-grpo-gspo/">Part 9</a>). Here it is against SFT on the same 1,178 problems, under all three metrics:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Metric</th>
+<th>SFT</th>
+<th>GSPO-A</th>
+<th>Test</th>
+<th>p</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Greedy</td>
+<td>1.9%</td>
+<td>2.6%</td>
+<td>McNemar, 28 up and 19 down</td>
+<td>0.24</td>
+</tr>
+<tr>
+<td>pass@8</td>
+<td>10.5%</td>
+<td>13.2%</td>
+<td>McNemar, 120 up and 89 down</td>
+<td>0.038</td>
+</tr>
+<tr>
+<td>avg@8</td>
+<td>1.46%</td>
+<td>2.04%</td>
+<td>sign-flip, +0.58 points (SE 0.19, t 3.09)</td>
+<td>0.002</td>
+</tr>
+</tbody>
+</table></div>
+<p>Three things make avg@8 the sharper tool:</p>
+<ol>
+<li><strong>It uses every sample.</strong> A problem going from 1 right answer to 3 moves avg@8 by 0.25 and pass@8 not at all.  By contrast, pass@8 keeps one bit per problem, and greedy one answer.</li>
+<li><strong>More samples shrink the noise.</strong> For one problem, <span class="math-inline">\(c/n\)</span> has variance <span class="math-inline">\(p(1 - p)/n\)</span>, so 8 samples instead of 4 cut its noise by <span class="math-inline">\(1/\sqrt{2}\)</span>, about 30%.</li>
+<li><strong>Greedy moves for reasons unrelated to the model,</strong> as the next section shows.</li>
+</ol>
+<p>Even pass@8 from 8 samples is noisy between passes. On the 8×H100 run’s subset, a second RL arm looked ahead on greedy and behind on pass@8. A whole-set pass with fresh samples did not reproduce it.</p>
+<p>The SVAMP subset’s gain also shrank on the whole set, from +10.5 to +6 points.  Part of a subset’s large gain is the luck of the draw.</p>
+<p>The metrics answer different questions, so pick the main one before seeing the data. Two pooled tests on one result also need a correction: Bonferroni’s moved pass@8’s p from 0.038 to 0.075.</p>
+</section><section class="sec"><div class="kicker">// § 06</div><h2 id="noise-floors-the-same-weights-evaluated-twice">Noise floors: the same weights, evaluated twice<a aria-hidden="true" class="anchor" href="#noise-floors-the-same-weights-evaluated-twice">#</a></h2>
+<p>After the control run’s last update and save, Megatron ran its validation once more without being asked. That wrote a third block of results: the same update-100 weights, evaluated again with fresh samples.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>MATH-500</th>
+<th>First</th>
+<th>Repeat</th>
+<th>Paired</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>avg@8</td>
+<td>53.95%</td>
+<td>53.62%</td>
+<td>−0.33 points (SE 0.86, t −0.4, sign-flip p 0.72; bootstrap [−2.02, +1.38])</td>
+</tr>
+<tr>
+<td>Greedy</td>
+<td>68.8%</td>
+<td>67.0%</td>
+<td>9 wrong-to-right, 18 right-to-wrong (McNemar p 0.12)</td>
+</tr>
+<tr>
+<td>pass@8</td>
+<td>84.0%</td>
+<td>83.6%</td>
+<td>22 newly reached, 21 no longer (any of 9 tries)</td>
+</tr>
+<tr>
+<td>Identical greedy texts</td>
+<td></td>
+<td></td>
+<td>198 of 500</td>
+</tr>
+</tbody>
+</table></div>
+<p>The paired tests find nothing between identical weights, as they should. But 60% of the greedy answers changed, and greedy accuracy carries about ±2 points of run-to-run noise.
+The avg@8 score averages that noise away.</p>
+<p>The noise floor is also a yardstick. Evaluated on its own, the saved update-100 checkpoint changed 9 dev-split answers and kept 75 of 166 texts identical.
+The in-memory repeat changed 5 and kept 63.
+So the saved checkpoint is the evaluated model, within the noise.</p>
+<figure class="fig"><div class="fig-card"><svg aria-label="Two panels for the same update-100 weights evaluated twice: avg@8 nearly unchanged with a paired interval around zero, and greedy accuracy shifting with 302 of 500 greedy texts different" height="418" role="img" viewbox="0 0 760 418" width="760" xmlns="http://www.w3.org/2000/svg"><text class="ch-title" font-size="21" x="0" y="30">The same weights, evaluated twice: avg@8 holds, greedy texts change</text><text font-size="13.5" x="0" y="52">MATH-500, the control run's update-100 weights evaluated twice; whisker: 95% bootstrap interval</text><text class="ch-strong" font-size="14" font-weight="700" text-anchor="start" x="0.0" y="92.0">avg@8 (%)</text><text class="" font-size="13" font-weight="400" text-anchor="start" x="0.0" y="110.0">8 samples per problem at temperature 1</text><line class="ch-grid" stroke-width="1" x1="40.0" x2="340.0" y1="262.0" y2="262.0"></line><text class="" font-size="13" font-weight="400" text-anchor="end" x="32.0" y="266.5">0</text><line class="ch-grid" stroke-width="1" x1="40.0" x2="340.0" y1="229.0" y2="229.0"></line><text class="" font-size="13" font-weight="400" text-anchor="end" x="32.0" y="233.5">20</text><line class="ch-grid" stroke-width="1" x1="40.0" x2="340.0" y1="196.0" y2="196.0"></line><text class="" font-size="13" font-weight="400" text-anchor="end" x="32.0" y="200.5">40</text><line class="ch-grid" stroke-width="1" x1="40.0" x2="340.0" y1="163.0" y2="163.0"></line><text class="" font-size="13" font-weight="400" text-anchor="end" x="32.0" y="167.5">60</text><line class="ch-grid" stroke-width="1" x1="40.0" x2="340.0" y1="130.0" y2="130.0"></line><text class="" font-size="13" font-weight="400" text-anchor="end" x="32.0" y="134.5">80</text><line class="ch-axis" stroke-width="1" x1="40.0" x2="340.0" y1="262.0" y2="262.0"></line><rect class="bar-pale" height="89.0" stroke-width="0" width="90.0" x="70.0" y="173.0"></rect><text class="ch-strong" font-size="13" font-weight="700" text-anchor="middle" x="115.0" y="193.0">53.95%</text><text class="" font-size="13" font-weight="400" text-anchor="middle" x="115.0" y="282.0">First</text><rect class="bar-pale" height="88.5" stroke-width="0" width="90.0" x="220.0" y="173.5"></rect><text class="ch-strong" font-size="13" font-weight="700" text-anchor="middle" x="265.0" y="193.5">53.62%</text><text class="" font-size="13" font-weight="400" text-anchor="middle" x="265.0" y="282.0">Repeat</text><text class="ch-strong" font-size="14" font-weight="700" text-anchor="start" x="400.0" y="92.0">Greedy accuracy (%)</text><text class="" font-size="13" font-weight="400" text-anchor="start" x="400.0" y="110.0">9 wrong → right, 18 right → wrong</text><line class="ch-grid" stroke-width="1" x1="440.0" x2="740.0" y1="262.0" y2="262.0"></line><text class="" font-size="13" font-weight="400" text-anchor="end" x="432.0" y="266.5">0</text><line class="ch-grid" stroke-width="1" x1="440.0" x2="740.0" y1="229.0" y2="229.0"></line><text class="" font-size="13" font-weight="400" text-anchor="end" x="432.0" y="233.5">20</text><line class="ch-grid" stroke-width="1" x1="440.0" x2="740.0" y1="196.0" y2="196.0"></line><text class="" font-size="13" font-weight="400" text-anchor="end" x="432.0" y="200.5">40</text><line class="ch-grid" stroke-width="1" x1="440.0" x2="740.0" y1="163.0" y2="163.0"></line><text class="" font-size="13" font-weight="400" text-anchor="end" x="432.0" y="167.5">60</text><line class="ch-grid" stroke-width="1" x1="440.0" x2="740.0" y1="130.0" y2="130.0"></line><text class="" font-size="13" font-weight="400" text-anchor="end" x="432.0" y="134.5">80</text><line class="ch-axis" stroke-width="1" x1="440.0" x2="740.0" y1="262.0" y2="262.0"></line><rect class="bar-pale" height="113.5" stroke-width="0" width="90.0" x="470.0" y="148.5"></rect><text class="ch-strong" font-size="13" font-weight="700" text-anchor="middle" x="515.0" y="168.5">68.8%</text><text class="" font-size="13" font-weight="400" text-anchor="middle" x="515.0" y="282.0">First</text><rect class="bar-pale" height="110.6" stroke-width="0" width="90.0" x="620.0" y="151.4"></rect><text class="ch-strong" font-size="13" font-weight="700" text-anchor="middle" x="665.0" y="171.4">67.0%</text><text class="" font-size="13" font-weight="400" text-anchor="middle" x="665.0" y="282.0">Repeat</text><text class="ch-strong" font-size="13" font-weight="700" text-anchor="start" x="0.0" y="322.0">Repeat − first, avg@8 points</text><line class="ch-axis" stroke-width="1" x1="40.0" x2="340.0" y1="388.0" y2="388.0"></line><line class="ch-axis" stroke-width="1" x1="90.0" x2="90.0" y1="388.0" y2="392.0"></line><text class="" font-size="13" font-weight="400" text-anchor="middle" x="90.0" y="407.0">−2</text><line class="ch-axis" stroke-width="1" x1="140.0" x2="140.0" y1="388.0" y2="392.0"></line><text class="" font-size="13" font-weight="400" text-anchor="middle" x="140.0" y="407.0">−1</text><line class="ch-axis" stroke-width="1" x1="190.0" x2="190.0" y1="388.0" y2="392.0"></line><text class="" font-size="13" font-weight="400" text-anchor="middle" x="190.0" y="407.0">0</text><line class="ch-axis" stroke-width="1" x1="240.0" x2="240.0" y1="388.0" y2="392.0"></line><text class="" font-size="13" font-weight="400" text-anchor="middle" x="240.0" y="407.0">+1</text><line class="ch-axis" stroke-width="1" x1="290.0" x2="290.0" y1="388.0" y2="392.0"></line><text class="" font-size="13" font-weight="400" text-anchor="middle" x="290.0" y="407.0">+2</text><line class="s0" stroke-dasharray="4 4" stroke-width="1.3" x1="190.0" x2="190.0" y1="358.0" y2="388.0"></line><line class="s1" stroke-width="2" x1="88.8" x2="258.8" y1="368.0" y2="368.0"></line><line class="s1" stroke-width="2" x1="88.8" x2="88.8" y1="362.0" y2="374.0"></line><line class="s1" stroke-width="2" x1="258.8" x2="258.8" y1="362.0" y2="374.0"></line><circle class="s1" cx="173.8" cy="368" r="5.5"></circle><text class="ch-strong" font-size="13" font-weight="700" text-anchor="end" x="169.8" y="352.0">−0.33</text><text class="" font-size="13" font-weight="400" text-anchor="end" x="79.8" y="372.5">−2.02</text><text class="" font-size="13" font-weight="400" text-anchor="start" x="267.8" y="372.5">+1.38</text><text class="ch-strong" font-size="13" font-weight="700" text-anchor="start" x="400.0" y="322.0">Greedy texts, first vs repeat (500 problems)</text><rect class="bar-pale" height="28.0" stroke-width="0" width="142.6" x="400.0" y="344.0"></rect><rect class="s4" height="28.0" stroke-width="0" width="217.4" x="542.6" y="344.0"></rect><text class="ch-strong" font-size="13" font-weight="700" text-anchor="middle" x="471.3" y="392.0">198 identical</text><text class="ch-strong" font-size="13" font-weight="700" text-anchor="middle" x="651.3" y="392.0">302 different</text></svg></div><figcaption><span class="fig-no">Figure 2.</span> evaluated twice, the same weights give nearly the same avg@8 but different greedy texts on 302 of 500 problems. MATH-500, update 100 and its repeat. Source: the control run’s repeat evaluation (<a href="/reference/results/">all results</a>).</figcaption></figure>
+<h3 id="why-greedy-answers-change-with-the-batch">Why greedy answers change with the batch<a aria-hidden="true" class="anchor" href="#why-greedy-answers-change-with-the-batch">#</a></h3>
+<p>Greedy picks <span class="math-inline">\(\arg\max_v z_{t,v}\)</span>, the token with the largest logit at step <span class="math-inline">\(t\)</span>. When two tokens nearly tie, a tiny rounding difference can flip the choice, and the rest of the answer then diverges. Our converter check saw such a split: “To solve the problem” against “To solve the given problem”.</p>
+<p>Megatron’s inference engine batches requests dynamically, and its bf16 arithmetic depends on each batch’s makeup.
+Thinking Machines found the same in inference servers [5]. An LLM’s forward pass is “run-to-run deterministic”, but it “lacks ‘batch invariance’”: a request’s output depends on the batch size. <a href="/blog/05-numerics-and-reproducibility/">Part 5</a> explains the mechanism.</p>
+<p>On the laptop, in fp32 with a fixed evaluation seed, evaluation was exactly repeatable. Two evaluations of the same weights agreed on every problem, and re-evaluating saved weights reproduced an in-run evaluation on all 200 problems.</p>
+</section><section class="sec"><div class="kicker">// § 07</div><h2 id="sharpening-versus-reach">Sharpening versus reach<a aria-hidden="true" class="anchor" href="#sharpening-versus-reach">#</a></h2>
+<p>RL can improve a model in two ways. <strong>Sharpening</strong> moves probability onto answers the model could already find: avg@8 rises while pass@8 barely moves. <strong>Reach</strong> makes problems solvable that no try solved before: pass@8 rises.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>MATH-500, control run</th>
+<th>Base</th>
+<th>Update 50</th>
+<th>Update 100</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>avg@8</td>
+<td>21.8%</td>
+<td>41.4%</td>
+<td>54.0%</td>
+</tr>
+<tr>
+<td>Greedy</td>
+<td>33.6%</td>
+<td>65.4%</td>
+<td>68.8%</td>
+</tr>
+<tr>
+<td>pass@8</td>
+<td>69.6%</td>
+<td>83.2%</td>
+<td>84.0%</td>
+</tr>
+<tr>
+<td>Any of 9 tries</td>
+<td>73.4%</td>
+<td>85.6%</td>
+<td>85.8%</td>
+</tr>
+<tr>
+<td>All 8 samples right</td>
+<td>2 problems</td>
+<td>17</td>
+<td>63</td>
+</tr>
+</tbody>
+</table></div>
+<p>“Any of 9 tries” counts a problem as reached if any of its 8 samples or its greedy answer is right.  From the base model to update 100, 80 problems were newly reached and 18 lost.
+Against the noise floor’s 22 and 21, the net is about +62 problems, or +12.4 points.
+From update 50 to 100 it was 24 and 23, the noise level: the second half widened nothing.</p>
+<p>So RL raised the average sample by 32 points and the reach by about 12, all of the reach in the first 50 updates.
+After that, the model became reliable on problems it could already solve: 63 problems right in all 8 samples, up from 2.</p>
+<figure class="fig"><div class="fig-card"><svg aria-label="Line chart of MATH-500 pass@k against k from 1 to 8 for the base model, update 50, update 100 and the update-100 repeat; the RL curves sit far above the base at k = 1 and much closer at k = 8" height="450" role="img" viewbox="0 0 760 450" width="760" xmlns="http://www.w3.org/2000/svg"><text class="ch-title" font-size="21" x="0" y="30">RL lifted pass@1 far more than pass@8</text><text font-size="13.5" x="0" y="52">MATH-500, unbiased pass@k from 8 samples per problem (equation 3), mean of 500 problems; control run</text><line class="s0" stroke-width="2.4" x1="0" x2="20" y1="75.5" y2="75.5"></line><text class="ch-strong" font-size="13" x="28" y="80">base</text><line class="s3" stroke-width="2.4" x1="82.8" x2="102.8" y1="75.5" y2="75.5"></line><text class="ch-strong" font-size="13" x="110.8" y="80">update 50</text><line class="s1" stroke-width="2.4" x1="201.6" x2="221.6" y1="75.5" y2="75.5"></line><text class="ch-strong" font-size="13" x="229.6" y="80">update 100</text><line class="line s4 lg-dash" stroke-dasharray="6 5" stroke-width="2.4" x1="327.6" x2="347.6" y1="75.5" y2="75.5"></line><text class="ch-strong" font-size="13" x="355.6" y="80">update 100, evaluated again</text><text class="ch-strong" font-size="13" x="10" y="110">pass@k (%)</text><line class="ch-grid" stroke-width="1" x1="64.0" x2="632.0" y1="392.0" y2="392.0"></line><text font-size="13" text-anchor="end" x="54.0" y="396.5">0</text><line class="ch-grid" stroke-width="1" x1="64.0" x2="632.0" y1="338.8" y2="338.8"></line><text font-size="13" text-anchor="end" x="54.0" y="343.3">20</text><line class="ch-grid" stroke-width="1" x1="64.0" x2="632.0" y1="285.6" y2="285.6"></line><text font-size="13" text-anchor="end" x="54.0" y="290.1">40</text><line class="ch-grid" stroke-width="1" x1="64.0" x2="632.0" y1="232.4" y2="232.4"></line><text font-size="13" text-anchor="end" x="54.0" y="236.9">60</text><line class="ch-grid" stroke-width="1" x1="64.0" x2="632.0" y1="179.2" y2="179.2"></line><text font-size="13" text-anchor="end" x="54.0" y="183.7">80</text><line class="ch-grid" stroke-width="1" x1="64.0" x2="632.0" y1="126.0" y2="126.0"></line><text font-size="13" text-anchor="end" x="54.0" y="130.5">100</text><text font-size="13" text-anchor="middle" x="115.6" y="414.0">1 (avg@8)</text><text font-size="13" text-anchor="middle" x="189.4" y="414.0">2</text><text font-size="13" text-anchor="middle" x="263.2" y="414.0">3</text><text font-size="13" text-anchor="middle" x="336.9" y="414.0">4</text><text font-size="13" text-anchor="middle" x="410.7" y="414.0">5</text><text font-size="13" text-anchor="middle" x="484.5" y="414.0">6</text><text font-size="13" text-anchor="middle" x="558.2" y="414.0">7</text><text font-size="13" text-anchor="middle" x="632.0" y="414.0">8</text><line class="ch-axis" stroke-width="1" x1="64.0" x2="632.0" y1="392.0" y2="392.0"></line><text class="ch-strong" font-size="13.5" text-anchor="middle" x="348.0" y="438.0">k, the number of attempts</text><polyline class="line s0" fill="none" points="115.6,334.1 189.4,297.1 263.2,271.3 336.9,252.2 410.7,237.3 484.5,225.2 558.2,215.2 632.0,206.9" stroke-width="2.2"></polyline><circle class="s0" cx="115.6" cy="334.1" r="3.8"></circle><circle class="s0" cx="189.4" cy="297.1" r="3.8"></circle><circle class="s0" cx="263.2" cy="271.3" r="3.8"></circle><circle class="s0" cx="336.9" cy="252.2" r="3.8"></circle><circle class="s0" cx="410.7" cy="237.3" r="3.8"></circle><circle class="s0" cx="484.5" cy="225.2" r="3.8"></circle><circle class="s0" cx="558.2" cy="215.2" r="3.8"></circle><circle class="s0" cx="632.0" cy="206.9" r="3.8"></circle><polyline class="line s3" fill="none" points="115.6,281.8 189.4,234.9 263.2,210.4 336.9,195.8 410.7,186.3 484.5,179.6 558.2,174.5 632.0,170.7" stroke-width="2.2"></polyline><circle class="s3" cx="115.6" cy="281.8" r="3.8"></circle><circle class="s3" cx="189.4" cy="234.9" r="3.8"></circle><circle class="s3" cx="263.2" cy="210.4" r="3.8"></circle><circle class="s3" cx="336.9" cy="195.8" r="3.8"></circle><circle class="s3" cx="410.7" cy="186.3" r="3.8"></circle><circle class="s3" cx="484.5" cy="179.6" r="3.8"></circle><circle class="s3" cx="558.2" cy="174.5" r="3.8"></circle><circle class="s3" cx="632.0" cy="170.7" r="3.8"></circle><polyline class="line s1" fill="none" points="115.6,248.5 189.4,210.3 263.2,194.5 336.9,185.4 410.7,179.3 484.5,174.8 558.2,171.3 632.0,168.6" stroke-width="2.2"></polyline><circle class="s1" cx="115.6" cy="248.5" r="3.8"></circle><circle class="s1" cx="189.4" cy="210.3" r="3.8"></circle><circle class="s1" cx="263.2" cy="194.5" r="3.8"></circle><circle class="s1" cx="336.9" cy="185.4" r="3.8"></circle><circle class="s1" cx="410.7" cy="179.3" r="3.8"></circle><circle class="s1" cx="484.5" cy="174.8" r="3.8"></circle><circle class="s1" cx="558.2" cy="171.3" r="3.8"></circle><circle class="s1" cx="632.0" cy="168.6" r="3.8"></circle><polyline class="line s4 lg-dash" fill="none" points="115.6,249.4 189.4,211.4 263.2,195.5 336.9,186.5 410.7,180.5 484.5,176.1 558.2,172.6 632.0,169.6" stroke-dasharray="6 5" stroke-width="2"></polyline><text class="ch-strong" font-size="13" font-weight="400" text-anchor="end" x="105.6" y="333.1">21.8%</text><text class="ch-strong" font-size="13" font-weight="400" text-anchor="end" x="105.6" y="280.8">41.4%</text><text class="ch-strong" font-size="13" font-weight="400" text-anchor="end" x="105.6" y="247.5">54.0%</text><text class="ch-strong" font-size="13" font-weight="400" text-anchor="start" x="642.0" y="211.4">69.6% base</text><text class="ch-strong" font-size="13" font-weight="400" text-anchor="start" x="642.0" y="185.7">83.2% update 50</text><text class="ch-strong" font-size="13" font-weight="400" text-anchor="start" x="642.0" y="163.6">84.0% update 100</text></svg></div><figcaption><span class="fig-no">Figure 3.</span> RL lifted pass@1 far more than pass@8, the signature of sharpening. Unbiased pass@k (equation 3) averaged over 500 problems. Source: the control run’s per-problem evaluations (<a href="/reference/results/">all results</a>).</figcaption></figure>
+<figure class="fig"><div class="fig-card"><svg aria-label="Grouped bars of problems newly reached and no longer reached for four comparisons: base to update 50 (80 and 19), update 50 to 100 (24 and 23), base to 100 (80 and 18), and update 100 against its repeat (22 and 21), with a grey band up to 22 marking the noise floor" height="420" role="img" viewbox="0 0 760 420" width="760" xmlns="http://www.w3.org/2000/svg"><text class="ch-title" font-size="21" x="0" y="30">All of RL's new reach came in the first 50 updates</text><text font-size="13.5" x="0" y="52">MATH-500 problems newly reached or no longer reached by any of 9 tries (8 samples + greedy)</text><rect class="s1" height="12" width="16" x="0" y="69"></rect><text class="ch-strong" font-size="13" x="24" y="80">newly reached</text><rect class="s4" height="12" width="16" x="143.60000000000002" y="69"></rect><text class="ch-strong" font-size="13" x="167.60000000000002" y="80">no longer reached</text><rect class="ch-band" height="12" width="16" x="316.0" y="69"></rect><text class="ch-strong" font-size="13" x="340.0" y="80">noise floor (same weights twice, up to 22)</text><text class="ch-strong" font-size="13" x="10" y="110">problems</text><line class="ch-grid" stroke-width="1" x1="64.0" x2="734.0" y1="384.0" y2="384.0"></line><text font-size="13" text-anchor="end" x="54.0" y="388.5">0</text><line class="ch-grid" stroke-width="1" x1="64.0" x2="734.0" y1="326.7" y2="326.7"></line><text font-size="13" text-anchor="end" x="54.0" y="331.2">20</text><line class="ch-grid" stroke-width="1" x1="64.0" x2="734.0" y1="269.3" y2="269.3"></line><text font-size="13" text-anchor="end" x="54.0" y="273.8">40</text><line class="ch-grid" stroke-width="1" x1="64.0" x2="734.0" y1="212.0" y2="212.0"></line><text font-size="13" text-anchor="end" x="54.0" y="216.5">60</text><line class="ch-grid" stroke-width="1" x1="64.0" x2="734.0" y1="154.7" y2="154.7"></line><text font-size="13" text-anchor="end" x="54.0" y="159.2">80</text><text font-size="13" text-anchor="middle" x="159.7" y="406.0">base → update 50</text><text font-size="13" text-anchor="middle" x="319.2" y="406.0">update 50 → 100</text><text font-size="13" text-anchor="middle" x="478.8" y="406.0">base → update 100</text><text font-size="13" text-anchor="middle" x="638.3" y="406.0">update 100 vs repeat</text><line class="ch-axis" stroke-width="1" x1="64.0" x2="734.0" y1="384.0" y2="384.0"></line><rect class="ch-band" height="63.1" width="670.0" x="64.0" y="320.9"></rect><rect class="s1" height="229.3" stroke-width="0" width="54.2" x="102.3" y="154.7"></rect><text class="ch-strong" font-size="12.5" text-anchor="middle" x="129.4" y="148.7">80</text><rect class="s1" height="68.8" stroke-width="0" width="54.2" x="261.8" y="315.2"></rect><text class="ch-strong" font-size="12.5" text-anchor="middle" x="288.9" y="309.2">24</text><rect class="s1" height="229.3" stroke-width="0" width="54.2" x="421.3" y="154.7"></rect><text class="ch-strong" font-size="12.5" text-anchor="middle" x="448.5" y="148.7">80</text><rect class="s1" height="63.1" stroke-width="0" width="54.2" x="580.9" y="320.9"></rect><text class="ch-strong" font-size="12.5" text-anchor="middle" x="608.0" y="314.9">22</text><rect class="s4" height="54.5" stroke-width="0" width="54.2" x="162.9" y="329.5"></rect><text class="ch-strong" font-size="12.5" text-anchor="middle" x="190.0" y="323.5">19</text><rect class="s4" height="65.9" stroke-width="0" width="54.2" x="322.4" y="318.1"></rect><text class="ch-strong" font-size="12.5" text-anchor="middle" x="349.5" y="312.1">23</text><rect class="s4" height="51.6" stroke-width="0" width="54.2" x="482.0" y="332.4"></rect><text class="ch-strong" font-size="12.5" text-anchor="middle" x="509.1" y="326.4">18</text><rect class="s4" height="60.2" stroke-width="0" width="54.2" x="641.5" y="323.8"></rect><text class="ch-strong" font-size="12.5" text-anchor="middle" x="668.6" y="317.8">21</text></svg></div><figcaption><span class="fig-no">Figure 4.</span> all of RL’s new reach came in the first 50 updates; after that, the reach transitions match the noise floor. MATH-500 problems newly reached and no longer reached by any of 9 tries, for four pairs of evaluations; the grey band marks the noise floor. Source: the control run’s paired comparisons (<a href="/reference/results/">all results</a>).</figcaption></figure>
+<p>The 8×H100 run pointed the same way on a weak model. GSPO-A raised pass@8 by 2.7 points, while greedy moved 0.7, not significantly.</p>
+<p>RL can only sharpen what the model sometimes gets right. After SFT, our own model got 0 of 16 right on 78% of its medium-tier training problems.
+<a href="/blog/14-control-run/">Part 14</a> tells that story.</p>
+</section><section class="sec"><div class="kicker">// § 08</div><h2 id="how-evaluation-settings-move-a-base-models-score">How evaluation settings move a base model’s score<a aria-hidden="true" class="anchor" href="#how-evaluation-settings-move-a-base-models-score">#</a></h2>
+<h3 id="decoding">Decoding<a aria-hidden="true" class="anchor" href="#decoding">#</a></h3>
+<p>The same weights give three numbers. Qwen2.5-Math-1.5B scored 33.6% greedy on MATH-500, 21.8% avg@8 and 69.6% pass@8.
+PocketRL’s 7B base read 50.0% greedy against 30.2% sampled, also on MATH-500.
+Never compare a greedy number with a sampled one.</p>
+<h3 id="a-config-file-that-switched-off-sampling">A config file that switched off sampling<a aria-hidden="true" class="anchor" href="#a-config-file-that-switched-off-sampling">#</a></h3>
+<p>Qwen’s <code>generation_config.json</code> says <code>do_sample: false</code>, and our tokenizer folder had copied it. Megatron’s chat endpoint fills any sampling field a request leaves out from that file, so it decoded with top-k 1: greedily.</p>
+<p>The symptom was 1.44 distinct answers per group of 8, where real sampling gives 8.0.
+On the first batch of training problems, the solve rate read 0.508 under greedy against 0.289 when sampled.
+The fix: never copy the file, check distinct answers per group, and read Megatron’s resolved “Sampling defaults” line in the log.</p>
+<h3 id="truncated-sampling">Truncated sampling<a aria-hidden="true" class="anchor" href="#truncated-sampling">#</a></h3>
+<p>Top-k sampling keeps only the <span class="math-inline">\(k\)</span> likeliest tokens, and top-p keeps the smallest set whose probabilities sum to <span class="math-inline">\(p\)</span>. On the laptop, the evaluation sampler used temperature 0.8, top-k 50 and top-p 0.85.
+Under it, the three seeds’ gains read +4.6 to +5.1 points; at temperature 1 without truncation, +2.4 to +3.2.
+The models were identical; only the evaluation sampler changed.</p>
+<h3 id="prompt-grader-and-length-cap">Prompt, grader and length cap<a aria-hidden="true" class="anchor" href="#prompt-grader-and-length-cap">#</a></h3>
+<p>To reproduce PocketRL’s base number, I matched their prompt template, their grader, their 3,000-token answer cap and temperature 1.
+Our base then read 21.8% on MATH-500 against their 21.9%, and 9.7% against 10.0% on the six-set mean.
+PocketRL itself scores each released model with that model’s own training prompt. I ran no prompt ablation, so I have no measured prompt effect of my own.</p>
+<p>The length cap matters too. On Minerva, the base model’s median greedy answer ran 3,237.5 tokens: on most problems it rambled into the cap instead of finishing.
+After RL the median was 711 tokens.
+Our own pretrained base scored 0 on every set: it never wrote an answer in the format the grader reads.</p>
+</section><section class="sec"><div class="kicker">// § 09</div><h2 id="a-checklist-for-honest-rl-evaluation">A checklist for honest RL evaluation<a aria-hidden="true" class="anchor" href="#a-checklist-for-honest-rl-evaluation">#</a></h2>
+<ol>
+<li><strong>Fix the test and the decision rule before the run.</strong> The control run’s pass line (+11.5 points at update 50) preceded any data.</li>
+<li><strong>Use held-out sets, and check contamination yourself.</strong> NVIDIA’s decontamination kept test questions with only the numbers changed (<a href="/blog/03-data-and-tokenizer/">Part 3</a>).</li>
+<li><strong>Report small sets beside their free score.</strong> Answering “1” every time scores 8.33% on SVAMP.</li>
+<li><strong>Report avg@k with at least 8 samples</strong> at the training temperature, with greedy and pass@k beside it, never mixed.</li>
+<li><strong>Pair the problems.</strong> Give the SE, t, a permutation p and a bootstrap interval, and McNemar for yes-or-no outcomes.</li>
+<li><strong>Measure the noise floor</strong> by evaluating the same weights twice.</li>
+<li><strong>Check that sampling samples:</strong> distinct answers per group, and the resolved sampling settings in the log.</li>
+<li><strong>Say what an interval covers.</strong> It covers which problems were drawn; only more seeds cover training luck.</li>
+<li><strong>Correct for multiple tests,</strong> or say that you did not.</li>
+<li><strong>Say what the grader measures.</strong> Ours read only the final answer, not the working.</li>
+<li><strong>Report answer length</strong> and the share of answers cut at the cap.</li>
+<li><strong>Evaluate the saved checkpoint,</strong> and compare it with the in-run reading against the noise floor.</li>
+<li><strong>Separate sharpening from reach:</strong> report avg@k, pass@k and the per-problem transitions.</li>
+</ol>
+</section><section class="sec run"><div class="kicker">// § 10</div><h2 id="run-it-yourself">Run it yourself<a aria-hidden="true" class="anchor" href="#run-it-yourself">#</a></h2>
+<p><strong>Hardware and time.</strong> The evaluations ran on one H100: the base model’s MATH-500 pass, greedy plus 8 samples on 500 problems, took 586 s.
+The five other sets took 1,012 s for the base model and 923 s for update 100.
+The analysis needs no GPU: <code>analyze_control.py</code> uses only the Python standard library.</p>
+<p><strong>Evaluate</strong> (on the H100, from the repo root). First set up the machine and convert the base model, as in <a href="/guide/setup/">the setup guide</a> and <a href="/guide/control-run/">the control-run guide</a>. This is the control run’s base evaluation:</p>
+<pre class="code" data-lang="bash"><code><span class="nb">source</span><span class="w"> </span>/workspace/env.sh<span class="w">   </span><span class="c1"># written by the machine setup</span>
+<span class="nv">RUN_DIR</span><span class="o">=</span>/workspace/runs/control_base<span class="w"> </span><span class="nv">RUN_NAME</span><span class="o">=</span>control_base<span class="w"> </span><span class="nv">EVAL_CKPT</span><span class="o">=</span>/workspace/qwen/megatron<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span><span class="nv">EVAL_CONFIG</span><span class="o">=</span>code/rl/control_eval500_env.yaml<span class="w"> </span><span class="nv">EVAL_PROMPTS</span><span class="o">=</span><span class="m">500</span><span class="w"> </span><span class="nv">EVAL_COLLECT_PROMPTS</span><span class="o">=</span><span class="m">16</span><span class="w"> </span><span class="nv">RL_SEQ</span><span class="o">=</span><span class="m">3584</span><span class="w"> </span><span class="nv">RL_CUDA_GRAPHS</span><span class="o">=</span><span class="m">1</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>bash<span class="w"> </span>code/scripts/megatron/eval.sh<span class="w"> </span>&gt;<span class="w"> </span>/workspace/runs/control_base.log<span class="w"> </span><span class="m">2</span>&gt;<span class="p">&amp;</span><span class="m">1</span>
+grep<span class="w"> </span><span class="s2">"Sampling defaults"</span><span class="w"> </span>/workspace/runs/control_base.log<span class="w">   </span><span class="c1"># must show top_k=0, not top_k=1</span>
+</code></pre>
+<p>Each line of the resulting <code>eval_results.jsonl</code> is one problem: the greedy answer, the grades of the 8 samples, and pass@1 to pass@8.</p>
+<p><strong>Analyse</strong> (any machine; <code>&lt;runs&gt;</code> is the folder holding the evaluations):</p>
+<pre class="code" data-lang="bash"><code><span class="c1"># Paired comparison: the base model against update 100 (the second evaluation appended to the run's file)</span>
+python3<span class="w"> </span>code/scripts/analyze_control.py<span class="w"> </span><span class="nb">eval</span><span class="w"> </span>&lt;runs&gt;/control_base/eval_results.jsonl<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>&lt;runs&gt;/control_gspo/eval_results.jsonl<span class="w"> </span>--after-eval<span class="w"> </span><span class="m">2</span><span class="w"> </span>--json<span class="w"> </span>base_vs_update100.json
+
+<span class="c1"># The noise floor: update 100 against its repeat (evaluations 2 and 3 of the same file)</span>
+python3<span class="w"> </span>code/scripts/analyze_control.py<span class="w"> </span><span class="nb">eval</span><span class="w"> </span>&lt;runs&gt;/control_gspo/eval_results.jsonl<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>&lt;runs&gt;/control_gspo/eval_results.jsonl<span class="w"> </span>--before-eval<span class="w"> </span><span class="m">2</span><span class="w"> </span>--after-eval<span class="w"> </span><span class="m">3</span>
+
+<span class="c1"># PocketRL's six sets, each model gathered from two evaluations, with the unweighted and pooled means</span>
+python3<span class="w"> </span>code/scripts/analyze_control.py<span class="w"> </span>sets<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--before<span class="w"> </span>&lt;runs&gt;/control_base/eval_results.jsonl<span class="w"> </span>--before<span class="w"> </span>&lt;runs&gt;/control_base_sets/eval_results.jsonl<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--after<span class="w"> </span>&lt;runs&gt;/control_gspo/eval_results.jsonl@2<span class="w"> </span>--after<span class="w"> </span>&lt;runs&gt;/control_final_sets/eval_results.jsonl
+
+<span class="c1"># The tests behind the statistics</span>
+<span class="nb">cd</span><span class="w"> </span>code<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>python3<span class="w"> </span>-m<span class="w"> </span>unittest<span class="w"> </span>discover<span class="w"> </span>-s<span class="w"> </span>tests<span class="w"> </span>-p<span class="w"> </span><span class="s2">"test_stats.py"</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span><span class="o">&amp;&amp;</span><span class="w"> </span>python3<span class="w"> </span>-m<span class="w"> </span>unittest<span class="w"> </span>discover<span class="w"> </span>-s<span class="w"> </span>tests<span class="w"> </span>-p<span class="w"> </span><span class="s2">"test_analyze_control.py"</span>
+</code></pre>
+<p>The in-run evaluations append to one file without an update number, so the script starts a new evaluation wherever a problem repeats.</p>
+<p><strong>What to expect.</strong> From base to update 100 on MATH-500: avg@8 +32.17 points (SE 1.41, t 22.9, bootstrap [+29.45, +35.00]).
+The repeat gives −0.33 points, with 198 of 500 greedy texts identical.
+The six-set mean goes from 9.67% to 23.21%.</p>
+<p><strong>Config files:</strong> <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/rl/control_eval500_env.yaml" rel="noopener" target="_blank">code/rl/control_eval500_env.yaml</a> (MATH-500) and <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/rl/control_eval5_env.yaml" rel="noopener" target="_blank">code/rl/control_eval5_env.yaml</a> (the other five sets).</p>
+<p><strong>Code:</strong></p>
+<ul>
+<li><a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/rl/stats.py" rel="noopener" target="_blank">code/rl/stats.py</a>: <code>paired_ci</code>, <code>cluster_paired_ci</code>, <code>sign_flip_p</code> and <code>mcnemar_exact</code>.</li>
+<li><a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/analyze_control.py" rel="noopener" target="_blank">code/scripts/analyze_control.py</a>: avg@k, reach, the paired comparisons and the set means.</li>
+<li><a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/rl/megatron_agent.py" rel="noopener" target="_blank">code/rl/megatron_agent.py</a>: the per-problem greedy answer, samples and pass@k.</li>
+<li><a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/tests/test_stats.py" rel="noopener" target="_blank">code/tests/test_stats.py</a> and <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/tests/test_analyze_control.py" rel="noopener" target="_blank">code/tests/test_analyze_control.py</a>: their tests.</li>
+</ul>
+<p>The step-by-step version is <a href="/guide/evaluation/">the evaluation guide</a>.</p>
+</section><section class="sec takeaways"><div class="kicker">// § 11</div><h2 id="what-to-take-away">What to take away<a aria-hidden="true" class="anchor" href="#what-to-take-away">#</a></h2>
+<ul>
+<li>avg@k is the unbiased pass@1; with exactly <span class="math-inline">\(k\)</span> samples, pass@k only asks whether any sample was right.</li>
+<li>Pair every comparison. A sign-flip test and a bootstrap interval need no normality assumption.</li>
+<li>avg@8 found the 8×H100 run’s RL gain at p = 0.002, where pass@8 gave 0.038.</li>
+<li>Measure the noise floor before reading small changes: in bf16, greedy texts change with the batch.</li>
+<li>RL mostly sharpens. Report reach and reliability separately.</li>
+<li>Decoding, sampler truncation, the prompt and the length cap all move a base model’s score; match them before comparing.</li>
+</ul>
+</section><section class="sec references"><h2 id="references">References<a aria-hidden="true" class="anchor" href="#references">#</a></h2>
+<ol>
+<li>M. Chen et al., “Evaluating Large Language Models Trained on Code”, 2021. <a href="https://arxiv.org/abs/2107.03374" rel="noopener" target="_blank">arXiv:2107.03374</a></li>
+<li>S. (Zoey) Li, “What’s in Pass@K?”, January 2026. <a href="https://zoeyli.com/blog/Whats-in-Pass-at-K/" rel="noopener" target="_blank">zoeyli.com/blog/Whats-in-Pass-at-K</a></li>
+<li>S. Chung and W. Du, “PocketRL: Training a 7B Language Model with Reinforcement Learning on One RTX 5090”, November 2026. <a href="https://arxiv.org/abs/2611.37942" rel="noopener" target="_blank">arXiv:2611.37942</a></li>
+<li>S. (Zoey) Li, “Optimizing Pass@k as Reweighting Prompts”, September 2026 (in progress). <a href="https://zoeyli.com/blog/Optimizing-Pass-at-K-as-Reweighting-Prompts/" rel="noopener" target="_blank">zoeyli.com/blog/Optimizing-Pass-at-K-as-Reweighting-Prompts</a></li>
+<li>H. He and Thinking Machines Lab, “Defeating Nondeterminism in LLM Inference”, Thinking Machines Lab: Connectionism. <a href="https://thinkingmachines.ai/blog/defeating-nondeterminism-in-llm-inference/" rel="noopener" target="_blank">thinkingmachines.ai/blog/defeating-nondeterminism-in-llm-inference</a></li>
+<li>NVIDIA, Megatron-LM at commit d6316eb45: the <code>pass_at_k</code> function. <a href="https://github.com/NVIDIA/Megatron-LM/blob/d6316eb45bf1bfbb6f1f848c0b56e55166564d80/megatron/rl/agent/pass_at_evaluation_agent.py" rel="noopener" target="_blank">github.com/NVIDIA/Megatron-LM</a></li>
+</ol>
+</section>
+      <section class="sec cite-sec">
+        <h2 id="cite-this">Cite this</h2>
+<pre class="code bib"><code>@misc{aboagye2026minidsv4part13,
+  author       = {Aboagye, Prince Osei},
+  title        = {Mini DeepSeek V4, Part 13: Evaluation: how to tell if training worked},
+  year         = {2026},
+  howpublished = {\url{https://poaboagye.github.io/blog/13-evaluation/}}
+}</code></pre>
+      </section>
+      <nav class="series-nav" aria-label="Series">
+        <a class="sn sn-prev" href="/blog/12-distillation-and-4bit/"><span>← Part 12</span><b>Distillation and 4-bit training: tested on a laptop and one H100, then cut</b></a>
+        <a class="sn sn-next" href="/blog/14-control-run/"><span>Part 14 →</span><b>The control run: was it the model or the RL code?</b></a>
+      </nav>
+    </article>
+  </div>
+</div>
+
+</main>
+<footer class="footer">
+  <div class="wrap footer-in">
+    <span>© 2026 Prince Osei Aboagye</span>
+    <span class="footer-links"><a href="mailto:prince@cs.utah.edu">Email</a> · <a href="https://github.com/poaboagye">GitHub</a> · <a href="https://scholar.google.com/citations?user=T2ZJ6xYAAAAJ&amp;hl=en">Google Scholar</a> · <a href="https://www.linkedin.com/in/prince-osei-aboagye/">LinkedIn</a> · <a href="https://x.com/kp_aboagye">X</a> · <a href="/feed.xml">RSS</a></span>
+  </div>
+</footer>
+<script src="/js/site.js" defer></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+  onload="document.querySelectorAll('.article').forEach(function(el){renderMathInElement(el,{delimiters:[{left:'\\[',right:'\\]',display:true},{left:'\\(',right:'\\)',display:false}],ignoredTags:['script','noscript','style','textarea','pre','code'],throwOnError:false,strict:'ignore'})})"></script>
+</body>
+</html>

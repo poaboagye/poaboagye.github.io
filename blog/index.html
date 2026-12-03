@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blog · Prince Osei Aboagye</title>
+<meta name="description" content="A DeepSeek-V4-style mixture of experts: the model, the distributed training system, pretraining, SFT and RL (GRPO/GSPO), explained, built and measured on 8×H100.">
+<meta name="author" content="Prince Osei Aboagye">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Blog">
+<meta property="og:description" content="A DeepSeek-V4-style mixture of experts: the model, the distributed training system, pretraining, SFT and RL (GRPO/GSPO), explained, built and measured on 8×H100.">
+<meta property="og:url" content="https://poaboagye.github.io/">
+<meta name="twitter:card" content="summary">
+<link rel="alternate" type="application/rss+xml" title="Prince Osei Aboagye" href="/feed.xml">
+<link rel="icon" href="/img/favicon.svg" type="image/svg+xml">
+<script>
+(function(){ var t=null;var q=(location.search.match(/[?&]theme=(light|dark)/)||[])[1];try{t=q||localStorage.getItem('theme')}catch(e){t=q||null}
+if(t!=='light'&&t!=='dark'){t=(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light'}
+document.documentElement.setAttribute('data-theme',t)})();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="/css/site.css">
+<link rel="stylesheet" href="/css/pygments.css">
+
+</head>
+<body class="">
+<a class="skip" href="#main">Skip to content</a>
+<header class="topbar">
+  <div class="wrap topbar-in">
+    <a class="brand" href="/">Prince Osei Aboagye</a>
+    <nav class="nav" aria-label="Main">
+      <a href="/blog/" aria-current="page">Blog</a>
+      <a href="/guide/">Guide</a>
+      <a href="/reference/">Reference</a>
+      <a href="/projects/">Projects</a>
+      <button class="theme-toggle" type="button" aria-label="Switch between light and dark"><span class="tt-icon" aria-hidden="true">☾</span><span class="tt-label">Night</span></button>
+    </nav>
+  </div>
+</header>
+<main id="main">
+
+<section class="page-head grid-bg"><div class="wrap">
+  <div class="kicker">// Mini DeepSeek V4</div>
+  <h1 class="page-title">Blog</h1>
+  <p class="page-sub"><b>Mini DeepSeek V4: Building an LLM From Scratch.</b> A DeepSeek-V4-style mixture of experts: the model, the distributed training system, pretraining, SFT and RL (GRPO/GSPO), explained, built and measured on 8×H100.</p>
+</div></section>
+<div class="wrap">
+  <ol class="post-list">
+  <li class="pl-item">
+    <div class="pl-meta"><span>Dec 2026</span><span>Part 00</span><span>~23 min read</span></div>
+    <div class="pl-main">
+      <h2 class="pl-title"><a href="/blog/00-start-here/"><span class="accent">Part 00:</span> Start here: the whole project on one page</a></h2>
+      <p class="pl-summary">The map of the series: what I built, what every stage measured and how noisy each number is, which part to read next, what hardware each level needs, and a glossary with the math.</p>
+      <a class="more" href="/blog/00-start-here/">Read article →</a>
+    </div>
+  </li><li class="pl-item">
+    <div class="pl-meta"><span>Dec 2026</span><span>Part 01</span><span>~21 min read</span></div>
+    <div class="pl-main">
+      <h2 class="pl-title"><a href="/blog/01-planning/"><span class="accent">Part 01:</span> Planning the project, and the rules I wrote before the data</a></h2>
+      <p class="pl-summary">How I scoped a DeepSeek-V4-style mixture-of-experts project, chose its size, fixed decision rules before seeing results, gated the path from a laptop to 8×H100, and kept a lab notebook that survived an audit.</p>
+      <a class="more" href="/blog/01-planning/">Read article →</a>
+    </div>
+  </li><li class="pl-item">
+    <div class="pl-meta"><span>Dec 2026</span><span>Part 02</span><span>~19 min read</span></div>
+    <div class="pl-main">
+      <h2 class="pl-title"><a href="/blog/02-the-model/"><span class="accent">Part 02:</span> The model: a DeepSeek-V4-style mixture of experts</a></h2>
+      <p class="pl-summary">A mixture of experts explained from scratch; what I kept from DeepSeek V4 and what I left out; my exact architecture, its parameter count checked against the training log, and the Megatron-LM flags that define it.</p>
+      <a class="more" href="/blog/02-the-model/">Read article →</a>
+    </div>
+  </li><li class="pl-item">
+    <div class="pl-meta"><span>Dec 2026</span><span>Part 03</span><span>~22 min read</span></div>
+    <div class="pl-main">
+      <h2 class="pl-title"><a href="/blog/03-data-and-tokenizer/"><span class="accent">Part 03:</span> Data and the tokenizer, and the traps inside public math data</a></h2>
+      <p class="pl-summary">Every dataset behind the model: the Llama 3.2 tokenizer, 2.6B tokens of FineWeb-Edu, 55,083 checked SFT questions and a four-tier RL curriculum, with the checks that caught bad data before the 8×H100 run.</p>
+      <a class="more" href="/blog/03-data-and-tokenizer/">Read article →</a>
+    </div>
+  </li><li class="pl-item">
+    <div class="pl-meta"><span>Dec 2026</span><span>Part 04</span><span>~23 min read</span></div>
+    <div class="pl-main">
+      <h2 class="pl-title"><a href="/blog/04-training-system/"><span class="accent">Part 04:</span> The training system: Megatron-LM on 8×H100</a></h2>
+      <p class="pl-summary">How I laid out a 6.86B-parameter mixture of experts on one 8×H100 node with Megatron-LM: the five kinds of parallelism, the memory and communication arithmetic, the checks on a new node, and what the measurements showed.</p>
+      <a class="more" href="/blog/04-training-system/">Read article →</a>
+    </div>
+  </li><li class="pl-item">
+    <div class="pl-meta"><span>Dec 2026</span><span>Part 05</span><span>~22 min read</span></div>
+    <div class="pl-main">
+      <h2 class="pl-title"><a href="/blog/05-numerics-and-reproducibility/"><span class="accent">Part 05:</span> Numerics and reproducibility: why the same weights gave different numbers</a></h2>
+      <p class="pl-summary">How bf16 rounding, the order of sums and batching change an RL run&#39;s numbers, with measurements: two laptop bugs and their fixes, a first GSPO update that was not exactly on-policy on 8×H100, greedy answers that change with the batch, and what reproducing a run takes.</p>
+      <a class="more" href="/blog/05-numerics-and-reproducibility/">Read article →</a>
+    </div>
+  </li><li class="pl-item">
+    <div class="pl-meta"><span>Dec 2026</span><span>Part 06</span><span>~23 min read</span></div>
+    <div class="pl-main">
+      <h2 class="pl-title"><a href="/blog/06-pretraining/"><span class="accent">Part 06:</span> Pretraining, and the router that collapsed</a></h2>
+      <p class="pl-summary">Pretraining a 6.86B-parameter mixture of experts on 2.6B tokens on 8×H100: next-token training from scratch, how router balance is measured, why every router recipe collapsed in its first steps, and how quantile balancing fixed it.</p>
+      <a class="more" href="/blog/06-pretraining/">Read article →</a>
+    </div>
+  </li><li class="pl-item">
+    <div class="pl-meta"><span>Dec 2026</span><span>Part 07</span><span>~22 min read</span></div>
+    <div class="pl-main">
+      <h2 class="pl-title"><a href="/blog/07-sft/"><span class="accent">Part 07:</span> Supervised fine-tuning: teaching the answer format</a></h2>
+      <p class="pl-summary">What supervised fine-tuning is, why its loss counts only the answer, and what 55,083 worked math solutions did for a weak 6.86B-parameter mixture of experts on 8×H100.</p>
+      <a class="more" href="/blog/07-sft/">Read article →</a>
+    </div>
+  </li><li class="pl-item">
+    <div class="pl-meta"><span>Dec 2026</span><span>Part 08</span><span>~19 min read</span></div>
+    <div class="pl-main">
+      <h2 class="pl-title"><a href="/blog/08-rewards-and-graders/"><span class="accent">Part 08:</span> Rewards and graders: checking the checker</a></h2>
+      <p class="pl-summary">How a verifiable reward turns an answer into a number, how I audited my graders with deliberately broken answers, why false accepts matter most when the model rarely succeeds, and the grader that hung training.</p>
+      <a class="more" href="/blog/08-rewards-and-graders/">Read article →</a>
+    </div>
+  </li><li class="pl-item">
+    <div class="pl-meta"><span>Dec 2026</span><span>Part 09</span><span>~34 min read</span></div>
+    <div class="pl-main">
+      <h2 class="pl-title"><a href="/blog/09-rl-grpo-gspo/"><span class="accent">Part 09:</span> Reinforcement learning: GRPO and GSPO</a></h2>
+      <p class="pl-summary">RL with a verifiable reward from first principles: the policy gradient, GRPO&#39;s group baseline, GSPO&#39;s sequence ratio and clip, the KL penalty and a worked example. Then the laptop experiments, the Megatron patch, and what GSPO did to a 6.86B mixture-of-experts model on 8×H100.</p>
+      <a class="more" href="/blog/09-rl-grpo-gspo/">Read article →</a>
+    </div>
+  </li><li class="pl-item">
+    <div class="pl-meta"><span>Dec 2026</span><span>Part 10</span><span>~25 min read</span></div>
+    <div class="pl-main">
+      <h2 class="pl-title"><a href="/blog/10-rl-system/"><span class="accent">Part 10:</span> The RL system: synchronous or asynchronous?</a></h2>
+      <p class="pl-summary">One GSPO step on 8×H100, phase by phase: why generation waits for the longest answer, what asynchronous RL would change, and why I kept the loop synchronous.</p>
+      <a class="more" href="/blog/10-rl-system/">Read article →</a>
+    </div>
+  </li><li class="pl-item">
+    <div class="pl-meta"><span>Dec 2026</span><span>Part 11</span><span>~18 min read</span></div>
+    <div class="pl-main">
+      <h2 class="pl-title"><a href="/blog/11-serving/"><span class="accent">Part 11:</span> Serving, and the inference engine</a></h2>
+      <p class="pl-summary">Prefill, decode, the KV cache and CUDA graphs, explained with our model&#39;s numbers; how Megatron&#39;s dynamic engine served the MoE on 8×H100; and why the 4-bit model could not run in it.</p>
+      <a class="more" href="/blog/11-serving/">Read article →</a>
+    </div>
+  </li><li class="pl-item">
+    <div class="pl-meta"><span>Dec 2026</span><span>Part 12</span><span>~22 min read</span></div>
+    <div class="pl-main">
+      <h2 class="pl-title"><a href="/blog/12-distillation-and-4bit/"><span class="accent">Part 12:</span> Distillation and 4-bit training: tested on a laptop and one H100, then cut</a></h2>
+      <p class="pl-summary">Knowledge distillation and 4-bit quantization-aware training, explained with their equations and then tested: on a laptop GPU, where a teacher made from-scratch students worse, and on one H100, where both pipelines ran before I cut them from the 8×H100 run.</p>
+      <a class="more" href="/blog/12-distillation-and-4bit/">Read article →</a>
+    </div>
+  </li><li class="pl-item">
+    <div class="pl-meta"><span>Dec 2026</span><span>Part 13</span><span>~17 min read</span></div>
+    <div class="pl-main">
+      <h2 class="pl-title"><a href="/blog/13-evaluation/"><span class="accent">Part 13:</span> Evaluation: how to tell if training worked</a></h2>
+      <p class="pl-summary">Greedy, pass@k and avg@k defined, with the unbiased pass@k estimator; paired tests in plain words; noise floors from evaluating the same weights twice; sharpening against reach; and a checklist for honest RL evaluation.</p>
+      <a class="more" href="/blog/13-evaluation/">Read article →</a>
+    </div>
+  </li><li class="pl-item">
+    <div class="pl-meta"><span>Dec 2026</span><span>Part 14</span><span>~23 min read</span></div>
+    <div class="pl-main">
+      <h2 class="pl-title"><a href="/blog/14-control-run/"><span class="accent">Part 14:</span> The control run: was it the model or the RL code?</a></h2>
+      <p class="pl-summary">RL barely moved my own model. Run unchanged on Qwen2.5-Math-1.5B with PocketRL&#39;s data, prompt and grader, my GSPO pipeline matched their published learning curve, which put the blame on my base model.</p>
+      <a class="more" href="/blog/14-control-run/">Read article →</a>
+    </div>
+  </li><li class="pl-item">
+    <div class="pl-meta"><span>Dec 2026</span><span>Part 15</span><span>~20 min read</span></div>
+    <div class="pl-main">
+      <h2 class="pl-title"><a href="/blog/15-lessons/"><span class="accent">Part 15:</span> Lessons: what broke, what I&#39;d change, what&#39;s next</a></h2>
+      <p class="pl-summary">The path from a 6 GB laptop to one H100, 8×H100 and a control run, and what each stage caught; the top failures as symptom, cause and fix; the arithmetic of why RL gained so little; what I would do differently; and what comes next.</p>
+      <a class="more" href="/blog/15-lessons/">Read article →</a>
+    </div>
+  </li>
+  </ol>
+</div>
+
+</main>
+<footer class="footer">
+  <div class="wrap footer-in">
+    <span>© 2026 Prince Osei Aboagye</span>
+    <span class="footer-links"><a href="mailto:prince@cs.utah.edu">Email</a> · <a href="https://github.com/poaboagye">GitHub</a> · <a href="https://scholar.google.com/citations?user=T2ZJ6xYAAAAJ&amp;hl=en">Google Scholar</a> · <a href="https://www.linkedin.com/in/prince-osei-aboagye/">LinkedIn</a> · <a href="https://x.com/kp_aboagye">X</a> · <a href="/feed.xml">RSS</a></span>
+  </div>
+</footer>
+<script src="/js/site.js" defer></script>
+
+</body>
+</html>

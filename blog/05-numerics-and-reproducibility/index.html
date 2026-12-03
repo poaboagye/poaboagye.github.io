@@ -1,0 +1,492 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Numerics and reproducibility: why the same weights gave different numbers · Prince Osei Aboagye</title>
+<meta name="description" content="How bf16 rounding, the order of sums and batching change an RL run&#39;s numbers, with measurements: two laptop bugs and their fixes, a first GSPO update that was not exactly on-policy on 8×H100, greedy answers that change with the batch, and what reproducing a run takes.">
+<meta name="author" content="Prince Osei Aboagye">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Numerics and reproducibility: why the same weights gave different numbers">
+<meta property="og:description" content="How bf16 rounding, the order of sums and batching change an RL run&#39;s numbers, with measurements: two laptop bugs and their fixes, a first GSPO update that was not exactly on-policy on 8×H100, greedy answers that change with the batch, and what reproducing a run takes.">
+<meta property="og:url" content="https://poaboagye.github.io/blog/05-numerics-and-reproducibility/">
+<meta name="twitter:card" content="summary">
+<link rel="alternate" type="application/rss+xml" title="Prince Osei Aboagye" href="/feed.xml">
+<link rel="icon" href="/img/favicon.svg" type="image/svg+xml">
+<script>
+(function(){ document.documentElement.setAttribute('data-theme','light');return;var t=null;var q=(location.search.match(/[?&]theme=(light|dark)/)||[])[1];try{t=q||localStorage.getItem('theme')}catch(e){t=q||null}
+if(t!=='light'&&t!=='dark'){t=(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light'}
+document.documentElement.setAttribute('data-theme',t)})();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="/css/site.css">
+<link rel="stylesheet" href="/css/pygments.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+</head>
+<body class="post-bg-tm">
+<a class="skip" href="#main">Skip to content</a>
+<header class="topbar">
+  <div class="wrap topbar-in">
+    <a class="brand" href="/">Prince Osei Aboagye</a>
+    <nav class="nav" aria-label="Main">
+      <a href="/blog/" aria-current="page">Blog</a>
+      <a href="/guide/">Guide</a>
+      <a href="/reference/">Reference</a>
+      <a href="/projects/">Projects</a>
+      
+    </nav>
+  </div>
+</header>
+<main id="main">
+
+<div class="wrap post">
+  <a class="back" href="/blog/">← All posts</a>
+  <div class="post-kicker"><span class="sq" aria-hidden="true"></span>Mini DeepSeek V4 / Part 05<span class="dot">·</span>Dec 2026</div>
+  <h1 class="post-title">Numerics and reproducibility<span class="accent">why the same weights gave different numbers</span></h1>
+  <p class="spoiler"><span class="sp-label">Spoiler:</span> The same weights gave different numbers four times: a batch-layout bug, an fp16-to-bf16 rounding trap, kernel noise at expert parallelism 8, and greedy decoding that changes with the batch.</p>
+  <div class="byline"><span class="by-author">Prince Osei Aboagye</span><span>December 3, 2026</span><span>~22 min read</span></div>
+  <div class="post-grid">
+    <aside class="toc" aria-label="Contents"><div class="toc-inner">
+      <div class="toc-label">Contents</div>
+      <ol><li class="toc-tldr"><a href="#tldr"><span class="toc-n">–</span><span class="toc-t">TL;DR</span></a></li><li class="toc-learn"><a href="#what-youll-learn"><span class="toc-n">01</span><span class="toc-t">What you’ll learn</span></a></li><li class="toc-body"><a href="#precision-from-scratch"><span class="toc-n">02</span><span class="toc-t">Precision, from scratch</span></a></li><li class="toc-body"><a href="#the-number-that-must-be-exactly-1"><span class="toc-n">03</span><span class="toc-t">The number that must be exactly 1</span></a></li><li class="toc-body"><a href="#case-1-an-answers-score-depended-on-its-batch"><span class="toc-n">04</span><span class="toc-t">Case 1: an answer’s score depended on its batch</span></a></li><li class="toc-body"><a href="#case-2-the-fp16-bf16-trap"><span class="toc-n">05</span><span class="toc-t">Case 2: the fp16 → bf16 trap</span></a></li><li class="toc-body"><a href="#the-router-in-fp32"><span class="toc-n">06</span><span class="toc-t">The router in fp32</span></a></li><li class="toc-body"><a href="#case-3-on-8-gpus-the-first-update-was-not-exactly-on-policy"><span class="toc-n">07</span><span class="toc-t">Case 3: on 8 GPUs, the first update was not exactly on-policy</span></a></li><li class="toc-body"><a href="#batch-invariance"><span class="toc-n">08</span><span class="toc-t">Batch invariance</span></a></li><li class="toc-body"><a href="#case-4-greedy-answers-that-change-with-the-batch"><span class="toc-n">09</span><span class="toc-t">Case 4: greedy answers that change with the batch</span></a></li><li class="toc-body"><a href="#determinism-what-i-claimed-and-the-correction"><span class="toc-n">10</span><span class="toc-t">Determinism: what I claimed, and the correction</span></a></li><li class="toc-body"><a href="#the-pinned-environment"><span class="toc-n">11</span><span class="toc-t">The pinned environment</span></a></li><li class="toc-body"><a href="#the-saved-weights-check"><span class="toc-n">12</span><span class="toc-t">The saved-weights check</span></a></li><li class="toc-run"><a href="#run-it-yourself"><span class="toc-n">13</span><span class="toc-t">Run it yourself</span></a></li><li class="toc-takeaways"><a href="#what-to-take-away"><span class="toc-n">14</span><span class="toc-t">What to take away</span></a></li><li class="toc-references"><a href="#references"><span class="toc-n">–</span><span class="toc-t">References</span></a></li></ol>
+      <div class="toc-series"><span class="sq" aria-hidden="true"></span><a href="/blog/">Mini DeepSeek V4 · 16 parts</a></div>
+    </div></aside>
+    <article class="article">
+      <section class="sec tldr"><h2 id="tldr">TL;DR<a aria-hidden="true" class="anchor" href="#tldr">#</a></h2>
+<p>Floats round, and the order of a sum changes the result, so the same weights can give different numbers. On a laptop, 8 answers scored alone and in a batch of 32 differed by 0.028 nats per token; 7 left GSPO’s window.  A checkpoint stored in fp16 put 13.04% of the weights on bf16 rounding ties, so one tiny update flipped 6.52% of all the weights, half the tied ones.  On 8×H100, the first GSPO update was off by a median 4.9e-3 in log-ratio, 16× GSPO’s clip, where one GPU gave exactly zero.  Two evaluations of the same weights agreed on only 198 of 500 greedy answers, yet avg@8 moved by 0.33 points.</p>
+</section><section class="sec learn"><div class="kicker">// § 01</div><h2 id="what-youll-learn">What you’ll learn<a aria-hidden="true" class="anchor" href="#what-youll-learn">#</a></h2>
+<ul>
+<li>How bf16 stores a number, how far apart its neighbouring values are, and why a small update can round away.</li>
+<li>Why adding numbers in a different order changes the result, and what batch invariance means.</li>
+<li>GSPO’s sequence ratio and the k3 KL estimator, and the two free checks they give: ratio exactly 1 and KL exactly 0.</li>
+<li>Four cases in this project where the same weights gave different numbers, and the cause of each.</li>
+<li>What reproducing a run takes: deterministic mode, seeds, a pinned environment and checksums.</li>
+</ul>
+</section><section class="sec"><div class="kicker">// § 02</div><h2 id="precision-from-scratch">Precision, from scratch<a aria-hidden="true" class="anchor" href="#precision-from-scratch">#</a></h2>
+<h3 id="how-a-float-stores-a-number">How a float stores a number<a aria-hidden="true" class="anchor" href="#how-a-float-stores-a-number">#</a></h3>
+<p>A floating-point number stores a sign, an exponent and a fraction:</p>
+<div class="math-display">\[x = (-1)^{s} \times \left(1 + \frac{f}{2^{m}}\right) \times 2^{e} \tag{1}\]</div>
+<p>where <span class="math-inline">\(s\)</span> is the sign bit, <span class="math-inline">\(f\)</span> the fraction stored as an <span class="math-inline">\(m\)</span>-bit whole number, and <span class="math-inline">\(e\)</span> the exponent.</p>
+<p>In words: a float is a number between 1 and 2, written with <span class="math-inline">\(m\)</span> binary digits after the point, times a power of two.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Format</th>
+<th>Total bits</th>
+<th>Exponent bits</th>
+<th>Fraction bits <span class="math-inline">\(m\)</span></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>fp32</td>
+<td>32</td>
+<td>8</td>
+<td>23</td>
+</tr>
+<tr>
+<td>fp16</td>
+<td>16</td>
+<td>5</td>
+<td>10</td>
+</tr>
+<tr>
+<td>bf16</td>
+<td>16</td>
+<td>8</td>
+<td>7</td>
+</tr>
+</tbody>
+</table></div>
+<p>bf16 keeps fp32’s 8 exponent bits, so it covers the same range of magnitudes, but with 7 fraction bits instead of 23.  fp16 makes the opposite trade: 3 more fraction bits than bf16, and a far smaller range.</p>
+<h3 id="the-gap-between-neighbouring-values">The gap between neighbouring values<a aria-hidden="true" class="anchor" href="#the-gap-between-neighbouring-values">#</a></h3>
+<p>Between two powers of two, a format with <span class="math-inline">\(m\)</span> fraction bits has <span class="math-inline">\(2^m\)</span> evenly spaced values. The gap between neighbours is</p>
+<div class="math-display">\[\Delta(x) = 2^{\,e-m} \quad \text{for } 2^{e} \le \lvert x \rvert &lt; 2^{e+1} \tag{2}\]</div>
+<p>where <span class="math-inline">\(e\)</span> is the exponent of <span class="math-inline">\(x\)</span> and <span class="math-inline">\(m\)</span> the number of fraction bits.</p>
+<p>In words: the gap is a fixed fraction, <span class="math-inline">\(2^{-m}\)</span>, of the power of two just below the number.</p>
+<p>For bf16 between 1 and 2, the gap is <span class="math-inline">\(2^{-7} = 0.0078125\)</span>, so the next bf16 value after 1 is 1.0078125 (illustrative; checked in PyTorch). For fp32 it is <span class="math-inline">\(2^{-23} \approx 1.19 \times 10^{-7}\)</span>.  Arithmetic rounds each result to the nearest representable value, and an exact tie goes to the neighbour whose last bit is even:</p>
+<div class="math-display">\[\operatorname{fl}(x) = x\,(1+\delta), \qquad \lvert \delta \rvert \le u = 2^{-(m+1)} \tag{3}\]</div>
+<p>where <span class="math-inline">\(\operatorname{fl}(x)\)</span> is <span class="math-inline">\(x\)</span> rounded to the format, <span class="math-inline">\(\delta\)</span> the relative rounding error, and <span class="math-inline">\(u\)</span> the unit roundoff.</p>
+<p>In words: with its implicit leading 1, bf16 has 8 bits of precision, so one rounding moves a value by at most <span class="math-inline">\(2^{-8}\)</span> of itself.</p>
+<p>That is about 0.39% for bf16; for fp32 the same bound is <span class="math-inline">\(2^{-24}\)</span>, about <span class="math-inline">\(6 \times 10^{-8}\)</span> (my arithmetic).</p>
+<h3 id="why-a-small-update-rounds-away">Why a small update rounds away<a aria-hidden="true" class="anchor" href="#why-a-small-update-rounds-away">#</a></h3>
+<p>Take a weight <span class="math-inline">\(w\)</span> that is a bf16 value, and add an update <span class="math-inline">\(\Delta w\)</span>. The sum rounds back to <span class="math-inline">\(w\)</span> when the update is under half a gap:</p>
+<div class="math-display">\[\lvert \Delta w \rvert &lt; \tfrac{1}{2}\,\Delta(w) \;\Longrightarrow\; \operatorname{fl}(w + \Delta w) = w \tag{4}\]</div>
+<p>where <span class="math-inline">\(\Delta(w)\)</span> is the gap from equation (2) at <span class="math-inline">\(w\)</span>.</p>
+<p>In words: in bf16, a weight moves only when its update reaches halfway to the next representable value.</p>
+<p>An illustrative case: a weight of 0.01 lies between <span class="math-inline">\(2^{-7}\)</span> and <span class="math-inline">\(2^{-6}\)</span>, where the bf16 gap is <span class="math-inline">\(2^{-14} \approx 6.1 \times 10^{-5}\)</span>. Any update below about <span class="math-inline">\(3 \times 10^{-5}\)</span> leaves it unchanged.</p>
+<p>Adam’s first step moves each weight by about the learning rate. On the laptop, 91.3% of weights moved by the learning rate of 1e-6, to within 1%.  RL learning rates in this project were 1e-7 to 1e-6, so in pure bf16 most first updates would vanish.</p>
+<p>That is why mixed precision keeps an fp32 master copy of every weight, the recipe of Micikevicius et al. (2018).  The update accumulates in fp32, and the bf16 copy changes only when the fp32 value crosses a rounding boundary. On the laptop, one update at 1e-6 changed about 2% of the bf16 weights that were not on a tie, and almost none at 1e-7.</p>
+<h3 id="why-the-order-of-a-sum-matters">Why the order of a sum matters<a aria-hidden="true" class="anchor" href="#why-the-order-of-a-sum-matters">#</a></h3>
+<p>Floating-point addition is not associative: each step rounds, so the grouping changes the result.</p>
+<div class="math-display">\[\operatorname{fl}\big(\operatorname{fl}(a+b)+c\big) \;\ne\; \operatorname{fl}\big(a+\operatorname{fl}(b+c)\big) \quad \text{in general} \tag{5}\]</div>
+<p>where <span class="math-inline">\(a\)</span>, <span class="math-inline">\(b\)</span> and <span class="math-inline">\(c\)</span> are floats and <span class="math-inline">\(\operatorname{fl}\)</span> rounds as in equation (3).</p>
+<p>In words: adding the same three numbers in two groupings can give two different answers.</p>
+<p>An illustrative bf16 case is <span class="math-inline">\(a = 1\)</span> and <span class="math-inline">\(b = c = 2^{-8}\)</span>. Left to right, <span class="math-inline">\(1 + 2^{-8}\)</span> lies exactly halfway between 1 and 1.0078125, and the tie goes to 1; adding <span class="math-inline">\(2^{-8}\)</span> again gives 1 again. The other way round, <span class="math-inline">\(2^{-8} + 2^{-8} = 2^{-7}\)</span> exactly, and <span class="math-inline">\(1 + 2^{-7} = 1.0078125\)</span> is a bf16 value.</p>
+<pre class="code" data-lang="python"><code><span class="kn">import</span> <span class="nn">torch</span>
+<span class="n">bf16</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">bfloat16</span>
+<span class="n">a</span><span class="p">,</span> <span class="n">b</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">tensor</span><span class="p">(</span><span class="mf">1.0</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">bf16</span><span class="p">),</span> <span class="n">torch</span><span class="o">.</span><span class="n">tensor</span><span class="p">(</span><span class="mi">2</span><span class="o">**-</span><span class="mi">8</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">bf16</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">((</span><span class="n">a</span> <span class="o">+</span> <span class="n">b</span><span class="p">)</span> <span class="o">+</span> <span class="n">b</span><span class="p">,</span> <span class="n">a</span> <span class="o">+</span> <span class="p">(</span><span class="n">b</span> <span class="o">+</span> <span class="n">b</span><span class="p">))</span>
+<span class="c1"># tensor(1., dtype=torch.bfloat16) tensor(1.0078, dtype=torch.bfloat16)</span>
+</code></pre>
+<p>A GPU adds long lists: each output of our attention projections sums 2,048 products, one per hidden dimension.  A matrix-multiply kernel picks how to split each sum from the shape of the batch it is handed.  So the same row can come out with different low bits in a different batch. Thinking Machines show the effect with <span class="math-inline">\((0.1 + 10^{20}) - 10^{20} = 0\)</span> but <span class="math-inline">\(0.1 + (10^{20} - 10^{20}) = 0.1\)</span>.</p>
+<h3 id="what-stays-in-fp32">What stays in fp32<a aria-hidden="true" class="anchor" href="#what-stays-in-fp32">#</a></h3>
+<p>In the Megatron runs:</p>
+<ul>
+<li>matrix multiplications run in bf16 (<code>--bf16</code>);</li>
+<li>gradients are accumulated and summed across GPUs in fp32, which Megatron sets by default for bf16 runs (only <code>--grad-reduce-in-bf16</code> turns it off);</li>
+<li>the optimizer keeps fp32 master weights and fp32 Adam moments;</li>
+<li>the router runs in fp32 (<code>--moe-router-dtype fp32</code>), with limits covered below.</li>
+</ul>
+<p>On the laptop, after the second bug below, GSPO’s log-probabilities were computed in fp32 as well.</p>
+</section><section class="sec"><div class="kicker">// § 03</div><h2 id="the-number-that-must-be-exactly-1">The number that must be exactly 1<a aria-hidden="true" class="anchor" href="#the-number-that-must-be-exactly-1">#</a></h2>
+<h3 id="gspos-sequence-ratio">GSPO’s sequence ratio<a aria-hidden="true" class="anchor" href="#gspos-sequence-ratio">#</a></h3>
+<p>GSPO (Group Sequence Policy Optimization) is the RL method in this project (<a href="/blog/09-rl-grpo-gspo/">Part 9</a>). It compares two models on the same answer, token by token:</p>
+<div class="math-display">\[\ell_{i,t}(\theta) = \log \pi_\theta(y_{i,t} \mid x, y_{i,&lt;t}) - \log \pi_{\theta_{\text{old}}}(y_{i,t} \mid x, y_{i,&lt;t}) \tag{6}\]</div>
+<p>where <span class="math-inline">\(x\)</span> is the prompt, <span class="math-inline">\(y_{i,t}\)</span> the <span class="math-inline">\(t\)</span>-th token of answer <span class="math-inline">\(y_i\)</span>, <span class="math-inline">\(\pi_\theta\)</span> the model being trained, and <span class="math-inline">\(\pi_{\theta_{\text{old}}}\)</span> the model that wrote the answers.</p>
+<p>In words: the token log-ratio says how much more or less likely the trained model finds each token than the sampling model did.</p>
+<p>GSPO averages these over the answer and exponentiates:</p>
+<div class="math-display">\[s_i(\theta) = \exp\Big(\frac{1}{\lvert y_i \rvert}\sum_{t=1}^{\lvert y_i \rvert} \ell_{i,t}(\theta)\Big) = \left(\frac{\pi_\theta(y_i \mid x)}{\pi_{\theta_{\text{old}}}(y_i \mid x)}\right)^{1/\lvert y_i \rvert} \tag{7}\]</div>
+<p>where <span class="math-inline">\(\lvert y_i \rvert\)</span> is the answer’s length in tokens.</p>
+<p>In words: the sequence ratio is the geometric mean of the token ratios, one number per answer.</p>
+<p>GSPO then trusts an answer only while its ratio stays inside a narrow window:</p>
+<div class="math-display">\[J(\theta) = \frac{1}{G}\sum_{i=1}^{G} \min\Big(s_i A_i,\; \operatorname{clip}\big(s_i,\, 1-\epsilon_{\text{low}},\, 1+\epsilon_{\text{high}}\big) A_i\Big) \tag{8}\]</div>
+<p>where <span class="math-inline">\(G\)</span> is the number of answers and <span class="math-inline">\(A_i\)</span> answer <span class="math-inline">\(i\)</span>’s advantage, its reward relative to its group. <span class="math-inline">\(\epsilon_{\text{low}}\)</span> and <span class="math-inline">\(\epsilon_{\text{high}}\)</span> are the clip bounds, <span class="math-inline">\(3 \times 10^{-4}\)</span> and <span class="math-inline">\(4 \times 10^{-4}\)</span> in the GSPO paper.</p>
+<p>In words: an answer stops pushing the model once its ratio leaves the window from 0.9997 to 1.0004.</p>
+<p>Before the first update, the two models are the same weights, so every <span class="math-inline">\(\ell_{i,t}\)</span> is 0 and every <span class="math-inline">\(s_i\)</span> is exactly 1. Any deviation then measures arithmetic, not learning. The window is narrow: since <span class="math-inline">\(\log s_i\)</span> is a mean over tokens, a steady difference of <span class="math-inline">\(4 \times 10^{-4}\)</span> nats per token takes an answer outside it.</p>
+<h3 id="the-kl-estimator-we-log">The KL estimator we log<a aria-hidden="true" class="anchor" href="#the-kl-estimator-we-log">#</a></h3>
+<p>GSPO also pulls the model toward a frozen reference copy, the SFT model, with a KL penalty. We estimate the KL divergence per token with Schulman’s “k3” estimator:</p>
+<div class="math-display">\[\hat{k}_3 = r - \log r - 1, \qquad r = \frac{\pi_{\text{ref}}(y_t \mid \cdot)}{\pi_\theta(y_t \mid \cdot)} \tag{9}\]</div>
+<p>where <span class="math-inline">\(\pi_{\text{ref}}\)</span> is the reference model and <span class="math-inline">\(r\)</span> the per-token probability ratio; the estimate is averaged over each answer’s tokens, then over answers.</p>
+<p>In words: k3 is zero on a token where the two models agree, positive everywhere else, and never negative.</p>
+<p>Our laptop trainer and Megatron’s RL loss both use exactly this form.  At step 0 the policy and the reference are the same file, so <span class="math-inline">\(r = 1\)</span> and <span class="math-inline">\(\hat{k}_3 = 0\)</span> exactly: the second free check. k3 is also a tail statistic: on one rollout’s trained tokens, the top 1% held 77% of its mean in fp32.  So I report its median and 99th percentile too.</p>
+<h3 id="derivation">Derivation<a aria-hidden="true" class="anchor" href="#derivation">#</a></h3>
+<p>Why k3 estimates the KL divergence, with tokens drawn from <span class="math-inline">\(\pi_\theta\)</span>:</p>
+<div class="math-display">\[\begin{aligned}
+\mathbb{E}_{y \sim \pi_\theta}[r] &amp;= \sum_y \pi_\theta(y)\,\frac{\pi_{\text{ref}}(y)}{\pi_\theta(y)} = 1, \\
+\mathbb{E}_{y \sim \pi_\theta}[-\log r] &amp;= \sum_y \pi_\theta(y)\,\log\frac{\pi_\theta(y)}{\pi_{\text{ref}}(y)} = \mathrm{KL}(\pi_\theta \,\Vert\, \pi_{\text{ref}}), \\
+\mathbb{E}_{y \sim \pi_\theta}[\hat{k}_3] &amp;= 1 + \mathrm{KL}(\pi_\theta \,\Vert\, \pi_{\text{ref}}) - 1 = \mathrm{KL}(\pi_\theta \,\Vert\, \pi_{\text{ref}}),
+\end{aligned} \tag{10}\]</div>
+<p>where the sums run over the vocabulary at one position and <span class="math-inline">\(\mathrm{KL}(\pi_\theta \Vert \pi_{\text{ref}})\)</span> is the Kullback–Leibler divergence of the policy from the reference.</p>
+<p>In words: the <span class="math-inline">\(r - 1\)</span> part averages to zero and the <span class="math-inline">\(-\log r\)</span> part to the KL, and <span class="math-inline">\(\log r \le r - 1\)</span> keeps every term non-negative.</p>
+</section><section class="sec"><div class="kicker">// § 04</div><h2 id="case-1-an-answers-score-depended-on-its-batch">Case 1: an answer’s score depended on its batch<a aria-hidden="true" class="anchor" href="#case-1-an-answers-score-depended-on-its-batch">#</a></h2>
+<p>Phase 0 ran on a laptop RTX 3060 with 6 GB, training MiniMind, a 64M-parameter dense model.  The first GSPO run from MiniMind’s trained weights broke both checks. The KL to the reference averaged 0.94 over the first updates, and about 50% of tokens were clipped, with ratios from 0.81 to 1.12.</p>
+<p>A diagnostic scored one batch of answers five ways with identical weights, changing one thing at a time.  Only one comparison differed: a group of 8 answers scored as its own batch, against the same 8 inside the full batch of 32.  The difference was 0.028 nats per token on average (worst token 0.312), and 7 of the 8 answers left GSPO’s window.</p>
+<p>The cause was batch composition. MiniMind’s attention uses a fused kernel when no row in the batch is padded, and a manual path otherwise.  My trainer scored the old and reference log-probs on the full, padded batch, and the new ones on smaller, often unpadded mini-batches.  A later audit added a caveat: the route was asserted, not isolated, and kernels that depend on batch size also play a part.</p>
+<p>The fix: score old, new and reference log-probs on exactly the same mini-batches, with every old score taken before any update.  After it, the first mini-batch’s ratio was exactly 1 and the KL exactly 0 at every step with an update.  In fp32, the same “alone versus inside 32” test still differed, by 2.47e-6 nats per token (worst 4.58e-5).  Far smaller, but not zero, so the identical-batch rule stayed.</p>
+</section><section class="sec"><div class="kicker">// § 05</div><h2 id="case-2-the-fp16-bf16-trap">Case 2: the fp16 → bf16 trap<a aria-hidden="true" class="anchor" href="#case-2-the-fp16-bf16-trap">#</a></h2>
+<p>One number was still wrong. After a single update at learning rate 1e-6, the KL on the next mini-batch was 6.4 per token.</p>
+<h3 id="the-learning-rate-scaling-test">The learning-rate scaling test<a aria-hidden="true" class="anchor" href="#the-learning-rate-scaling-test">#</a></h3>
+<p>The test that settled it: one update at two learning rates, from identical weights. A real effect of learning scales with the learning rate <span class="math-inline">\(\eta\)</span>, and rounding does not. For a small step,</p>
+<div class="math-display">\[\Delta \log p \;\propto\; \eta, \qquad \mathrm{KL} \;\propto\; \eta^{2} \tag{11}\]</div>
+<p>where <span class="math-inline">\(\Delta \log p\)</span> is the change in a token’s log-probability and <span class="math-inline">\(\eta\)</span> the learning rate.</p>
+<p>In words: to first order, ten times the step moves log-probabilities ten times as far, and the quadratic KL a hundred times.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>One update from the same weights</th>
+<th>LR 1e-6</th>
+<th>LR 1e-7</th>
+<th>Ratio</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Median change in log-prob, trained tokens, fp32 forward</td>
+<td>7.15e-3</td>
+<td>6.91e-4</td>
+<td>10.3×</td>
+</tr>
+<tr>
+<td>Median change in log-prob, trained tokens, bf16 forward</td>
+<td>4.33e-2</td>
+<td>4.10e-2</td>
+<td>≈1×</td>
+</tr>
+<tr>
+<td>Weights whose bf16 value changed</td>
+<td>8.54%</td>
+<td>6.52%</td>
+<td></td>
+</tr>
+</tbody>
+</table></div>
+<p>The fp32 change scaled with the learning rate; the bf16 change, the one training actually used, did not.  In bf16 the change after one update was 6× the true change at 1e-6 and 60× at 1e-7: rounding, not learning.  Run 2b later tested equation (11) on fixed inputs. After one update, 3× and 10× the rate gave 3.0× and 9.96× the log-prob change, and 9.0× and 100× the KL.</p>
+<h3 id="why-rounding-ties">Why: rounding ties<a aria-hidden="true" class="anchor" href="#why-rounding-ties">#</a></h3>
+<p>MiniMind saved its checkpoint in fp16, with 10 fraction bits, while training computed in bf16, with 7.  Rounding an fp16 value to bf16 drops its 3 extra bits. If they are exactly <code>100</code> in binary, the value sits exactly halfway between two bf16 neighbours: a tie. For evenly spread bits that happens 1 time in 8, or 12.5%.</p>
+<p>Round-half-to-even sends each tie to one neighbour. The smallest update breaks the tie, and about half the tied weights then jump a full bf16 step, whatever the learning rate.</p>
+<pre class="code" data-lang="python"><code><span class="n">w</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">tensor</span><span class="p">(</span><span class="mi">1</span> <span class="o">+</span> <span class="mi">2</span><span class="o">**-</span><span class="mi">8</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">float16</span><span class="p">)</span><span class="o">.</span><span class="n">float</span><span class="p">()</span>   <span class="c1"># an fp16 weight, 1.00390625</span>
+<span class="nb">print</span><span class="p">(</span><span class="nb">hex</span><span class="p">(</span><span class="n">w</span><span class="o">.</span><span class="n">view</span><span class="p">(</span><span class="n">torch</span><span class="o">.</span><span class="n">int32</span><span class="p">)</span><span class="o">.</span><span class="n">item</span><span class="p">()</span> <span class="o">&amp;</span> <span class="mh">0xFFFF</span><span class="p">))</span>            <span class="c1"># 0x8000: exactly on a bf16 tie</span>
+<span class="k">for</span> <span class="n">dw</span> <span class="ow">in</span> <span class="p">(</span><span class="mf">1e-7</span><span class="p">,</span> <span class="o">-</span><span class="mf">1e-7</span><span class="p">,</span> <span class="mf">1e-6</span><span class="p">):</span>
+    <span class="nb">print</span><span class="p">(</span><span class="n">dw</span><span class="p">,</span> <span class="n">w</span><span class="o">.</span><span class="n">to</span><span class="p">(</span><span class="n">bf16</span><span class="p">)</span><span class="o">.</span><span class="n">item</span><span class="p">(),</span> <span class="p">(</span><span class="n">w</span> <span class="o">+</span> <span class="n">dw</span><span class="p">)</span><span class="o">.</span><span class="n">to</span><span class="p">(</span><span class="n">bf16</span><span class="p">)</span><span class="o">.</span><span class="n">item</span><span class="p">())</span>
+<span class="c1"># 1e-07 1.0 1.0078125      &lt;- a jump of 2**-7 from an update of 1e-7</span>
+<span class="c1"># -1e-07 1.0 1.0</span>
+<span class="c1"># 1e-06 1.0 1.0078125      &lt;- the same jump from ten times the update</span>
+</code></pre>
+<p>On MiniMind, 13.04% of the 63,912,192 parameters sat on bf16 ties, and one update at 1e-7 changed 6.52% of the bf16 values.  I wrote the 12.5% and 6.25% explanation after that measurement, so it is an explanation, not a prediction.</p>
+<p>The fix was to compute old, new and reference log-probs in fp32.  Both checks held exactly again, and on step 1’s second mini-batch the KL fell from 6.42 to 0.027.  For any later checkpoint conversion, the test is simple: count the weights whose lower 16 fp32 bits are <code>0x8000</code>.</p>
+</section><section class="sec"><div class="kicker">// § 06</div><h2 id="the-router-in-fp32">The router in fp32<a aria-hidden="true" class="anchor" href="#the-router-in-fp32">#</a></h2>
+<p>In an MoE, the router makes a discrete choice: 8 of 64 experts per token.  A tiny numerical difference can flip a choice, and the token then takes a different path through the layer.  The tested launch script computes the router in fp32, with <code>--moe-router-dtype fp32</code>.</p>
+<p>At our Megatron commit, that flag covers the router’s logits, scores, expert bias and top-k choice.  It does not cover the router’s inputs, which are bf16 hidden states.</p>
+<p>Nor does it cover the combine. In our all-to-all path, each expert’s output is weighted inside the expert and cast back to bf16. The eight outputs are then summed by a bf16 scatter-add.  Megatron switches that sum to a deterministic <code>index_add_</code> only when PyTorch’s deterministic mode is on.</p>
+<p>Microsoft AI’s RL team handles this step differently: after the all-to-all, they “compute the weighted sum locally in FP32”.  Matching its precision and order between sampler and learner, they write, “eliminates discrepancies introduced by expert combination”.</p>
+</section><section class="sec"><div class="kicker">// § 07</div><h2 id="case-3-on-8-gpus-the-first-update-was-not-exactly-on-policy">Case 3: on 8 GPUs, the first update was not exactly on-policy<a aria-hidden="true" class="anchor" href="#case-3-on-8-gpus-the-first-update-was-not-exactly-on-policy">#</a></h2>
+<p>The one-GPU rehearsal used a shrunk version of our MoE, and its first GSPO update passed both checks: ratio exactly 1, KL exactly 0.  I expected the same on 8 GPUs, where the GPUs’ answers meet in the same expert matrix multiplications, but one GPU could not test that.  On the main run’s first update, before any weight change, both checks failed.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>First update, before any weight change</th>
+<th>One GPU (rehearsal)</th>
+<th>8 GPUs, expert parallelism 8</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Median absolute log-ratio</td>
+<td>0</td>
+<td>0.0049</td>
+</tr>
+<tr>
+<td>90th / 99th percentile</td>
+<td>0 / 0</td>
+<td>0.014 / 0.034</td>
+</tr>
+<tr>
+<td>Largest</td>
+<td>0</td>
+<td>0.038</td>
+</tr>
+<tr>
+<td>Answers with a non-zero log-ratio</td>
+<td>none</td>
+<td>98 of 128</td>
+</tr>
+<tr>
+<td>KL to the reference (same weights)</td>
+<td>0</td>
+<td>0.0027</td>
+</tr>
+</tbody>
+</table></div>
+<p>In ratio terms, the median answer had <span class="math-inline">\(s_i = e^{\pm 0.0049}\)</span>, between 0.9951 and 1.0049 (my arithmetic). At the 99th percentile it reached 0.967 or 1.034, against a window of 0.9997 to 1.0004. The median noise was 16 times the clip.  Noise alone clipped 19.5%, 13.3% and 3.9% of the first update’s answers in the three calibration runs.</p>
+<figure class="fig"><div class="fig-card"><svg aria-label="A number line of the sequence ratio around 1, on a log scale. One GPU sits exactly at 1. GSPO's window from 0.9997 to 1.0004 is a thin red stripe inside the widened clip from 0.98 to 1.027, drawn as a grey band. On 8 GPUs, half of the first update's 128 answers lie between 0.9951 and 1.0049 and all but one between 0.967 and 1.034; the largest is 1.038, and 30 are exactly 1. A tick for each answer runs along the bottom." height="440" role="img" viewbox="0 0 760 440" width="760" xmlns="http://www.w3.org/2000/svg"><text class="ch-title" font-size="21" x="0" y="30">Before any learning: exactly 1 on one GPU, noise past the clip on eight</text><text font-size="13.5" x="0" y="52">GSPO's sequence ratio s on the first update, before any weight change (log scale)</text><rect class="s2" height="12" width="16" x="0" y="69"></rect><text class="ch-strong" font-size="13" x="24" y="80">GSPO paper's clip 0.9997–1.0004</text><rect class="ch-band" height="12" width="16" x="273.20000000000005" y="69"></rect><text class="ch-strong" font-size="13" x="297.20000000000005" y="80">widened clip 0.98–1.027</text><text font-size="13" text-anchor="middle" x="119.6" y="404.0">0.96</text><text font-size="13" text-anchor="middle" x="274.2" y="404.0">0.98</text><text font-size="13" text-anchor="middle" x="425.6" y="404.0">1.00</text><text font-size="13" text-anchor="middle" x="574.0" y="404.0">1.02</text><text font-size="13" text-anchor="middle" x="719.6" y="404.0">1.04</text><line class="ch-axis" stroke-width="1" x1="104.0" x2="734.0" y1="382.0" y2="382.0"></line><text class="ch-strong" font-size="13.5" text-anchor="middle" x="419.0" y="428.0">sequence ratio s   (8 GPUs: the 128 answers of one calibration step)</text><rect class="ch-band" height="234.6" width="351.1" x="274.2" y="112.1"></rect><rect class="s2" height="234.6" stroke-width="0" width="5.2" x="423.4" y="112.1"></rect><line class="s1" stroke-width="3.2" x1="389.0" x2="462.3" y1="214.9" y2="214.9"></line><line class="s1" stroke-width="2" x1="389.0" x2="389.0" y1="207.9" y2="221.9"></line><line class="s1" stroke-width="2" x1="462.3" x2="462.3" y1="207.9" y2="221.9"></line><text class="ch-strong" font-size="13" x="472.3" y="219.4">half the answers: 0.9951–1.0049</text><text font-size="12.5" x="472.3" y="235.9">median |log s| 0.0049 = 16× the clip</text><line class="s1" stroke-width="1.8" x1="174.3" x2="677.0" y1="269.5" y2="269.5"></line><line class="s1" stroke-width="2" x1="174.3" x2="174.3" y1="262.5" y2="276.5"></line><line class="s1" stroke-width="2" x1="677.0" x2="677.0" y1="262.5" y2="276.5"></line><text class="ch-strong" font-size="13" text-anchor="end" x="413.6" y="258.5">99th percentile: 0.967–1.034</text><circle class="s1" cx="707.7" cy="269.5" r="4.6"></circle><text class="ch-strong" font-size="13" text-anchor="middle" x="707.7" y="254.1">max 1.038</text><line class="s1" opacity="0.6" stroke-width="1.3" x1="402.1" x2="402.1" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="473.6" x2="473.6" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="473.8" x2="473.8" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="408.0" x2="408.0" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="425.6" x2="425.6" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="408.9" x2="408.9" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="364.7" x2="364.7" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="425.6" x2="425.6" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="412.1" x2="412.1" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="346.0" x2="346.0" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="595.5" x2="595.5" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="477.8" x2="477.8" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="425.6" x2="425.6" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="425.6" x2="425.6" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="425.6" x2="425.6" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="433.8" x2="433.8" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="494.4" x2="494.4" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="473.7" x2="473.7" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="348.3" x2="348.3" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="425.6" x2="425.6" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="496.7" x2="496.7" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="339.0" x2="339.0" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="431.8" x2="431.8" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="425.6" x2="425.6" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="431.5" x2="431.5" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="491.5" x2="491.5" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="677.0" x2="677.0" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="428.0" x2="428.0" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="439.7" x2="439.7" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="482.0" x2="482.0" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="474.2" x2="474.2" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="408.3" x2="408.3" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="638.5" x2="638.5" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="425.6" x2="425.6" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="428.4" x2="428.4" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="484.5" x2="484.5" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="425.6" x2="425.6" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="484.2" x2="484.2" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="548.6" x2="548.6" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="531.3" x2="531.3" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="425.6" x2="425.6" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="483.9" x2="483.9" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="492.3" x2="492.3" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="401.2" x2="401.2" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="360.8" x2="360.8" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="399.7" x2="399.7" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="425.6" x2="425.6" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="381.0" x2="381.0" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="388.9" x2="388.9" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="358.5" x2="358.5" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="599.2" x2="599.2" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="438.6" x2="438.6" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="474.5" x2="474.5" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="470.2" x2="470.2" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="430.7" x2="430.7" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="348.5" x2="348.5" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="425.6" x2="425.6" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="403.9" x2="403.9" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="425.6" x2="425.6" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="425.6" x2="425.6" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="475.2" x2="475.2" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="376.4" x2="376.4" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="429.6" x2="429.6" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="407.0" x2="407.0" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="707.7" x2="707.7" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="497.8" x2="497.8" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="402.1" x2="402.1" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="395.6" x2="395.6" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="472.3" x2="472.3" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="425.6" x2="425.6" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="425.6" x2="425.6" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="425.6" x2="425.6" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="425.6" x2="425.6" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="431.6" x2="431.6" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="437.5" x2="437.5" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="429.7" x2="429.7" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="533.2" x2="533.2" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="476.1" x2="476.1" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="425.6" x2="425.6" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="472.3" x2="472.3" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="433.1" x2="433.1" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="405.6" x2="405.6" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="425.6" x2="425.6" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="389.0" x2="389.0" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="484.6" x2="484.6" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="363.3" x2="363.3" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="403.4" x2="403.4" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="467.5" x2="467.5" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="425.6" x2="425.6" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="349.9" x2="349.9" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="376.8" x2="376.8" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="477.4" x2="477.4" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="411.1" x2="411.1" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="364.3" x2="364.3" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="425.6" x2="425.6" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="402.4" x2="402.4" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="425.6" x2="425.6" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="475.6" x2="475.6" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="280.9" x2="280.9" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="299.6" x2="299.6" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="318.8" x2="318.8" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="425.6" x2="425.6" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="399.9" x2="399.9" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="343.8" x2="343.8" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="470.9" x2="470.9" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="425.6" x2="425.6" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="473.5" x2="473.5" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="425.6" x2="425.6" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="425.6" x2="425.6" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="364.0" x2="364.0" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="425.6" x2="425.6" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="409.7" x2="409.7" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="365.7" x2="365.7" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="336.6" x2="336.6" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="384.8" x2="384.8" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="425.6" x2="425.6" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="553.2" x2="553.2" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="470.9" x2="470.9" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="526.5" x2="526.5" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="361.8" x2="361.8" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="479.7" x2="479.7" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="483.9" x2="483.9" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="409.9" x2="409.9" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="338.9" x2="338.9" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="433.7" x2="433.7" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="412.3" x2="412.3" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="425.6" x2="425.6" y1="317.7" y2="340.2"></line><line class="s1" opacity="0.6" stroke-width="1.3" x1="589.6" x2="589.6" y1="317.7" y2="340.2"></line><text font-size="12.5" text-anchor="end" x="270.9" y="333.5">each answer</text><text class="ch-strong" font-size="12.5" text-anchor="middle" x="425.6" y="363.7">30 answers exactly 1</text><circle class="s1" cx="425.6" cy="150.6" r="5.5"></circle><text class="ch-strong" font-size="13" text-anchor="start" x="451.9" y="155.8">exactly 1 (rehearsal; dense control run)</text><text class="ch-strong" font-size="13.5" font-weight="700" text-anchor="end" x="92.0" y="155.1">one GPU</text><text font-size="12.5" text-anchor="end" x="92.0" y="171.6">KL exactly 0</text><text class="ch-strong" font-size="13.5" font-weight="700" text-anchor="end" x="92.0" y="274.0">8 GPUs</text><text font-size="12.5" text-anchor="end" x="92.0" y="290.5">98 of 128 not 1</text><text font-size="12.5" text-anchor="end" x="92.0" y="306.5">KL 0.0027</text></svg></div><figcaption><span class="fig-no">Figure 1.</span> Before any learning, the sequence ratio is exactly 1 on one GPU but spreads far past GSPO’s window on 8 GPUs. Each tick is one of the 128 answers of the first update in one calibration step on 8×H100; the brackets are the median and the 99th percentile of |log s|, either side of 1. Source: the main run’s saved per-answer log-ratios and the one-GPU runs’ GSPO reports (<a href="/reference/results/">all results</a>); the clips from code/scripts/megatron/gspo.sh.</figcaption></figure>
+<p>What I ruled out, by reading Megatron’s code at our commit:</p>
+<ul>
+<li><strong>Routing:</strong> quantile balancing picks experts from the scores minus a stored bias, the same way in every pass.</li>
+<li><strong>Batch composition:</strong> each GPU scores its 64 answers one row at a time, in order, and training takes the same rows in the same order.</li>
+<li><strong>Dropout:</strong> zero in the scripts and in the log.</li>
+</ul>
+<p>What is left is a kernel-level difference between Megatron’s no-gradient log-prob pass and its training pass at expert parallelism 8.  Still, 30 of the 128 answers came out exactly 1, and I do not know why those and not the others.  Megatron’s principled fix is its batch-invariant mode, with batch-invariant kernels and an ordered expert-parallel combine.  It needs FlashAttention 3 or 4, and the node had FlashAttention 2.7.4.</p>
+<p>So I widened GSPO’s clip to <span class="math-inline">\(2 \times 10^{-2}\)</span> below and <span class="math-inline">\(2.7 \times 10^{-2}\)</span> above, just outside the noise.  Recomputed from the logged ratios, that clip removed 0% of the first update’s answers.  The trade-off is a looser trust region: each update may move the policy further than GSPO intends.</p>
+<p>Is expert parallelism the cause? That is untested. The control run later added a one-GPU data point: a dense 1.5B model, with KL 0.0000 and no ratio alarm on its first update.  But the model, its size, the GPU count and the kernels all changed together, so neither comparison isolates expert parallelism.</p>
+</section><section class="sec"><div class="kicker">// § 08</div><h2 id="batch-invariance">Batch invariance<a aria-hidden="true" class="anchor" href="#batch-invariance">#</a></h2>
+<p>Thinking Machines’ post “Defeating Nondeterminism in LLM Inference” separates two properties. A computation is <strong>run-to-run deterministic</strong> if the same inputs, in the same batch, give the same bits every time. It is <strong>batch-invariant</strong> if one request’s result does not depend on the other requests in its batch, or on the batch’s size. Their finding: “the forward pass in an LLM is in fact “run-to-run deterministic.””</p>
+<p>Results still vary between calls, they write, “because our forward pass lacks “batch invariance””.  Sha Li puts it concretely: “The same sequence scored in a batch of 8 and in a batch of 512 accumulates in a different order”.  In the Thinking Machines test, 1,000 temperature-0 completions of one prompt gave 80 different texts; with batch-invariant kernels, all 1,000 were identical.</p>
+<p>Our learner gets batch invariance where it matters, by construction. GSPO in Megatron trains one answer per forward pass, and every pass visits the answers in the same order.  So an answer’s old, new and reference log-probs always come from identical layouts. The first-update ratio of exactly 1 is the measurement that would fail if this broke.</p>
+<p>It does not make the kernels batch-invariant, and the sampler batches up to 128 requests together.  That shows up as the sampler–learner gap: 0.0133 nats per token in the rehearsal, 0.0072 in the control run, about 0.035 in the main run.  Zhoutong Fu states the limit plainly: “using BF16 in both engines does not fix differences in kernel arithmetic or reduction order”.</p>
+</section><section class="sec"><div class="kicker">// § 09</div><h2 id="case-4-greedy-answers-that-change-with-the-batch">Case 4: greedy answers that change with the batch<a aria-hidden="true" class="anchor" href="#case-4-greedy-answers-that-change-with-the-batch">#</a></h2>
+<p>The control run trained Qwen2.5-Math-1.5B with our unchanged pipeline on one H100 (<a href="/blog/14-control-run/">Part 14</a>).  After its last update, Megatron evaluated the same update-100 weights a second time, with new samples.  That gave a free measure of the evaluation’s own noise. The main metric, avg@8, samples 8 answers per problem at temperature 1 and averages their correctness:</p>
+<div class="math-display">\[\text{avg@8} = \frac{1}{N}\sum_{j=1}^{N} \frac{c_j}{8} \tag{12}\]</div>
+<p>where <span class="math-inline">\(N\)</span> is the number of problems and <span class="math-inline">\(c_j\)</span> the number of correct answers, out of 8, for problem <span class="math-inline">\(j\)</span>.</p>
+<p>In words: avg@8 is the share of all sampled answers that are right.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>MATH-500, same weights</th>
+<th>First evaluation</th>
+<th>Repeat</th>
+<th>Paired comparison</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>avg@8</td>
+<td>53.95%</td>
+<td>53.62%</td>
+<td>−0.33 points (SE 0.86; sign-flip p 0.72; 95% bootstrap [−2.02, +1.38])</td>
+</tr>
+<tr>
+<td>Greedy accuracy</td>
+<td>68.8%</td>
+<td>67.0%</td>
+<td>9 wrong → right, 18 right → wrong (McNemar p 0.12)</td>
+</tr>
+<tr>
+<td>Identical greedy texts</td>
+<td></td>
+<td></td>
+<td>198 of 500</td>
+</tr>
+</tbody>
+</table></div>
+<p>The paired test found nothing between identical weights, as it should.  But 302 of the 500 greedy answers changed (my arithmetic: 500 − 198).  Greedy decoding takes the most likely token at each step, <span class="math-inline">\(\hat{y}_t = \arg\max_v z_{t,v}\)</span>, where <span class="math-inline">\(z_{t,v}\)</span> is the logit of token <span class="math-inline">\(v\)</span>. When the top two logits are closer than the batch-dependent rounding, the choice can flip, and every later token follows a different prefix.</p>
+<p>Megatron’s dynamic batching changes each batch’s makeup between evaluations, so the bf16 arithmetic changes with it.  The avg@8 score averages over 8 samples per problem, and it moved 0.33 points, against greedy accuracy’s 1.8.  So I compare checkpoints with avg@8 and a paired test, and I check model conversions by log-probs, never by greedy texts.</p>
+<p>Thinking Machines’ 80 unique texts in 1,000 identical requests and our 198 identical pairs out of 500 are different metrics.  Both say the same thing: under dynamic batching, greedy output is not one fixed answer.</p>
+</section><section class="sec"><div class="kicker">// § 10</div><h2 id="determinism-what-i-claimed-and-the-correction">Determinism: what I claimed, and the correction<a aria-hidden="true" class="anchor" href="#determinism-what-i-claimed-and-the-correction">#</a></h2>
+<h3 id="same-seed-same-result-not-guaranteed">Same seed, same result? Not guaranteed<a aria-hidden="true" class="anchor" href="#same-seed-same-result-not-guaranteed">#</a></h3>
+<p>On the laptop, Run 2b repeated Run 2 with about 40 new metrics switched on.  All 180 of 180 steps were bit-identical, and I wrote that training on this GPU was deterministic.  Then a replay of Run 3 matched it for 40 steps and diverged at step 41.  A second replay did the same, so three runs gave three different values of one logged number.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Run</th>
+<th><code>ratio_min</code> at step 41</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Run 3</td>
+<td>0.98361425</td>
+</tr>
+<tr>
+<td>First replay</td>
+<td>0.98361514</td>
+</tr>
+<tr>
+<td>Second replay</td>
+<td>0.98361361</td>
+</tr>
+</tbody>
+</table></div>
+<p>The difference arose inside step 40’s last update. At step 41 the KL differed at the 7th significant digit, <code>ratio_min</code> at the 6th and the loss at the 5th.  PyTorch’s deterministic mode, <code>torch.use_deterministic_algorithms(True)</code> with <code>CUBLAS_WORKSPACE_CONFIG=:4096:8</code>, made two runs identical over 45 steps.  On identical rollouts it made each step 1.20× slower, nearly all of it in generation.</p>
+<p>The audit narrowed that claim. The 45-step test ran where default mode was already repeatable, so it shows that deterministic mode runs and repeats.  It does not show that deterministic mode removes the step-41 drift. The audit also found a warning my parser had missed: the memory-efficient attention backward is non-deterministic by default.</p>
+<p>The results list now says “not guaranteed”, next to the original claim.  The rule I took from it: a check must be able to fail, so test determinism where nondeterminism is known to appear.</p>
+<h3 id="on-8h100">On 8×H100<a aria-hidden="true" class="anchor" href="#on-8h100">#</a></h3>
+<p>I restarted the dense baseline once on the 8-GPU node, from the same seed and data.  The first loss matched exactly, 12.15001, but later losses differed by up to about 0.3%.  At iteration 37 they read 7.6240 and 7.6408, and only 2 of the 37 shared iterations were identical.  Megatron is not bit-deterministic without <code>--deterministic-mode</code>.</p>
+<p>Megatron’s own code lists what bit-exact runs need:</p>
+<ul>
+<li><code>NVTE_ALLOW_NONDETERMINISTIC_ALGO=0</code>, so Transformer Engine uses only deterministic algorithms;</li>
+<li><code>CUBLAS_WORKSPACE_CONFIG=:4096:8</code> and <code>NCCL_ALGO=Ring</code>;</li>
+<li>the fused cross-entropy loss and tensor-parallel communication overlap both off;</li>
+<li>PyTorch’s deterministic algorithms on.</li>
+</ul>
+<p>Our launch, copied from the tested script, sets <code>NVTE_ALLOW_NONDETERMINISTIC_ALGO=1</code> and turns the fused cross-entropy on.  So a same-seed re-run of an H100 stage is a close replica, not an exact control.</p>
+<h3 id="seeds">Seeds<a aria-hidden="true" class="anchor" href="#seeds">#</a></h3>
+<p>A seed fixes the random numbers a run uses: the starting weights, the data order and the sampling.  The Megatron scripts use seed 1234 throughout.  Repeating a run with new seeds measures training luck, which a confidence interval over test problems cannot.  On the laptop, the headline GSPO result held in 3 of 3 seeds.</p>
+<p>Seeds can also pair runs. When two arms share each seed’s starting weights and data order, one arm winning all 3 pairs happens by chance with probability <span class="math-inline">\((1/2)^3 = 1/8\)</span>.  I had first written 1 in 20, and an external review caught it.  A same-seed re-run of a deterministic pipeline is not a replication either; a result needs a new training seed.</p>
+<p>On 8×H100, each GSPO comparison rests on one run per arm.</p>
+</section><section class="sec"><div class="kicker">// § 11</div><h2 id="the-pinned-environment">The pinned environment<a aria-hidden="true" class="anchor" href="#the-pinned-environment">#</a></h2>
+<p>Reproducing a number needs the same code, packages, data and settings. For the laptop work, <code>code/reproducibility/</code> holds two files. <code>requirements-lock.txt</code> lists the exact 144 Python packages, for Python 3.12.3 and PyTorch 2.11.0 with CUDA 13.0.  <code>inputs.sha256</code> holds the SHA-256 of 22 inputs: data, released weights, slices and the RL curriculum.</p>
+<p><code>code/scripts/day1_setup.sh</code> rebuilds all of it at pinned commits and dataset revisions, checks every input, and refuses to finish if one differs.  On a fresh clone it finished in 6 min 36 s, 106 tests passed, and two analysis scripts reproduced our saved outputs byte for byte.  Not verified: other Python versions, a machine with empty caches, and GPUs other than the laptop’s RTX 3060.</p>
+<p>For the H100 runs, the pins are:</p>
+<ul>
+<li>the container image <code>nvcr.io/nvidia/pytorch:26.08-py3</code>, with PyTorch 2.14.0a0, CUDA 13.4.1, Python 3.12 and Transformer Engine 2.18;</li>
+<li>Megatron-LM at commit d6316eb45 with our patch, refused on any other commit;</li>
+<li>exact versions of the packages the image lacks, taken from Megatron’s own lock file where it has one;</li>
+<li>the data and the tokenizer, checked against SHA-256 manifests;</li>
+<li>a <code>pip freeze</code> saved on every node;</li>
+<li>for every launch, a <code>run_meta.txt</code> with the scripts’ SHA-256, the Megatron commit, the data manifest’s hash and every argument.</li>
+</ul>
+</section><section class="sec"><div class="kicker">// § 12</div><h2 id="the-saved-weights-check">The saved-weights check<a aria-hidden="true" class="anchor" href="#the-saved-weights-check">#</a></h2>
+<p>Saving can also change a model: MiniMind’s fp16 saves can round RL updates away.  So, is the checkpoint on disk the model the run evaluated? On the laptop, re-evaluating Run 3’s saved fp32 weights at step 300 reproduced the in-run evaluation exactly: 0 of 200 problems differed.</p>
+<p>Under dynamic batching, exact agreement is out of reach, so the control run compared the saved checkpoint against its noise floor:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Comparison (166-problem dev split, greedy)</th>
+<th>Accuracy</th>
+<th>Answers changed</th>
+<th>Identical texts</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Saved update-100 weights evaluated alone, vs the run’s own evaluation</td>
+<td>67.47% vs 66.87%</td>
+<td>9</td>
+<td>75 of 166</td>
+</tr>
+<tr>
+<td>The run’s evaluation vs its repeat (same weights in memory)</td>
+<td>66.87% vs 67.47%</td>
+<td>5</td>
+<td>63 of 166</td>
+</tr>
+</tbody>
+</table></div>
+<p>The saved checkpoint agrees with the run as closely as two evaluations of the same in-memory weights do.  The copies were checked too: the weights’ SHA-256 matched on both ends of the transfer.</p>
+</section><section class="sec run"><div class="kicker">// § 13</div><h2 id="run-it-yourself">Run it yourself<a aria-hidden="true" class="anchor" href="#run-it-yourself">#</a></h2>
+<p><strong>Hardware and time.</strong> Cases 1 and 2 ran on a laptop RTX 3060 with 6 GB; any CUDA GPU of that size will do.  The determinism diagnostic took about 35 minutes there.  Case 3 needs 8 GPUs, and case 4 one H100.  <a href="/guide/setup/">The setup guide</a>, <a href="/guide/rl/">the RL guide</a> and <a href="/guide/evaluation/">the evaluation guide</a> give the full steps.</p>
+<p><strong>On the laptop</strong> (from the repository’s top folder):</p>
+<pre class="code" data-lang="bash"><code><span class="c1"># Rebuild the environment and check all 22 inputs against their SHA-256.</span>
+bash<span class="w"> </span>code/scripts/day1_setup.sh<span class="w"> </span><span class="m">2</span>&gt;<span class="p">&amp;</span><span class="m">1</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>tee<span class="w"> </span>day1_setup.log
+sha256sum<span class="w"> </span>-c<span class="w"> </span>code/reproducibility/inputs.sha256
+<span class="nb">cd</span><span class="w"> </span>code
+
+<span class="c1"># Case 1: score the same answers several ways with identical weights.</span>
+../.venv/bin/python<span class="w"> </span>-u<span class="w"> </span>scripts/diag_gspo_ratio.py<span class="w"> </span>--from_weight<span class="w"> </span>full_sft
+<span class="c1"># Case 2: one update at two learning rates, with fp32 and bf16 forward passes.</span>
+../.venv/bin/python<span class="w"> </span>-u<span class="w"> </span>scripts/diag_single_update.py<span class="w"> </span>--from_weight<span class="w"> </span>full_sft<span class="w"> </span>--lrs<span class="w"> </span>1e-6<span class="w"> </span>1e-7
+<span class="c1"># GSPO with fp32 log-probs and PyTorch's deterministic mode on.</span>
+../.venv/bin/python<span class="w"> </span>-u<span class="w"> </span>rl/minimind_gspo.py<span class="w"> </span>--from_weight<span class="w"> </span>full_sft<span class="w"> </span>--steps<span class="w"> </span><span class="m">60</span><span class="w"> </span>--adjust_every<span class="w"> </span><span class="m">20</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--start_tier<span class="w"> </span>warmup<span class="w"> </span>--logprob_precision<span class="w"> </span>fp32<span class="w"> </span>--deterministic<span class="w"> </span>on<span class="w"> </span>--tag<span class="w"> </span>fp32_det
+</code></pre>
+<p><strong>On the H100s:</strong></p>
+<pre class="code" data-lang="bash"><code><span class="c1"># Case 3: the first-update checks of a GSPO run (ratio exactly 1, KL 0) and clipping per mini-batch.</span>
+python<span class="w"> </span>-I<span class="w"> </span>code/scripts/gspo_run_report.py<span class="w"> </span>/workspace/runs/gspo<span class="w"> </span>--updates-per-step<span class="w"> </span><span class="m">4</span>
+<span class="c1"># Case 4: two in-run evaluations of the same weights, compared problem by problem.</span>
+python3<span class="w"> </span>code/scripts/analyze_control.py<span class="w"> </span><span class="nb">eval</span><span class="w"> </span>&lt;run&gt;/eval_results.jsonl<span class="w"> </span>&lt;run&gt;/eval_results.jsonl<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--before-eval<span class="w"> </span><span class="m">2</span><span class="w"> </span>--after-eval<span class="w"> </span><span class="m">3</span><span class="w"> </span>--json<span class="w"> </span>update100_vs_repeat.json
+</code></pre>
+<p>Megatron appends each in-run evaluation to one file, and <code>--before-eval</code> and <code>--after-eval</code> pick two of them.</p>
+<p><strong>Results to expect</strong> (ours, one run each):</p>
+<ul>
+<li>Case 1, in bf16: only “alone versus inside the batch” differs. Ours was 0.028 nats per token; its mask included padding positions, and its output was not saved.</li>
+<li>Case 2: the fp32 change about 10× larger at 1e-6 than at 1e-7, and the bf16 change about the same at both.</li>
+<li>Case 3: on one GPU, ratio exactly 1; at expert parallelism 8 we saw a median absolute log-ratio of 4.9e-3.</li>
+<li>Case 4: avg@8 within about 0.3 points between the two evaluations, and about 40% identical greedy texts.</li>
+</ul>
+<p><strong>The code:</strong> <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/rl/gspo.py" rel="noopener" target="_blank">code/rl/gspo.py</a> (the ratio and k3), <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/patches/megatron-d6316eb45.patch" rel="noopener" target="_blank">code/patches/megatron-d6316eb45.patch</a> (the same in Megatron), <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/diag_gspo_ratio.py" rel="noopener" target="_blank">code/scripts/diag_gspo_ratio.py</a>, <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/diag_single_update.py" rel="noopener" target="_blank">code/scripts/diag_single_update.py</a>, <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/determinism_check.sh" rel="noopener" target="_blank">code/scripts/determinism_check.sh</a>, <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/run_deterministic.py" rel="noopener" target="_blank">code/scripts/run_deterministic.py</a>, <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/gspo_run_report.py" rel="noopener" target="_blank">code/scripts/gspo_run_report.py</a>, <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/analyze_control.py" rel="noopener" target="_blank">code/scripts/analyze_control.py</a>, and <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/reproducibility/requirements-lock.txt" rel="noopener" target="_blank">code/reproducibility/</a>.</p>
+</section><section class="sec takeaways"><div class="kicker">// § 14</div><h2 id="what-to-take-away">What to take away<a aria-hidden="true" class="anchor" href="#what-to-take-away">#</a></h2>
+<ul>
+<li><strong>bf16 carries 8 bits of precision.</strong> Neighbours between 1 and 2 are <span class="math-inline">\(2^{-7}\)</span> apart, so updates under half a gap vanish; keep master weights in fp32.</li>
+<li><strong>Check stored precision against compute precision.</strong> An fp16 checkpoint in bf16 compute put 13.04% of the weights on rounding ties.</li>
+<li><strong>Score everything you compare in identical batches.</strong> Sums depend on their order, and kernels pick the order from the batch’s shape.</li>
+<li><strong>Build in the free checks:</strong> the first update’s ratio exactly 1 and the KL exactly 0. They caught the laptop’s first bug and the 8-GPU noise.</li>
+<li><strong>Tell learning from rounding with the learning-rate scaling test.</strong> Real changes scale with <span class="math-inline">\(\eta\)</span>, and the KL with <span class="math-inline">\(\eta^2\)</span>; rounding does not.</li>
+<li><strong>Measure your noise floor.</strong> Two evaluations of the same weights agreed on 198 of 500 greedy texts, but within 0.33 points of avg@8.</li>
+</ul>
+</section><section class="sec references"><h2 id="references">References<a aria-hidden="true" class="anchor" href="#references">#</a></h2>
+<ol>
+<li>Horace He, in collaboration with others at Thinking Machines, “Defeating Nondeterminism in LLM Inference”, Thinking Machines Lab: Connectionism, September 2025, doi:10.64434/tml.20250910. <a href="https://thinkingmachines.ai/blog/defeating-nondeterminism-in-llm-inference/" rel="noopener" target="_blank">thinkingmachines.ai/blog/defeating-nondeterminism-in-llm-inference</a></li>
+<li>Chujie Zheng et al., “Group Sequence Policy Optimization”, arXiv:2507.18071, 2025. <a href="https://arxiv.org/abs/2507.18071" rel="noopener" target="_blank">arxiv.org/abs/2507.18071</a></li>
+<li>John Schulman, “Approximating KL Divergence”, 2020. <a href="http://joschu.net/blog/kl-approx.html" rel="noopener" target="_blank">joschu.net/blog/kl-approx.html</a></li>
+<li>Sha (Zoey) Li, “A Field Guide to Training–Inference Corrections”, September 2026. <a href="https://zoeyli.com/blog/Field-Guide-Training-Inference-Corrections/" rel="noopener" target="_blank">zoeyli.com/blog/Field-Guide-Training-Inference-Corrections</a></li>
+<li>Zhoutong Fu, “Rollout–Training Mismatch in LLM RL”, November 2026. <a href="https://zhoutongfu.github.io/zhoutong-ai-blog/posts/rl-mismatch-mitigation/" rel="noopener" target="_blank">zhoutongfu.github.io/zhoutong-ai-blog/posts/rl-mismatch-mitigation</a></li>
+<li>The Microsoft AI Team, “RL infrastructure at Microsoft AI”, Microsoft AI, November 2026. <a href="https://microsoft.ai/news/rl-infrastructure-at-microsoft-ai/" rel="noopener" target="_blank">microsoft.ai/news/rl-infrastructure-at-microsoft-ai</a></li>
+<li>Paulius Micikevicius et al., “Mixed Precision Training”, arXiv:1710.03740, 2018. <a href="https://arxiv.org/abs/1710.03740" rel="noopener" target="_blank">arxiv.org/abs/1710.03740</a></li>
+<li>Nouamane Tazi et al., “The Ultra-Scale Playbook: Training LLMs on GPU Clusters”, Hugging Face, 2025. <a href="https://huggingface.co/spaces/nanotron/ultrascale-playbook" rel="noopener" target="_blank">huggingface.co/spaces/nanotron/ultrascale-playbook</a></li>
+<li>NVIDIA, Megatron-LM at commit d6316eb45: <a href="https://github.com/NVIDIA/Megatron-LM/blob/d6316eb45bf1bfbb6f1f848c0b56e55166564d80/megatron/training/determinism.py" rel="noopener" target="_blank">megatron/training/determinism.py</a> and <a href="https://github.com/NVIDIA/Megatron-LM/blob/d6316eb45bf1bfbb6f1f848c0b56e55166564d80/megatron/core/transformer/moe/moe_utils.py" rel="noopener" target="_blank">megatron/core/transformer/moe/moe_utils.py</a>.</li>
+</ol>
+</section>
+      <section class="sec cite-sec">
+        <h2 id="cite-this">Cite this</h2>
+<pre class="code bib"><code>@misc{aboagye2026minidsv4part05,
+  author       = {Aboagye, Prince Osei},
+  title        = {Mini DeepSeek V4, Part 5: Numerics and reproducibility: why the same weights gave different numbers},
+  year         = {2026},
+  howpublished = {\url{https://poaboagye.github.io/blog/05-numerics-and-reproducibility/}}
+}</code></pre>
+      </section>
+      <nav class="series-nav" aria-label="Series">
+        <a class="sn sn-prev" href="/blog/04-training-system/"><span>← Part 04</span><b>The training system: Megatron-LM on 8×H100</b></a>
+        <a class="sn sn-next" href="/blog/06-pretraining/"><span>Part 06 →</span><b>Pretraining, and the router that collapsed</b></a>
+      </nav>
+    </article>
+  </div>
+</div>
+
+</main>
+<footer class="footer">
+  <div class="wrap footer-in">
+    <span>© 2026 Prince Osei Aboagye</span>
+    <span class="footer-links"><a href="mailto:prince@cs.utah.edu">Email</a> · <a href="https://github.com/poaboagye">GitHub</a> · <a href="https://scholar.google.com/citations?user=T2ZJ6xYAAAAJ&amp;hl=en">Google Scholar</a> · <a href="https://www.linkedin.com/in/prince-osei-aboagye/">LinkedIn</a> · <a href="https://x.com/kp_aboagye">X</a> · <a href="/feed.xml">RSS</a></span>
+  </div>
+</footer>
+<script src="/js/site.js" defer></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+  onload="document.querySelectorAll('.article').forEach(function(el){renderMathInElement(el,{delimiters:[{left:'\\[',right:'\\]',display:true},{left:'\\(',right:'\\)',display:false}],ignoredTags:['script','noscript','style','textarea','pre','code'],throwOnError:false,strict:'ignore'})})"></script>
+</body>
+</html>

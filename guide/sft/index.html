@@ -1,0 +1,424 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Supervised fine-tuning · Prince Osei Aboagye</title>
+<meta name="description" content="How to fine-tune the pretrained model on 55,083 worked math problems with Megatron&#39;s SFT mode, choose the epoch to keep, and run the checks that decide whether RL can start.">
+<meta name="author" content="Prince Osei Aboagye">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Supervised fine-tuning">
+<meta property="og:description" content="How to fine-tune the pretrained model on 55,083 worked math problems with Megatron&#39;s SFT mode, choose the epoch to keep, and run the checks that decide whether RL can start.">
+<meta property="og:url" content="https://poaboagye.github.io/guide/sft/">
+<meta name="twitter:card" content="summary">
+<link rel="alternate" type="application/rss+xml" title="Prince Osei Aboagye" href="/feed.xml">
+<link rel="icon" href="/img/favicon.svg" type="image/svg+xml">
+<script>
+(function(){ var t=null;var q=(location.search.match(/[?&]theme=(light|dark)/)||[])[1];try{t=q||localStorage.getItem('theme')}catch(e){t=q||null}
+if(t!=='light'&&t!=='dark'){t=(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light'}
+document.documentElement.setAttribute('data-theme',t)})();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="/css/site.css">
+<link rel="stylesheet" href="/css/pygments.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+</head>
+<body class="">
+<a class="skip" href="#main">Skip to content</a>
+<header class="topbar">
+  <div class="wrap topbar-in">
+    <a class="brand" href="/">Prince Osei Aboagye</a>
+    <nav class="nav" aria-label="Main">
+      <a href="/blog/">Blog</a>
+      <a href="/guide/" aria-current="page">Guide</a>
+      <a href="/reference/">Reference</a>
+      <a href="/projects/">Projects</a>
+      <button class="theme-toggle" type="button" aria-label="Switch between light and dark"><span class="tt-icon" aria-hidden="true">☾</span><span class="tt-label">Night</span></button>
+    </nav>
+  </div>
+</header>
+<main id="main">
+
+<div class="wrap doc">
+  <div class="doc-grid">
+    <aside class="doc-nav" aria-label="Guide pages"><div class="doc-nav-inner">
+      <a class="doc-nav-head" href="/guide/">// Guide</a>
+      <ol><li><a href="/guide/setup/">Setup</a></li><li><a href="/guide/data/">Data</a></li><li><a href="/guide/pretraining/">Pretraining</a></li><li><a href="/guide/sft/" aria-current="page">Supervised fine-tuning</a></li><li><a href="/guide/rl/">Reinforcement learning with GSPO</a></li><li><a href="/guide/evaluation/">Evaluation</a></li><li><a href="/guide/serving/">Serving</a></li><li><a href="/guide/control-run/">The control run</a></li><li><a href="/guide/distillation-and-4bit/">Distillation and 4-bit training</a></li><li><a href="/guide/converting-checkpoints/">Converting checkpoints</a></li><li><a href="/guide/monitoring/">Monitoring</a></li><li><a href="/guide/checkpoints/">Checkpoints</a></li><li><a href="/guide/testing/">Testing the pipeline</a></li><li><a href="/guide/troubleshooting/">Troubleshooting</a></li></ol>
+    </div></aside>
+    <article class="article doc-article">
+      <div class="post-kicker"><span class="sq" aria-hidden="true"></span>Guide</div>
+      <h1 class="doc-title">Supervised fine-tuning</h1>
+      <p class="doc-sum">How to fine-tune the pretrained model on 55,083 worked math problems with Megatron&#39;s SFT mode, choose the epoch to keep, and run the checks that decide whether RL can start.</p>
+      <nav class="onpage" aria-label="On this page"><span class="toc-label">On this page</span>
+        <a href="#what-you-will-do">What you will do</a><a href="#hardware-and-time">Hardware and time</a><a href="#the-settings">The settings</a><a href="#steps">Steps</a><a href="#what-to-expect">What to expect</a><a href="#check-that-it-worked">Check that it worked</a><a href="#common-problems">Common problems</a><a href="#read-more">Read more</a></nav>
+      <section class="sec"><div class="kicker">// § 01</div><h2 id="what-you-will-do">What you will do<a aria-hidden="true" class="anchor" href="#what-you-will-do">#</a></h2>
+<ul>
+<li>Fine-tune the pretrained model on the packed SFT set from <a href="/guide/data/">the data guide</a>: 55,083 GSM8K-style word
+problems with worked answers.</li>
+<li>Save weights at about each epoch, and keep the save with the lowest validation loss.</li>
+<li>Measure format compliance at each saved epoch, the hold-out perplexity, and the after-SFT evaluation.</li>
+<li>Check the gate that decides whether reinforcement learning (RL) can start.</li>
+</ul>
+<p>Supervised fine-tuning (SFT) trains on example answers with the ordinary next-token loss, counted on the answer
+tokens only. Format compliance is the share of answers written as <code>&lt;think&gt;...&lt;/think&gt;</code> then <code>&lt;answer&gt;...&lt;/answer&gt;</code>.</p>
+</section><section class="sec"><div class="kicker">// § 02</div><h2 id="hardware-and-time">Hardware and time<a aria-hidden="true" class="anchor" href="#hardware-and-time">#</a></h2>
+<p>8×H100, the same layout as pretraining. Three epochs (104 steps) took 651 s, a median of 3.2 s per step.</p>
+<p>Six epochs (208 steps) took 988 s.
+Each per-epoch format check took 452–471 s, and the after-SFT evaluation 1,147 s.
+On one H100, the rehearsal runs the same script on the shrunk model.</p>
+</section><section class="sec"><div class="kicker">// § 03</div><h2 id="the-settings">The settings<a aria-hidden="true" class="anchor" href="#the-settings">#</a></h2>
+<p><a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/megatron/sft.sh" rel="noopener" target="_blank">code/scripts/megatron/sft.sh</a> uses the pretraining model arrays, plus the SFT
+arrays in <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/megatron/sft_common.sh" rel="noopener" target="_blank">code/scripts/megatron/sft_common.sh</a>:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Data</td>
+<td><code>--sft</code>, Megatron’s <code>SFTTokenizer</code> with the <code>identity</code> prompt format, the packed lines in <code>$SFT_DIR</code></td>
+</tr>
+<tr>
+<td>Start</td>
+<td><code>--finetune</code> from the pretraining checkpoint: its weights, iteration 0, a fresh optimizer</td>
+</tr>
+<tr>
+<td>Optimizer</td>
+<td>peak learning rate 1e-5, cosine to 1e-6, 320 warm-up samples (5 steps); 64 rows per step; clip 1</td>
+</tr>
+<tr>
+<td>Saves</td>
+<td>weights only, every 35 steps (about one epoch)</td>
+</tr>
+<tr>
+<td>Validation</td>
+<td>every 35 steps, one batch, which covers all 46 validation lines</td>
+</tr>
+<tr>
+<td>Expert counts</td>
+<td>every 26 steps</td>
+</tr>
+<tr>
+<td>Router</td>
+<td>the main run’s router, with its balancing on</td>
+</tr>
+</tbody>
+</table></div>
+<p><code>--no-create-attention-mask-in-dataloader</code> is required: Megatron’s SFT dataset asserts that no attention mask is
+built in the data loader. Without it, our rehearsal’s SFT stopped before its first step.</p>
+<p>Pretraining’s document-reset flags stay out too, since the SFT dataset resets positions itself.</p>
+<h3 id="how-many-steps">How many steps<a aria-hidden="true" class="anchor" href="#how-many-steps">#</a></h3>
+<div class="math-display">\[S = \left\lceil \frac{n_{\text{epochs}} \times N_{\text{lines}}}{B} \right\rceil,
+\qquad
+\texttt{SFT\_SAMPLES} = S \times B\]</div>
+<p>where <span class="math-inline">\(S\)</span> is the number of steps, <span class="math-inline">\(n_{\text{epochs}}\)</span> the passes over the data, <span class="math-inline">\(N_{\text{lines}}\)</span> the packed training
+lines, and <span class="math-inline">\(B\)</span> the rows per step.</p>
+<p>In words: count the packed lines you want to see, divide by the rows per step, and round up to whole steps.</p>
+<p>With 2,210 lines and 64 rows per step, 3 epochs are 104 steps (6,656 samples, the default) and 6 epochs are 208 steps
+(<code>SFT_SAMPLES=13312</code>).
+Unpacked, 3 epochs would have been about 2,530 steps.</p>
+</section><section class="sec"><div class="kicker">// § 04</div><h2 id="steps">Steps<a aria-hidden="true" class="anchor" href="#steps">#</a></h2>
+<h3 id="1-train">1. Train<a aria-hidden="true" class="anchor" href="#1-train">#</a></h3>
+<p>From the shell you set up for <a href="/guide/pretraining/">pretraining</a> (<code>env.sh</code> sourced, <code>MAIN_ROUTER=qb</code> exported):</p>
+<pre class="code" data-lang="bash"><code><span class="nv">EXTRA_ARGS</span><span class="o">=</span><span class="s2">"--moe-routing-trace-path /workspace/runs/sft/trace --moe-routing-trace-max-training-iters 5 \</span>
+<span class="s2">  --moe-routing-trace-capture-logits"</span><span class="w"> </span><span class="nv">PRETRAIN_CKPT</span><span class="o">=</span>/workspace/ckpt/pretrain<span class="w"> </span><span class="nv">CKPT_DIR</span><span class="o">=</span>/workspace/ckpt/sft<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>run<span class="w"> </span>sft<span class="w"> </span>bash<span class="w"> </span><span class="nv">$M</span>/sft.sh
+<span class="nb">unset</span><span class="w"> </span>EXTRA_ARGS
+</code></pre>
+<p><code>EXTRA_ARGS</code> records the routing of SFT’s first 5 iterations, which shows the router of the end-of-pretraining model.</p>
+<p>For six epochs, as in our final run, add <code>SFT_SAMPLES=13312</code>: one cosine schedule over 208 steps, saves at 35, 70,
+105, 140, 175 and 208.</p>
+<h3 id="2-routing-and-balance">2. Routing and balance<a aria-hidden="true" class="anchor" href="#2-routing-and-balance">#</a></h3>
+<pre class="code" data-lang="bash"><code>python<span class="w"> </span><span class="nv">$GIST_DIR</span>/router_watch.py<span class="w"> </span>trace<span class="w"> </span>/workspace/runs/sft/trace<span class="w"> </span>--num-experts<span class="w"> </span><span class="m">64</span><span class="w"> </span>--ranks<span class="w"> </span><span class="m">0</span><span class="w"> </span>--score<span class="w"> </span>sqrtsoftplus<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--scale<span class="w"> </span><span class="m">2</span>.5<span class="w"> </span>&gt;<span class="w"> </span>/workspace/runs/sft/routing.jsonl<span class="w">   </span><span class="c1"># routing entropy (8 selected), Max1/Max2, MaxVio per call</span>
+python<span class="w"> </span>-I<span class="w"> </span>code/scripts/router_zloss.py<span class="w"> </span><span class="nv">$GIST_DIR</span><span class="w"> </span>/workspace/runs/sft/trace<span class="w"> </span>--num-experts<span class="w"> </span><span class="m">64</span><span class="w"> </span>--json<span class="w"> </span>/workspace/runs/sft/zloss.jsonl
+python<span class="w"> </span><span class="nv">$GIST_DIR</span>/router_watch.py<span class="w"> </span>counts<span class="w"> </span>/workspace/ckpt/sft/tokens_per_expert<span class="w"> </span><span class="nv">$RW</span><span class="w"> </span>&gt;<span class="w"> </span>/workspace/runs/sft/maxvio.jsonl
+python<span class="w"> </span>-I<span class="w"> </span>code/scripts/checkpoint_router_bias.py<span class="w"> </span><span class="s2">"</span><span class="nv">$MEGATRON_PATH</span><span class="s2">"</span><span class="w"> </span>/workspace/ckpt/sft<span class="w"> </span>--all<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--base<span class="w"> </span>/workspace/ckpt/pretrain<span class="w"> </span>&gt;<span class="w"> </span>/workspace/runs/sft/router_bias.jsonl
+cp<span class="w"> </span>-r<span class="w"> </span>/workspace/ckpt/sft/tokens_per_expert<span class="w"> </span>/workspace/runs/sft/
+</code></pre>
+<h3 id="3-format-compliance-at-each-saved-epoch">3. Format compliance at each saved epoch<a aria-hidden="true" class="anchor" href="#3-format-compliance-at-each-saved-epoch">#</a></h3>
+<p>Each check answers 100 dev-split problems greedily with the saved weights:</p>
+<pre class="code" data-lang="bash"><code><span class="k">for</span><span class="w"> </span>e<span class="w"> </span><span class="k">in</span><span class="w"> </span><span class="m">35</span><span class="w"> </span><span class="m">70</span><span class="w"> </span><span class="m">104</span><span class="p">;</span><span class="w"> </span><span class="k">do</span>
+<span class="w">  </span><span class="nv">EVAL_CKPT</span><span class="o">=</span>/workspace/ckpt/sft<span class="w"> </span><span class="nv">EVAL_CKPT_STEP</span><span class="o">=</span><span class="nv">$e</span><span class="w"> </span><span class="nv">EVAL_CONFIG</span><span class="o">=</span>code/rl/dev_eval_env.yaml<span class="w"> </span><span class="nv">EVAL_PROMPTS</span><span class="o">=</span><span class="m">100</span><span class="w"> </span><span class="se">\</span>
+<span class="w">      </span>run<span class="w"> </span>sft_epoch_<span class="nv">$e</span><span class="w"> </span>bash<span class="w"> </span><span class="nv">$M</span>/eval.sh
+<span class="k">done</span>
+</code></pre>
+<p>Each check also runs one RL rollout batch at the easy tier, 64 groups of 8 answers, and writes its solve rate and
+mixed groups to <code>step_stats.jsonl</code>. That is the gate’s group signal.
+For six epochs, loop over the six save steps.</p>
+<h3 id="4-keep-the-best-epoch">4. Keep the best epoch<a aria-hidden="true" class="anchor" href="#4-keep-the-best-epoch">#</a></h3>
+<p>Choose the save with the lowest SFT validation loss, then set <code>/workspace/ckpt/sft/latest_checkpointed_iteration.txt</code>
+to its step.
+Megatron loads the step that file names, so every later stage uses your choice.
+I fixed this rule before seeing the data, and it kept step 175 of the six-epoch run.</p>
+<h3 id="5-forgetting-and-the-after-sft-evaluation">5. Forgetting and the after-SFT evaluation<a aria-hidden="true" class="anchor" href="#5-forgetting-and-the-after-sft-evaluation">#</a></h3>
+<p>Measure the hold-out perplexity on the save you kept, then run the after-SFT evaluation with a 15-minute limit:</p>
+<pre class="code" data-lang="bash"><code><span class="nv">LM_EVAL_CKPT</span><span class="o">=</span>/workspace/ckpt/sft<span class="w"> </span>run<span class="w"> </span>lm_sft<span class="w"> </span>bash<span class="w"> </span><span class="nv">$M</span>/lm_eval.sh
+python<span class="w"> </span>-I<span class="w"> </span>code/scripts/eval_budget.py<span class="w"> </span>--name<span class="w"> </span>eval_sft<span class="w"> </span>--ckpt<span class="w"> </span>/workspace/ckpt/sft<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--config<span class="w"> </span>code/rl/heldout_eval_env.yaml<span class="w"> </span>--budget-min<span class="w"> </span><span class="m">15</span>
+</code></pre>
+<p><a href="/guide/evaluation/">The evaluation guide</a> explains what <code>eval_budget.py</code> runs within its limit.</p>
+<h3 id="6-the-sft-rl-gate">6. The SFT → RL gate<a aria-hidden="true" class="anchor" href="#6-the-sft-rl-gate">#</a></h3>
+<p>RL learns only from groups of answers to one problem that are neither all right nor all wrong. The gate checks there
+are enough of them before you use GPU time on RL:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Check</th>
+<th>Threshold</th>
+<th>If it fails</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>GSM8K accuracy, greedy</td>
+<td>recorded; literally 0% means RL has no signal</td>
+<td>more or different SFT</td>
+</tr>
+<tr>
+<td>Format compliance, dev split</td>
+<td>above 50%</td>
+<td>the template was not learned: more SFT</td>
+</tr>
+<tr>
+<td>Group signal, 8 answers per problem</td>
+<td>at least 30% of groups mixed</td>
+<td>change the difficulty or the group size</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>What group size you need.</strong> If every problem had the same solve rate <span class="math-inline">\(p\)</span>, the chance that a group of <span class="math-inline">\(G\)</span> answers is
+mixed would be:</p>
+<div class="math-display">\[P_{\text{mixed}} = 1 - (1 - p)^{G} - p^{G}\]</div>
+<p>where <span class="math-inline">\(p\)</span> is the chance that one sampled answer is right and <span class="math-inline">\(G\)</span> the answers per problem.</p>
+<p>In words: a group carries signal unless all its answers are wrong or all are right.</p>
+<p>At the easy tier our kept model solved 0.2%, so with <span class="math-inline">\(G = 8\)</span> the formula gives 1.6% mixed, exactly what we measured.</p>
+<p>At the medium tier with <span class="math-inline">\(G = 32\)</span> and a 2.73% solve rate it gives 59%; our first calibration step measured 43.8%.</p>
+<p>The other two calibration steps, sampled from the same weights, measured 31.3% and 12.5%: one batch of 16 groups is a
+noisy reading.
+Real problems differ in difficulty, and many had no right answer at all, so treat the formula as an upper estimate.</p>
+</section><section class="sec"><div class="kicker">// § 05</div><h2 id="what-to-expect">What to expect<a aria-hidden="true" class="anchor" href="#what-to-expect">#</a></h2>
+<p><strong>Three epochs</strong> (from the end of pretraining): training loss 2.774 → 0.910, and the gradient norm 3.7 → 0.18.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Epoch (step)</th>
+<th>Validation loss</th>
+<th>Format</th>
+<th>Greedy correct (of 100)</th>
+<th>Rollout solve rate</th>
+<th>Mixed groups</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1 (35)</td>
+<td>1.140</td>
+<td>69%</td>
+<td>0</td>
+<td>0.4%</td>
+<td>3.1%</td>
+</tr>
+<tr>
+<td>2 (70)</td>
+<td>0.971</td>
+<td>91%</td>
+<td>3</td>
+<td>0.4%</td>
+<td>3.1%</td>
+</tr>
+<tr>
+<td>3 (104)</td>
+<td>0.930</td>
+<td>90%</td>
+<td>1</td>
+<td>0.8%</td>
+<td>6.3%</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Six epochs</strong>, the run we kept:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Step (epoch)</th>
+<th>35 (1)</th>
+<th>70 (2)</th>
+<th>105 (3)</th>
+<th>140 (4)</th>
+<th>175 (5)</th>
+<th>208 (6)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Validation loss</td>
+<td>1.158</td>
+<td>0.907</td>
+<td>0.811</td>
+<td>0.776</td>
+<td><strong>0.748</strong></td>
+<td>0.762</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li><strong>Kept:</strong> step 175, validation loss 0.748. The validation set is one batch of 46 packed lines, so the rise at step
+208 may be noise.</li>
+<li><strong>Forgetting:</strong> hold-out loss 3.1241, perplexity 22.74, against 20.97 before SFT: +8.4%.</li>
+<li><strong>Balance:</strong> the experts stayed even under quantile balancing; MaxVio was 0.062 at step 26 and 0.039 at step 104 of
+the three-epoch run.</li>
+</ul>
+<p><strong>The after-SFT evaluation</strong> of step 175 (subsets of 200 problems unless marked whole):</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Set</th>
+<th>Greedy</th>
+<th>Format</th>
+<th>pass@8</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>GSM8K (200)</td>
+<td>2.0%</td>
+<td>92%</td>
+<td>12.0%</td>
+</tr>
+<tr>
+<td>MATH (200)</td>
+<td>0.5%</td>
+<td>37%</td>
+<td>4.0%</td>
+</tr>
+<tr>
+<td>SVAMP (whole, 300)</td>
+<td>3.3%</td>
+<td>98%</td>
+<td>12.0%</td>
+</tr>
+<tr>
+<td>ASDiv (whole, 407)</td>
+<td>5.7%</td>
+<td>96%</td>
+<td>13.0%</td>
+</tr>
+<tr>
+<td>MAWPS (200)</td>
+<td>0%</td>
+<td>96%</td>
+<td>3.0%</td>
+</tr>
+<tr>
+<td>MultiArith (all 180)</td>
+<td>3.3%</td>
+<td>99%</td>
+<td>17.2%</td>
+</tr>
+</tbody>
+</table></div>
+<p>pass@8 is the share of problems with at least one right answer among 8 samples at temperature 1.</p>
+<p><strong>The gate on step 175:</strong> GSM8K 2.0%, recorded; format 74.5% on 200 dev answers, a PASS; group signal 1.6% at the easy
+tier, a FAIL.
+The answers show why. The model writes the format exactly but copies the question’s first number: “What is 96 + 83?”
+gets <code>&lt;answer&gt;96&lt;/answer&gt;</code>.
+More epochs gave a better fit, not the RL signal. The fix that worked was the medium tier with 32 answers per problem,
+on <a href="/guide/rl/">the RL page</a>.</p>
+</section><section class="sec"><div class="kicker">// § 06</div><h2 id="check-that-it-worked">Check that it worked<a aria-hidden="true" class="anchor" href="#check-that-it-worked">#</a></h2>
+<ul>
+<li>
+<p>The loss falls, with no assertion about masks or reset flags.</p>
+</li>
+<li>
+<p>Format compliance on the dev split clears 50%, the gate, and ideally 80%, the target after SFT.</p>
+<p>Ours read 91% at the second epoch of the three-epoch run, on 100 answers, but 74.5% for the kept step 175 on the
+gate’s 200 answers.</p>
+</li>
+<li>
+<p>No expert is starved, and MaxVio stays level.</p>
+</li>
+<li>
+<p><code>latest_checkpointed_iteration.txt</code> names the step you chose.</p>
+</li>
+<li>
+<p>The hold-out perplexity rises only a little; compare it with the value before SFT.</p>
+</li>
+</ul>
+</section><section class="sec"><div class="kicker">// § 07</div><h2 id="common-problems">Common problems<a aria-hidden="true" class="anchor" href="#common-problems">#</a></h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Symptom</th>
+<th>Cause</th>
+<th>Fix</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>SFT stops before step 1 on an attention-mask assertion</td>
+<td>the data loader builds a mask the SFT dataset refuses</td>
+<td><code>--no-create-attention-mask-in-dataloader</code> (in <code>sft_common.sh</code>)</td>
+</tr>
+<tr>
+<td>a crash at the first padding, or a token silently left out of the loss</td>
+<td>Megatron’s pad is <code>&lt;unk&gt;</code>, which Llama 3.2 lacks</td>
+<td>our patch falls back to <code>&lt;|finetune_right_pad_id|&gt;</code> and refuses a pad equal to the end token</td>
+</tr>
+<tr>
+<td>SFT takes thousands of steps</td>
+<td>one example per line is about 96% padding</td>
+<td>pack the lines (<code>make_megatron_sft.py</code>)</td>
+</tr>
+<tr>
+<td>SFT stops at 0 steps</td>
+<td>the restored iteration counter of the pretraining checkpoint</td>
+<td><code>--finetune</code> (in <code>sft.sh</code>)</td>
+</tr>
+<tr>
+<td>a short run stops in the scheduler</td>
+<td>the warm-up is not shorter than the decay</td>
+<td>the warm-up is 320 samples or a quarter of the run, whichever is smaller</td>
+</tr>
+<tr>
+<td>the gate’s group signal fails</td>
+<td>the model writes the format but rarely the right number</td>
+<td>a harder-but-learnable tier and more answers per problem (<a href="/guide/rl/">RL</a>)</td>
+</tr>
+</tbody>
+</table></div>
+<p>More are in <a href="/guide/troubleshooting/">the troubleshooting table</a>.</p>
+</section><section class="sec"><div class="kicker">// § 08</div><h2 id="read-more">Read more<a aria-hidden="true" class="anchor" href="#read-more">#</a></h2>
+<ul>
+<li><a href="/blog/07-sft/">Part 7: supervised fine-tuning</a> explains why SFT taught the format and not the arithmetic.</li>
+<li>Code: <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/megatron/sft.sh" rel="noopener" target="_blank">code/scripts/megatron/sft.sh</a>,
+<a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/megatron/sft_common.sh" rel="noopener" target="_blank">code/scripts/megatron/sft_common.sh</a>,
+<a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/megatron/eval.sh" rel="noopener" target="_blank">code/scripts/megatron/eval.sh</a>,
+<a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/megatron/lm_eval.sh" rel="noopener" target="_blank">code/scripts/megatron/lm_eval.sh</a>,
+<a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/eval_budget.py" rel="noopener" target="_blank">code/scripts/eval_budget.py</a>,
+<a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/router_zloss.py" rel="noopener" target="_blank">code/scripts/router_zloss.py</a>.</li>
+</ul>
+</section>
+    </article>
+  </div>
+</div>
+
+</main>
+<footer class="footer">
+  <div class="wrap footer-in">
+    <span>© 2026 Prince Osei Aboagye</span>
+    <span class="footer-links"><a href="mailto:prince@cs.utah.edu">Email</a> · <a href="https://github.com/poaboagye">GitHub</a> · <a href="https://scholar.google.com/citations?user=T2ZJ6xYAAAAJ&amp;hl=en">Google Scholar</a> · <a href="https://www.linkedin.com/in/prince-osei-aboagye/">LinkedIn</a> · <a href="https://x.com/kp_aboagye">X</a> · <a href="/feed.xml">RSS</a></span>
+  </div>
+</footer>
+<script src="/js/site.js" defer></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+  onload="document.querySelectorAll('.article').forEach(function(el){renderMathInElement(el,{delimiters:[{left:'\\[',right:'\\]',display:true},{left:'\\(',right:'\\)',display:false}],ignoredTags:['script','noscript','style','textarea','pre','code'],throwOnError:false,strict:'ignore'})})"></script>
+</body>
+</html>

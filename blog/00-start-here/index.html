@@ -1,0 +1,508 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Start here: the whole project on one page · Prince Osei Aboagye</title>
+<meta name="description" content="The map of the series: what I built, what every stage measured and how noisy each number is, which part to read next, what hardware each level needs, and a glossary with the math.">
+<meta name="author" content="Prince Osei Aboagye">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Start here: the whole project on one page">
+<meta property="og:description" content="The map of the series: what I built, what every stage measured and how noisy each number is, which part to read next, what hardware each level needs, and a glossary with the math.">
+<meta property="og:url" content="https://poaboagye.github.io/blog/00-start-here/">
+<meta name="twitter:card" content="summary">
+<link rel="alternate" type="application/rss+xml" title="Prince Osei Aboagye" href="/feed.xml">
+<link rel="icon" href="/img/favicon.svg" type="image/svg+xml">
+<script>
+(function(){ document.documentElement.setAttribute('data-theme','light');return;var t=null;var q=(location.search.match(/[?&]theme=(light|dark)/)||[])[1];try{t=q||localStorage.getItem('theme')}catch(e){t=q||null}
+if(t!=='light'&&t!=='dark'){t=(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light'}
+document.documentElement.setAttribute('data-theme',t)})();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="/css/site.css">
+<link rel="stylesheet" href="/css/pygments.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+</head>
+<body class="post-bg-msai">
+<a class="skip" href="#main">Skip to content</a>
+<header class="topbar">
+  <div class="wrap topbar-in">
+    <a class="brand" href="/">Prince Osei Aboagye</a>
+    <nav class="nav" aria-label="Main">
+      <a href="/blog/" aria-current="page">Blog</a>
+      <a href="/guide/">Guide</a>
+      <a href="/reference/">Reference</a>
+      <a href="/projects/">Projects</a>
+      
+    </nav>
+  </div>
+</header>
+<main id="main">
+
+<div class="wrap post">
+  <a class="back" href="/blog/">← All posts</a>
+  <div class="post-kicker"><span class="sq" aria-hidden="true"></span>Mini DeepSeek V4 / Part 00<span class="dot">·</span>Dec 2026</div>
+  <h1 class="post-title">Start here<span class="accent">the whole project on one page</span></h1>
+  <p class="spoiler"><span class="sp-label">Spoiler:</span> I trained a 6.86B-parameter DeepSeek-V4-style MoE from scratch; RL gained little, and a control run showed why: the base model, not the RL code.</p>
+  <div class="byline"><span class="by-author">Prince Osei Aboagye</span><span>December 3, 2026</span><span>~23 min read</span></div>
+  <div class="post-grid">
+    <aside class="toc" aria-label="Contents"><div class="toc-inner">
+      <div class="toc-label">Contents</div>
+      <ol><li class="toc-tldr"><a href="#tldr"><span class="toc-n">–</span><span class="toc-t">TL;DR</span></a></li><li class="toc-learn"><a href="#what-youll-learn"><span class="toc-n">01</span><span class="toc-t">What you’ll learn</span></a></li><li class="toc-body"><a href="#the-promise-of-the-series"><span class="toc-n">02</span><span class="toc-t">The promise of the series</span></a></li><li class="toc-body"><a href="#the-whole-pipeline-in-one-picture"><span class="toc-n">03</span><span class="toc-t">The whole pipeline in one picture</span></a></li><li class="toc-body"><a href="#what-happened-in-five-steps"><span class="toc-n">04</span><span class="toc-t">What happened, in five steps</span></a></li><li class="toc-body"><a href="#results-at-a-glance"><span class="toc-n">05</span><span class="toc-t">Results at a glance</span></a></li><li class="toc-body"><a href="#how-to-read-the-series"><span class="toc-n">06</span><span class="toc-t">How to read the series</span></a></li><li class="toc-body"><a href="#three-hardware-levels-for-running-it-yourself"><span class="toc-n">07</span><span class="toc-t">Three hardware levels for running it yourself</span></a></li><li class="toc-body"><a href="#glossary"><span class="toc-n">08</span><span class="toc-t">Glossary</span></a></li><li class="toc-run"><a href="#run-it-yourself"><span class="toc-n">09</span><span class="toc-t">Run it yourself</span></a></li><li class="toc-takeaways"><a href="#what-to-take-away"><span class="toc-n">10</span><span class="toc-t">What to take away</span></a></li><li class="toc-references"><a href="#references"><span class="toc-n">–</span><span class="toc-t">References</span></a></li></ol>
+      <div class="toc-series"><span class="sq" aria-hidden="true"></span><a href="/blog/">Mini DeepSeek V4 · 16 parts</a></div>
+    </div></aside>
+    <article class="article">
+      <section class="sec tldr"><h2 id="tldr">TL;DR<a aria-hidden="true" class="anchor" href="#tldr">#</a></h2>
+<p>I built a DeepSeek-V4-style mixture-of-experts model with 6.86B parameters, 1.22B of them active per token, and trained it from scratch on 8×H100.
+Pretraining ran 1,240 steps on 2.6B tokens to a validation loss of 3.046 (perplexity 21.0), after quantile balancing fixed a router collapse.
+Reinforcement learning with GSPO then raised held-out pass@8 only from 10.5% to 13.2% (paired p = 0.038).</p>
+<p>The same RL code, with its own learning rate, KL weight and clipping and PocketRL’s batch shape, took Qwen2.5-Math-1.5B from 21.77% to 53.95% MATH-500 avg@8 in 100 updates, level with the published curve.
+So my RL pipeline works, and my model’s weak base explains its small gain.</p>
+</section><section class="sec learn"><div class="kicker">// § 01</div><h2 id="what-youll-learn">What you’ll learn<a aria-hidden="true" class="anchor" href="#what-youll-learn">#</a></h2>
+<ul>
+<li>What I built: the model, the training system and the pipeline, in one picture.</li>
+<li>What every stage measured: its key number, how noisy that number is, and the part that explains it.</li>
+<li>Which parts to read first, whether you care about RL, about systems, or are new to both.</li>
+<li>What the jargon means, with the formula wherever there is one.</li>
+<li>What hardware each level of the project needs, from a 6 GB laptop GPU to 8×H100.</li>
+</ul>
+</section><section class="sec"><div class="kicker">// § 02</div><h2 id="the-promise-of-the-series">The promise of the series<a aria-hidden="true" class="anchor" href="#the-promise-of-the-series">#</a></h2>
+<blockquote>
+<p><strong>One engineer, a laptop and 8×H100: a DeepSeek-V4-style mixture of experts built end to end, with every number measured and checked against its noise.</strong></p>
+</blockquote>
+<p>Each part teaches one topic from scratch, shows what I built and measured, and ends with the commands to run it yourself. Every part stands on its own, so you can start anywhere. This page is the map. The code is public, and every number comes from the project’s records: the lab notebook, the plans, the code and the run outputs.</p>
+<p>Three threads run through the whole series:</p>
+<ul>
+<li><strong>Rules fixed before the data.</strong> The laptop’s held-out learning test, the router decision and the control run’s pass line were written down before I saw their results.</li>
+<li><strong>The same weights should give the same numbers, and often they do not.</strong> It starts with a batch-dependent score on the laptop. It returns as an RL ratio that is not exactly 1 on 8 GPUs, and ends with greedy answers that change between evaluations.</li>
+<li><strong>Each stage catches failures before the next, larger one.</strong> A laptop, then one H100, then 8×H100: many failures that would have stopped the big run were found on smaller hardware first.  <a href="/blog/15-lessons/">Part 15</a> lists them, and the ones that slipped through.</li>
+</ul>
+</section><section class="sec"><div class="kicker">// § 03</div><h2 id="the-whole-pipeline-in-one-picture">The whole pipeline in one picture<a aria-hidden="true" class="anchor" href="#the-whole-pipeline-in-one-picture">#</a></h2>
+<figure class="fig"><div class="fig-card"><svg aria-label="Diagram of the project: a top lane with the hardware stages, from a laptop to one H100, 8×H100 and a control run on one H100; a bottom lane with the model pipeline, from data through the router study, pretraining, SFT and GSPO to evaluation and serving" height="566" role="img" viewbox="0 0 760 566" width="760" xmlns="http://www.w3.org/2000/svg"><text class="ch-title" font-size="21" x="0" y="30">The whole project in one picture</text><text font-size="13.5" x="0" y="52">Top: the hardware stages, in order. Bottom: the model pipeline of the main run on 8×H100.</text><g transform="translate(16,0)"><text class="ch-strong" font-size="13" font-weight="700" text-anchor="start" x="12.0" y="98">The hardware path</text><rect class="box" height="86" rx="4" stroke-width="1.2" width="160" x="12.0" y="118"></rect><text font-size="12.5" text-anchor="middle" x="92.0" y="138">Part 9</text><text class="ch-strong" font-size="14" font-weight="700" text-anchor="middle" x="92.0" y="162.3">Laptop RTX 3060</text><text class="ch-strong" font-size="12.5" text-anchor="middle" x="92.0" y="179.8">(6 GB), MiniMind 64M</text><text class="ch-strong" font-size="12.5" text-anchor="middle" x="92.0" y="196.1">the RL loop's bugs fixed</text><circle class="badge" cx="14.0" cy="120" r="11"></circle><text class="badge-t" font-size="12.5" text-anchor="middle" x="14.0" y="124.5">1</text><rect class="box" height="86" rx="4" stroke-width="1.2" width="160" x="193.32999999999998" y="118"></rect><text font-size="12.5" text-anchor="middle" x="273.33" y="138">Part 15</text><text class="ch-strong" font-size="14" font-weight="700" text-anchor="middle" x="273.33" y="162.3">One H100</text><text class="ch-strong" font-size="12.5" text-anchor="middle" x="273.33" y="179.8">every stage rehearsed</text><text class="ch-strong" font-size="12.5" text-anchor="middle" x="273.33" y="196.1">with shrunk models</text><circle class="badge" cx="195.32999999999998" cy="120" r="11"></circle><text class="badge-t" font-size="12.5" text-anchor="middle" x="195.32999999999998" y="124.5">2</text><line class="arrow" stroke-width="1.4" x1="172.0" x2="192.32999999999998" y1="161.0" y2="161.0"></line><polygon class="arrow-head" points="192.3,161.0 185.1,164.5 185.1,157.5"></polygon><rect class="box" height="86" rx="4" stroke-width="1.2" width="160" x="374.65999999999997" y="118"></rect><text font-size="12.5" text-anchor="middle" x="454.65999999999997" y="138">Part 4</text><text class="ch-strong" font-size="14" font-weight="700" text-anchor="middle" x="454.65999999999997" y="162.3">8×H100</text><text class="ch-strong" font-size="12.5" text-anchor="middle" x="454.65999999999997" y="179.8">the main run:</text><text class="ch-strong" font-size="12.5" text-anchor="middle" x="454.65999999999997" y="196.1">the full 6.86B model</text><circle class="badge" cx="376.65999999999997" cy="120" r="11"></circle><text class="badge-t" font-size="12.5" text-anchor="middle" x="376.65999999999997" y="124.5">3</text><line class="arrow" stroke-width="1.4" x1="353.33" x2="373.65999999999997" y1="161.0" y2="161.0"></line><polygon class="arrow-head" points="373.7,161.0 366.5,164.5 366.5,157.5"></polygon><rect class="box" height="86" rx="4" stroke-width="1.2" width="160" x="555.99" y="118"></rect><text font-size="12.5" text-anchor="middle" x="635.99" y="138">Part 14</text><text class="ch-strong" font-size="14" font-weight="700" text-anchor="middle" x="635.99" y="162.3">One H100</text><text class="ch-strong" font-size="12.5" text-anchor="middle" x="635.99" y="179.8">the control run on</text><text class="ch-strong" font-size="12.5" text-anchor="middle" x="635.99" y="196.1">Qwen2.5-Math-1.5B</text><circle class="badge" cx="557.99" cy="120" r="11"></circle><text class="badge-t" font-size="12.5" text-anchor="middle" x="557.99" y="124.5">4</text><line class="arrow" stroke-width="1.4" x1="534.66" x2="554.99" y1="161.0" y2="161.0"></line><polygon class="arrow-head" points="555.0,161.0 547.8,164.5 547.8,157.5"></polygon><line class="arrow" stroke-width="1.4" x1="454.65999999999997" x2="454.65999999999997" y1="204" y2="269"></line><polygon class="arrow-head" points="454.7,269.0 451.2,261.8 458.1,261.8"></polygon><rect class="box-outline" height="276" rx="4" stroke-width="1.2" width="728" x="0" y="270"></rect><text class="ch-strong" font-size="13" font-weight="700" text-anchor="start" x="12.0" y="292">Inside the main run on 8×H100</text><rect class="box" height="86" rx="4" stroke-width="1.2" width="160" x="12.0" y="304"></rect><text font-size="12.5" text-anchor="middle" x="92.0" y="324">Part 3</text><text class="ch-strong" font-size="14" font-weight="700" text-anchor="middle" x="92.0" y="348.3">Data</text><text class="ch-strong" font-size="12.5" text-anchor="middle" x="92.0" y="365.8">2.6B FineWeb-Edu tokens</text><text class="ch-strong" font-size="12.5" text-anchor="middle" x="92.0" y="382.1">55,083 SFT questions</text><rect class="box" height="86" rx="4" stroke-width="1.2" width="160" x="193.32999999999998" y="304"></rect><text font-size="12.5" text-anchor="middle" x="273.33" y="324">Part 6</text><text class="ch-strong" font-size="14" font-weight="700" text-anchor="middle" x="273.33" y="348.3">Router study (B1)</text><text class="ch-strong" font-size="12.5" text-anchor="middle" x="273.33" y="365.8">every recipe collapsed;</text><text class="ch-strong" font-size="12.5" text-anchor="middle" x="273.33" y="382.1">chose quantile balancing</text><line class="arrow" stroke-width="1.4" x1="172.0" x2="192.32999999999998" y1="347.0" y2="347.0"></line><polygon class="arrow-head" points="192.3,347.0 185.1,350.5 185.1,343.5"></polygon><rect class="box" height="86" rx="4" stroke-width="1.2" width="160" x="374.65999999999997" y="304"></rect><text font-size="12.5" text-anchor="middle" x="454.65999999999997" y="324">Parts 2, 4, 6</text><text class="ch-strong" font-size="14" font-weight="700" text-anchor="middle" x="454.65999999999997" y="348.3">Pretraining (B2)</text><text class="ch-strong" font-size="12.5" text-anchor="middle" x="454.65999999999997" y="365.8">1,240 steps;</text><text class="ch-strong" font-size="12.5" text-anchor="middle" x="454.65999999999997" y="382.1">validation loss 3.046</text><line class="arrow" stroke-width="1.4" x1="353.33" x2="373.65999999999997" y1="347.0" y2="347.0"></line><polygon class="arrow-head" points="373.7,347.0 366.5,350.5 366.5,343.5"></polygon><rect class="box" height="86" rx="4" stroke-width="1.2" width="160" x="555.99" y="304"></rect><text font-size="12.5" text-anchor="middle" x="635.99" y="324">Part 7</text><text class="ch-strong" font-size="14" font-weight="700" text-anchor="middle" x="635.99" y="348.3">SFT (B4)</text><text class="ch-strong" font-size="12.5" text-anchor="middle" x="635.99" y="365.8">format, not</text><text class="ch-strong" font-size="12.5" text-anchor="middle" x="635.99" y="382.1">arithmetic</text><line class="arrow" stroke-width="1.4" x1="534.66" x2="554.99" y1="347.0" y2="347.0"></line><polygon class="arrow-head" points="555.0,347.0 547.8,350.5 547.8,343.5"></polygon><rect class="box" height="86" rx="4" stroke-width="1.2" width="160" x="555.99" y="430"></rect><text font-size="12.5" text-anchor="middle" x="635.99" y="450">Parts 9, 10</text><text class="ch-strong" font-size="14" font-weight="700" text-anchor="middle" x="635.99" y="474.3">GSPO (B5)</text><text class="ch-strong" font-size="12.5" text-anchor="middle" x="635.99" y="491.8">pass@8</text><text class="ch-strong" font-size="12.5" text-anchor="middle" x="635.99" y="508.1">10.5% → 13.2%</text><rect class="box" height="86" rx="4" stroke-width="1.2" width="160" x="374.65999999999997" y="430"></rect><text font-size="12.5" text-anchor="middle" x="454.65999999999997" y="450">Part 13</text><text class="ch-strong" font-size="14" font-weight="700" text-anchor="middle" x="454.65999999999997" y="474.3">Evaluation</text><text class="ch-strong" font-size="12.5" text-anchor="middle" x="454.65999999999997" y="491.8">greedy, pass@8,</text><text class="ch-strong" font-size="12.5" text-anchor="middle" x="454.65999999999997" y="508.1">avg@8</text><rect class="box" height="86" rx="4" stroke-width="1.2" width="160" x="193.32999999999998" y="430"></rect><text font-size="12.5" text-anchor="middle" x="273.33" y="450">Part 11</text><text class="ch-strong" font-size="14" font-weight="700" text-anchor="middle" x="273.33" y="474.3">Serving (B6)</text><text class="ch-strong" font-size="12.5" text-anchor="middle" x="273.33" y="491.8">1,731 tokens/s</text><text class="ch-strong" font-size="12.5" text-anchor="middle" x="273.33" y="508.1">on 8 GPUs</text><line class="arrow" stroke-width="1.4" x1="635.99" x2="635.99" y1="390" y2="429"></line><polygon class="arrow-head" points="636.0,429.0 632.5,421.8 639.5,421.8"></polygon><line class="arrow" stroke-width="1.4" x1="555.99" x2="535.66" y1="473.0" y2="473.0"></line><polygon class="arrow-head" points="535.7,473.0 542.9,469.5 542.9,476.5"></polygon><polyline class="arrow" fill="none" points="585.99,516 585.99,534 273.33,534 273.33,517" stroke-width="1.4"></polyline><polygon class="arrow-head" points="273.3,517.0 276.8,524.2 269.9,524.2"></polygon><polyline class="arrow" fill="none" points="715.99,473.0 740,473.0 740,161.0 716.99,161.0" stroke-dasharray="4 4" stroke-width="1.4"></polyline><polygon class="arrow-head" points="717.0,161.0 724.2,157.5 724.2,164.5"></polygon><text class="ch-strong" font-size="13" font-weight="400" text-anchor="end" x="715.99" y="230">the same RL code on a strong base:</text><text class="ch-strong" font-size="13" font-weight="700" text-anchor="end" x="715.99" y="248">MATH-500 avg@8 21.8% → 54.0%</text></g></svg></div><figcaption><span class="fig-no">Figure 1.</span> the project in one picture. The top lane is the order of the hardware stages; the bottom lane is the model pipeline that ran on 8×H100. Each box names the part that covers it. Source: the project’s results list (<a href="/reference/results/">Results</a>).</figcaption></figure>
+<p>What each box is, and where the series covers it:</p>
+<ol>
+<li><strong>Data</strong> (<a href="/blog/03-data-and-tokenizer/">Part 3</a>). Pretraining used 2,600,591,645 tokens of FineWeb-Edu, a filtered set of educational web pages, with 26,012,769 more held out for validation.  SFT used 55,083 GSM8K-style math word problems, each with one checked worked solution.  RL drew from a curriculum of arithmetic and math word problems in four tiers, and six held-out test sets measured every model.</li>
+<li><strong>The model</strong> (<a href="/blog/02-the-model/">Part 2</a>). It is a 16-layer decoder with hidden size 2048 and 32 query heads that share 4 key-value groups.  Every layer’s feed-forward block is a mixture of 64 routed experts; each token uses 8, and there is no shared expert.  It reads the Llama 3.2 tokenizer’s 128,256 tokens and uses rotary position embeddings with base 500,000.  From DeepSeek V4 it keeps the router’s scores, normalized queries and keys, and a SwiGLU clamped at 10; its routed scaling of 2.5 is DeepSeek-V3’s value at top-8 (V4-Flash ships 1.5 at top-6).</li>
+<li><strong>What it leaves out.</strong> V4’s attention and memory innovations stay out: MLA, mHC, CSA/HCA, DSA, multi-token prediction, Engram and the FP4 KV cache. <a href="/blog/02-the-model/">Part 2</a> explains each one and why.</li>
+<li><strong>The training system</strong> (<a href="/blog/04-training-system/">Part 4</a>). Megatron-LM at a pinned commit, d6316eb45, plus my patch, which adds the GSPO loss and several fixes.  Each layer’s 64 experts are split 8 ways across the GPUs, and every other weight is replicated and trained data-parallel.  Tokens reach their experts through an all-to-all exchange, and training runs in bf16 with Megatron’s distributed optimizer.</li>
+<li><strong>The router study, B1</strong> (<a href="/blog/06-pretraining/">Part 6</a>). Short 40-step runs compared ways of keeping the experts evenly loaded.  Every recipe collapsed: by step 10, each layer sent every token to the same 8 experts.  A rule written before the fix test chose DeepSeek V4’s scores with quantile balancing, the only arm clearly recovering by step 40.</li>
+<li><strong>Pretraining, B2</strong> (<a href="/blog/06-pretraining/">Part 6</a>). It ran 1,240 steps of 512 sequences of 4,096 tokens: 2.6B tokens in 4.09 hours at 194.7 TFLOP/s per GPU.  The base model then scored 0 on every test set, because its answers looped until the ~1,500-token stop.</li>
+<li><strong>SFT, B4</strong> (<a href="/blog/07-sft/">Part 7</a>). Supervised fine-tuning taught the answer format but not the arithmetic.  I kept step 175 of a 6-epoch run (validation loss 0.748); GSM8K reached 2.0% greedy and 12.0% pass@8.</li>
+<li><strong>GSPO, B5</strong> (<a href="/blog/09-rl-grpo-gspo/">Part 9</a>, <a href="/blog/10-rl-system/">Part 10</a>). RL ran 45 steps, each of 16 problems × 32 answers, on the medium tier of the curriculum.  Held-out pass@8 rose from 10.5% to 13.2%, and the six-set avg@8 from 1.46% to 2.04% (p = 0.002).</li>
+<li><strong>Evaluation</strong> (<a href="/blog/13-evaluation/">Part 13</a>). From SFT on, every model was scored on the same problems three ways, greedy, pass@8 and avg@8, with paired tests between models.</li>
+<li><strong>Serving, B6</strong> (<a href="/blog/11-serving/">Part 11</a>). Megatron’s inference engine served the RL model at 68.3 ms per token for one request, and 1,731 tokens/s for 512 requests on 8 GPUs.</li>
+<li><strong>Distillation and 4-bit training</strong> (<a href="/blog/12-distillation-and-4bit/">Part 12</a>). Both ran end to end on the one-H100 rehearsal with shrunk models, then were cut from the main run for time.</li>
+<li><strong>The control run</strong> (<a href="/blog/14-control-run/">Part 14</a>). The same GSPO code on Qwen2.5-Math-1.5B with PocketRL’s data, prompt, grader and batch shape, on one H100.</li>
+</ol>
+</section><section class="sec"><div class="kicker">// § 04</div><h2 id="what-happened-in-five-steps">What happened, in five steps<a aria-hidden="true" class="anchor" href="#what-happened-in-five-steps">#</a></h2>
+<p><strong>1. The laptop.</strong> Before touching an H100, I tested the RL loop on a laptop RTX 3060 (6 GB) with MiniMind, a 64M-parameter dense model.  The trainer’s score for an answer depended on which other answers shared its batch, so GSPO’s ratio was wrong before any learning happened.  Scoring the old, new and reference models in identical mini-batches made the first ratio exactly 1 and the KL exactly 0.</p>
+<p>With an on-policy sampler, GSPO then raised held-out final-answer accuracy in 3 of 3 seeds, from 0.81% to 5.4–5.9%.  Then came the laptop’s limit: even a small 198M-parameter MoE’s RL rollout, not its update, does not fit in 6 GB.</p>
+<p><strong>2. The data and the one-H100 rehearsal.</strong> About 11% of NVIDIA’s new GSM8K-style questions had no exact answer.  NVIDIA’s decontamination also kept copies of test questions with only the numbers changed.  I then rehearsed every stage on one H100 with shrunk models of 2 layers and hidden size 512.</p>
+<p>The rehearsal found failures that would have been silent on 8 GPUs. An evaluation of random weights exited cleanly, and a crashed RL run hung for 24 minutes.  A policy with nothing to learn still drifted, pushed first by the expert-bias update and then by the router’s balance loss.</p>
+<p><strong>3. The main run on 8×H100.</strong> Every router recipe collapsed within 10 steps; quantile balancing fixed it, and pretraining reached validation loss 3.046.  The base model answered nothing, SFT taught the format but not the arithmetic, and GSPO added 2.7 points of pass@8.  Training only on the 418 problems the model could sometimes solve sped up learning on that pool, not on the held-out tests.</p>
+<p>On 8 GPUs, GSPO’s first update was not exactly on-policy: the median absolute log-ratio was 4.9e-3, where one GPU gives exactly 0.  The router held steady through RL: its z-loss moved from 25.3 to 25.9.</p>
+<p><strong>4. The doubt.</strong> PocketRL, a recent paper with a similar recipe, gained far more: its 7B model went from 13.4% to 43.0% six-set avg@8.  Was my small gain the fault of my model, or of my pipeline?</p>
+<p><strong>5. The control run.</strong> I ran my RL code, with its own learning rate, KL weight and clipping, on the smaller base model PocketRL also trains, Qwen2.5-Math-1.5B, on one H100.  The pass line, written before the run, was a MATH-500 avg@8 gain of at least 11.5 points by update 50.  It passed with +19.65 points, and by update 100 it reached 53.95%, level with PocketRL’s matching arm at about 53.5%.</p>
+<p><strong>What it means.</strong> RL mostly sharpens what a model can already do some of the time.  Qwen’s base solved 69.6% of MATH-500 in at least one of 8 samples, but only 21.8% of its samples were right.  My SFT model got none of 16 tries right on 78% of its medium-tier training problems, so RL had little to sharpen.</p>
+</section><section class="sec"><div class="kicker">// § 05</div><h2 id="results-at-a-glance">Results at a glance<a aria-hidden="true" class="anchor" href="#results-at-a-glance">#</a></h2>
+<p>Every stage’s headline number, the yardstick for how much noise to expect in it, and the part that explains it. A noise yardstick is the change you would see with nothing real changing: a confidence interval, a repeat measurement or a control run. <a href="/reference/results/">All results</a> has the full list with every source.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Stage (hardware)</th>
+<th>Key result</th>
+<th>Noise yardstick</th>
+<th>Read</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Laptop GSPO on MiniMind 64M (RTX 3060)</td>
+<td>Held-out final-answer accuracy 0.81% → 5.4–5.9% (+4.62 to +5.06 points), 3 of 3 seeds</td>
+<td>95% bootstrap over problems, e.g. [+3.19, +7.19]; the seeds share one test set</td>
+<td><a href="/blog/09-rl-grpo-gspo/">Part 9</a></td>
+</tr>
+<tr>
+<td>Data (laptop)</td>
+<td>2.60B pretraining tokens; 55,083 SFT questions; 7,997 of 73,643 source questions dropped for having no exact answer</td>
+<td>Blind label check: 0 of 50 wrong (95% upper bound 7.1%)</td>
+<td><a href="/blog/03-data-and-tokenizer/">Part 3</a></td>
+</tr>
+<tr>
+<td>Rehearsal, shrunk models (one H100)</td>
+<td>Every stage ran end to end; GSPO learned from a real signal (z = 6.5 against its control)</td>
+<td>The control with nothing to learn: reward −0.074 ± 0.036, KL exactly 0</td>
+<td><a href="/blog/15-lessons/">Part 15</a></td>
+</tr>
+<tr>
+<td>Router study, 40-step arms (8×H100)</td>
+<td>Every recipe at MaxVio 7.0, the maximum, in all 16 layers; only quantile balancing recovering (5.19 at step 40)</td>
+<td>Forced-even routing reads 0.009–0.011, the measurement’s floor; one seed</td>
+<td><a href="/blog/06-pretraining/">Part 6</a></td>
+</tr>
+<tr>
+<td>Pretraining (8×H100)</td>
+<td>1,240 steps, 2.6B tokens, 4.09 h; validation loss 3.046 (perplexity 21.0); 194.7 TFLOP/s per GPU</td>
+<td>One run; hold-out perplexity 20.97 on the 26M-token hold-out</td>
+<td><a href="/blog/06-pretraining/">Part 6</a></td>
+</tr>
+<tr>
+<td>Base model (8×H100)</td>
+<td>0 correct on every test set; answers loop to the ~1,500-token stop</td>
+<td>None needed: 0 of 1,430 problems</td>
+<td><a href="/blog/06-pretraining/">Part 6</a></td>
+</tr>
+<tr>
+<td>SFT (8×H100)</td>
+<td>Format 74.5%; GSM8K 2.0% greedy, 12.0% pass@8; hold-out perplexity 20.97 → 22.74</td>
+<td>Greedy flips with batching: the same 35 dev problems scored 3, then 2</td>
+<td><a href="/blog/07-sft/">Part 7</a></td>
+</tr>
+<tr>
+<td>GSPO-A (8×H100)</td>
+<td>Pooled pass@8 10.5% → 13.2% (p = 0.038); six-set avg@8 1.46% → 2.04% (+0.58 points, p = 0.002)</td>
+<td>Paired tests on the same 1,178 problems; one seed</td>
+<td><a href="/blog/09-rl-grpo-gspo/">Part 9</a></td>
+</tr>
+<tr>
+<td>GSPO-B, learnable problems only (8×H100)</td>
+<td>418 of 1,905 problems learnable; its training trend t 5.4 against GSPO-A’s 1.7</td>
+<td>Against GSPO-A on held-out tests: greedy p = 0.31, pass@8 p = 0.22</td>
+<td><a href="/blog/09-rl-grpo-gspo/">Part 9</a></td>
+</tr>
+<tr>
+<td>RL numerics at expert parallelism 8</td>
+<td>First update: median absolute log-ratio 4.9e-3 (p99 0.034), KL 0.0027</td>
+<td>On one GPU: exactly 0 and 0</td>
+<td><a href="/blog/10-rl-system/">Part 10</a></td>
+</tr>
+<tr>
+<td>RL step time (8×H100)</td>
+<td>A median of 111 s a step; generating and grading took 57.5% of the logged time</td>
+<td>GSPO-A’s 44 complete steps</td>
+<td><a href="/blog/10-rl-system/">Part 10</a></td>
+</tr>
+<tr>
+<td>Router through RL (8×H100)</td>
+<td>z-loss 25.3 → 25.9 (+2.4%); entropy of the 8 chosen weights 1.996 → 1.989 nats</td>
+<td>For scale, the maximum entropy is ln 8 = 2.079 nats</td>
+<td><a href="/blog/09-rl-grpo-gspo/">Part 9</a></td>
+</tr>
+<tr>
+<td>Serving (8×H100)</td>
+<td>149 ms to the first token and 68.3 ms per token at batch 1; 1,731 tokens/s for 512 requests</td>
+<td>One run per mode</td>
+<td><a href="/blog/11-serving/">Part 11</a></td>
+</tr>
+<tr>
+<td>Distillation, 4-bit (rehearsal only)</td>
+<td>Distilled student’s KL to the teacher 0.215 against 0.293 without; plain 4-bit (PTQ) KL to bf16 1.815e-3, after quantization-aware distillation 1.800e-3</td>
+<td>Shrunk models: plumbing, not results</td>
+<td><a href="/blog/12-distillation-and-4bit/">Part 12</a></td>
+</tr>
+<tr>
+<td>Control run, Qwen2.5-Math-1.5B (one H100)</td>
+<td>MATH-500 avg@8 21.77% → 53.95% (+32.17, t 22.9, 95% interval [+29.45, +35.00]); six-set mean 9.67% → 23.21%</td>
+<td>Same weights twice: avg@8 −0.33 (SE 0.86); 198 of 500 greedy texts identical</td>
+<td><a href="/blog/14-control-run/">Part 14</a></td>
+</tr>
+</tbody>
+</table></div>
+<p>How to read it:</p>
+<ul>
+<li><strong>p</strong> is a paired test’s p-value: the chance of a difference at least this large if nothing had changed. It says nothing about the size of the gain.</li>
+<li><strong>One seed, one run.</strong> Unless a row says otherwise, I ran each arm once, so the yardstick covers the evaluation’s noise, not training luck.</li>
+<li><strong>About.</strong> PocketRL’s curves are read off its plots, so its numbers carry a “~” in the parts that use them.</li>
+</ul>
+</section><section class="sec"><div class="kicker">// § 06</div><h2 id="how-to-read-the-series">How to read the series<a aria-hidden="true" class="anchor" href="#how-to-read-the-series">#</a></h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Part</th>
+<th>Post</th>
+<th>The question it answers</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td><a href="/blog/01-planning/">Planning the project</a></td>
+<td>How do you size the model, choose the path from laptop to 8×H100, and fix decision rules before the data?</td>
+</tr>
+<tr>
+<td>2</td>
+<td><a href="/blog/02-the-model/">The model</a></td>
+<td>What is a mixture of experts, and what did I keep from DeepSeek V4?</td>
+</tr>
+<tr>
+<td>3</td>
+<td><a href="/blog/03-data-and-tokenizer/">Data and the tokenizer</a></td>
+<td>Where the tokens came from, and what traps sit in public math data</td>
+</tr>
+<tr>
+<td>4</td>
+<td><a href="/blog/04-training-system/">The training system</a></td>
+<td>How Megatron-LM spreads a mixture of experts over 8 GPUs, and where the time goes</td>
+</tr>
+<tr>
+<td>5</td>
+<td><a href="/blog/05-numerics-and-reproducibility/">Numerics and reproducibility</a></td>
+<td>Why the same weights give different numbers, and what to do about it</td>
+</tr>
+<tr>
+<td>6</td>
+<td><a href="/blog/06-pretraining/">Pretraining</a></td>
+<td>How every router collapsed, how quantile balancing fixed it, and how the long run went</td>
+</tr>
+<tr>
+<td>7</td>
+<td><a href="/blog/07-sft/">Supervised fine-tuning</a></td>
+<td>Why SFT taught the format but not the arithmetic</td>
+</tr>
+<tr>
+<td>8</td>
+<td><a href="/blog/08-rewards-and-graders/">Rewards and graders</a></td>
+<td>How a math grader works, how to audit it, and how it can hang training</td>
+</tr>
+<tr>
+<td>9</td>
+<td><a href="/blog/09-rl-grpo-gspo/">RL: GRPO and GSPO</a></td>
+<td>The algorithms from scratch, the laptop experiments and the RL runs on my model</td>
+</tr>
+<tr>
+<td>10</td>
+<td><a href="/blog/10-rl-system/">The RL system</a></td>
+<td>Synchronous or asynchronous RL, and where an RL step’s time goes</td>
+</tr>
+<tr>
+<td>11</td>
+<td><a href="/blog/11-serving/">Serving</a></td>
+<td>Megatron’s inference engine, CUDA graphs, the KV cache and decoding speed</td>
+</tr>
+<tr>
+<td>12</td>
+<td><a href="/blog/12-distillation-and-4bit/">Distillation and 4-bit training</a></td>
+<td>What the rehearsal showed, and why both were cut from the main run</td>
+</tr>
+<tr>
+<td>13</td>
+<td><a href="/blog/13-evaluation/">Evaluation</a></td>
+<td>Greedy against pass@k against avg@k, noise floors and paired tests</td>
+</tr>
+<tr>
+<td>14</td>
+<td><a href="/blog/14-control-run/">The control run</a></td>
+<td>Was it the model or the RL code?</td>
+</tr>
+<tr>
+<td>15</td>
+<td><a href="/blog/15-lessons/">Lessons</a></td>
+<td>What broke, what I would change, and what comes next</td>
+</tr>
+</tbody>
+</table></div>
+<p>Four ways through it:</p>
+<ul>
+<li><strong>With ten minutes:</strong> this page, then <a href="/blog/14-control-run/">Part 14</a>, the central experiment, then <a href="/blog/15-lessons/">Part 15</a>.</li>
+<li><strong>RL readers:</strong> <a href="/blog/08-rewards-and-graders/">Part 8</a> → <a href="/blog/09-rl-grpo-gspo/">Part 9</a> → <a href="/blog/13-evaluation/">Part 13</a> → <a href="/blog/14-control-run/">Part 14</a> → <a href="/blog/10-rl-system/">Part 10</a> → <a href="/blog/05-numerics-and-reproducibility/">Part 5</a>.</li>
+<li><strong>Systems readers:</strong> <a href="/blog/02-the-model/">Part 2</a> → <a href="/blog/04-training-system/">Part 4</a> → <a href="/blog/05-numerics-and-reproducibility/">Part 5</a> → <a href="/blog/06-pretraining/">Part 6</a> → <a href="/blog/10-rl-system/">Part 10</a> → <a href="/blog/11-serving/">Part 11</a> → <a href="/blog/12-distillation-and-4bit/">Part 12</a>.</li>
+<li><strong>New to both:</strong> the glossary below → <a href="/blog/01-planning/">Part 1</a> → <a href="/blog/02-the-model/">Part 2</a> → <a href="/blog/03-data-and-tokenizer/">Part 3</a> → <a href="/blog/06-pretraining/">Part 6</a> → <a href="/blog/07-sft/">Part 7</a> → <a href="/blog/09-rl-grpo-gspo/">Part 9</a> → <a href="/blog/13-evaluation/">Part 13</a> → <a href="/blog/14-control-run/">Part 14</a>.</li>
+</ul>
+<p>To run any of it, start with <a href="/guide/setup/">the setup guide</a>. <a href="/guide/troubleshooting/">Troubleshooting</a> lists every bug I hit as symptom, cause and fix.</p>
+</section><section class="sec"><div class="kicker">// § 07</div><h2 id="three-hardware-levels-for-running-it-yourself">Three hardware levels for running it yourself<a aria-hidden="true" class="anchor" href="#three-hardware-levels-for-running-it-yourself">#</a></h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Level</th>
+<th>What it runs</th>
+<th>Time it took me</th>
+<th>Start with</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A laptop RTX 3060 (6 GB)</td>
+<td>The unit tests; data preparation; the RL experiments on MiniMind’s 64M dense model</td>
+<td>Four 300-step GSPO runs: 4 h 46 min</td>
+<td><a href="/blog/09-rl-grpo-gspo/">Part 9</a></td>
+</tr>
+<tr>
+<td>One H100 (80 GB)</td>
+<td>Every stage with shrunk models (the rehearsal); the control run on Qwen2.5-Math-1.5B</td>
+<td>The rehearsal: 5.6 h; the control run: about 4.1 h</td>
+<td><a href="/blog/14-control-run/">Part 14</a></td>
+</tr>
+<tr>
+<td>8×H100 (SXM, NVLink)</td>
+<td>The full 6.86B model: router study, pretraining, SFT, GSPO, evaluation, serving</td>
+<td>13.95 h of node time; pretraining alone 4.09 h</td>
+<td><a href="/blog/04-training-system/">Part 4</a></td>
+</tr>
+</tbody>
+</table></div>
+<p>What sets the limits:</p>
+<ul>
+<li><strong>The laptop</strong> cannot run RL even for a 198M-parameter MoE: a full-length rollout of 128 answers ran out of memory despite every memory saving.</li>
+<li><strong>One H100</strong> runs the real code path, Megatron and all, but nothing that needs several GPUs. <a href="/blog/15-lessons/">Part 15</a> lists what it missed.</li>
+<li><strong>The 8×H100 node needs NVLink:</strong> at 2 GB messages, the all-to-all ran at 341 GB/s with NVLink and about 11 GB/s without.</li>
+</ul>
+<p><a href="/guide/setup/">The setup guide</a> covers each level: the container, the pinned environment and the health checks.</p>
+</section><section class="sec"><div class="kicker">// § 08</div><h2 id="glossary">Glossary<a aria-hidden="true" class="anchor" href="#glossary">#</a></h2>
+<p>Terms in roughly the order you meet them. Where a term has a formula, the formula comes with a line in words. The <a href="/reference/metrics-glossary/">metrics glossary</a> and the <a href="/reference/statistics-primer/">statistics primer</a> go further.</p>
+<h3 id="the-model">The model<a aria-hidden="true" class="anchor" href="#the-model">#</a></h3>
+<p><strong>Token, loss and perplexity.</strong> A token is a piece of text, often part of a word; my model’s tokenizer, Llama 3.2’s, has 128,256 of them.  Training minimizes the cross-entropy loss, and perplexity is its exponential:</p>
+<div class="math-display">\[\mathcal{L} = -\frac{1}{T}\sum_{t=1}^{T} \log p_\theta(x_t \mid x_{&lt;t}), \qquad \mathrm{PPL} = e^{\mathcal{L}}\]</div>
+<p>In words: the loss is the average surprise at each real next token, in nats. Perplexity is roughly how many tokens the model is torn between.</p>
+<p>An untrained model guesses uniformly, so its loss starts near <span class="math-inline">\(\ln 128{,}256 = 11.76\)</span>.  My pretrained model ended at 3.046, a perplexity of <span class="math-inline">\(e^{3.046} \approx 21.0\)</span>.</p>
+<p><strong>Mixture of experts (MoE).</strong> A layer that holds many feed-forward networks, the experts, but runs only a few of them for each token. A router picks the experts, and the layer’s output is their weighted sum:</p>
+<div class="math-display">\[\mathbf{y} = \sum_{i \in \mathcal{T}(\mathbf{x})} g_i(\mathbf{x})\, E_i(\mathbf{x}), \qquad |\mathcal{T}(\mathbf{x})| = k\]</div>
+<p>In words: for a token <span class="math-inline">\(\mathbf{x}\)</span>, add up the outputs of the <span class="math-inline">\(k\)</span> chosen experts <span class="math-inline">\(E_i\)</span>, each scaled by its gate weight <span class="math-inline">\(g_i\)</span>. The other experts do no work for that token.</p>
+<p>My model has 64 routed experts per layer and <span class="math-inline">\(k = 8\)</span>.</p>
+<p><strong>Total and active parameters.</strong> Total parameters count every expert; active parameters count only what one token uses. Mine are 6.86B total and 1.22B active.  Each token’s 8 experts hold <span class="math-inline">\(8 \times 3 \times 2048 \times 1024 \approx 50.3\text{M}\)</span> parameters per layer: three matrices each, of 2048 by 1024.</p>
+<p><strong>Router and top-k.</strong> The router is a small linear layer that gives each expert a logit <span class="math-inline">\(z_i\)</span> for each token. DeepSeek V4 turns logits into scores with <span class="math-inline">\(s_i = \sqrt{\operatorname{softplus}(z_i)}\)</span>.  The token goes to the <span class="math-inline">\(k\)</span> best experts after a per-expert balancing bias is applied. The chosen experts’ scores, renormalized to sum to 1 and multiplied by 2.5, are the gate weights <span class="math-inline">\(g_i\)</span>.</p>
+<p><strong>Load balance and MaxVio.</strong> If the router sends most tokens to a few experts, their GPUs do most of the work while the others wait. MaxVio measures the imbalance from the token counts <span class="math-inline">\(c_i\)</span> of the experts:</p>
+<div class="math-display">\[\mathrm{MaxVio} = \frac{\max_i c_i}{\bar{c}} - 1\]</div>
+<p>In words: how much more work the busiest expert gets than an even share, where 0 is perfect balance.</p>
+<p>If every token picks the same <span class="math-inline">\(k\)</span> of <span class="math-inline">\(E\)</span> experts, MaxVio reaches its maximum, <span class="math-inline">\(E/k - 1 = 64/8 - 1 = 7\)</span>. My V4 and aux-loss routers hit it in all 16 layers by step 10.</p>
+<p><strong>Auxiliary loss and the expert bias.</strong> Two classic ways to balance the load. An auxiliary loss adds a small penalty for uneven loads to the training loss; my aux-loss arm used a coefficient of 1e-3.  DeepSeek’s expert bias instead nudges each expert’s selection score by a fixed step after every training step:</p>
+<div class="math-display">\[b_i \leftarrow b_i + \eta \, \operatorname{sign}(\bar{c} - c_i)\]</div>
+<p>In words: raise the bias of every under-loaded expert and lower the bias of every over-loaded one, all by the same small amount <span class="math-inline">\(\eta\)</span>.</p>
+<p>At <span class="math-inline">\(\eta = 10^{-3}\)</span> a bias moves at most 0.04 in 40 steps, while balancing my model needed biases of about ±1.5 in score units (±4–6 in logits): the sign rule was about 40× too slow at <span class="math-inline">\(10^{-3}\)</span>, and 4× at <span class="math-inline">\(10^{-2}\)</span>.</p>
+<p><strong>Quantile balancing.</strong> It keeps the bias but solves for it at each step instead of stepping it.  For each expert it finds the score that only its fair share of tokens beats, <span class="math-inline">\(k/E = 8/64\)</span> of them, and sets the bias from it.  In my pretraining it pulled every layer out of the collapse, to a mean MaxVio of 0.437 by step 200.</p>
+<h3 id="the-system">The system<a aria-hidden="true" class="anchor" href="#the-system">#</a></h3>
+<p><strong>Expert parallelism.</strong> Splitting each layer’s experts across GPUs. At expert parallelism 8, each of my 8 GPUs holds 8 of the 64 experts in every layer.  Every other weight is replicated on all 8 GPUs.</p>
+<p><strong>All-to-all.</strong> The exchange that sends each token to the GPUs holding its experts, then brings the results back. Every GPU sends to every other GPU, so it needs fast links. Even with perfectly balanced routing, communication took 30.8% of a training step on my node.</p>
+<p><strong>bf16.</strong> A 16-bit number format with the range of 32-bit floats (fp32) but fewer digits of precision. fp16 keeps 3 more bits of precision, so about 1 weight in 8 of an fp16 checkpoint lands exactly halfway between two bf16 values.  I measured 13.04% on the laptop; those ties made one tiny update look huge, and scoring in fp32 restored the exact first-update checks and halved the KL.</p>
+<p><strong>MFU.</strong> Model FLOPs utilization, <span class="math-inline">\(\mathrm{MFU} = \text{achieved FLOP/s} \,/\, \text{peak FLOP/s}\)</span>. Pretraining ran at 194.7 TFLOP/s per GPU: an MFU of 19.7% of the H100’s dense bf16 peak of 989 TFLOP/s.</p>
+<p><strong>Checkpoint.</strong> A saved copy of the weights; a full checkpoint also holds the optimizer state, so training can resume exactly. My full pretraining checkpoint was 89.46 GiB, and a weights-only copy about 13.7 GB.</p>
+<p><strong>CUDA graphs.</strong> A way to record a sequence of GPU kernel launches once and replay it, which removes launch overhead when batches are small. Without them my model decoded at 68.3 ms per token for a single request.  In the control run, CUDA graphs cut a decoding step from about 43 ms to about 6 ms.</p>
+<p><strong>Batch invariance.</strong> A computation is batch-invariant when a row’s result does not depend on which other rows share its batch. GPU kernels often are not, because they add numbers in a different order for different batch shapes.  It sits behind three surprises in this series: the laptop’s ratio bug, the 8-GPU ratio noise and greedy answers that change between evaluations.</p>
+<h3 id="reinforcement-learning">Reinforcement learning<a aria-hidden="true" class="anchor" href="#reinforcement-learning">#</a></h3>
+<p><strong>SFT (supervised fine-tuning).</strong> Training on worked examples of the task, with the same next-token loss as pretraining. My SFT taught the format, a <code>&lt;think&gt;</code> block then an <code>&lt;answer&gt;</code> block, but not the arithmetic.</p>
+<p><strong>RL with verifiable rewards.</strong> The model writes answers, a program checks them, and the update makes well-scored answers more likely. When the answer can be checked by a program, no human labels or learned reward model are needed.</p>
+<p><strong>Rollout and group.</strong> A rollout is one sampled answer to a training prompt, with its reward. Group methods sample <span class="math-inline">\(G\)</span> answers per prompt; my main run used 16 prompts × 32 answers, 512 rollouts per step.  A group is mixed when it holds at least one right and one wrong answer, and only mixed groups carry a learning signal.  <a href="/blog/15-lessons/">Part 15</a> has the formula for how often that happens.</p>
+<p><strong>Grader and reward.</strong> The grader is the program that scores an answer. The control run used Dr. GRPO’s <code>\boxed{}</code> grader, which reads the last boxed answer and scores 0 for answers cut off at 3,000 tokens.  An audit of my main-run checker found it rejected 0 of 20,528 correct numeric gold answers and accepted no wrong numeric answer; on LaTeX answers, 35 wrong answers passed on 28 problems, 6 of them real holes.</p>
+<p><strong>Advantage.</strong> How much better an answer did than the others in its group:</p>
+<div class="math-display">\[\hat{A}_i = \frac{r_i - \operatorname{mean}(r_1, \dots, r_G)}{\operatorname{std}(r_1, \dots, r_G)}\]</div>
+<p>In words: an answer’s reward minus its group’s average, in units of the group’s spread.</p>
+<p>If all <span class="math-inline">\(G\)</span> answers score the same, every advantage is 0 and the group teaches nothing. My runs gave every all-right or all-wrong group advantage 0, even when the format bonus or length penalty made its rewards differ, through Megatron’s correctness filter.</p>
+<p><strong>Importance ratio.</strong> The probability of an answer under the model being trained, divided by its probability under the model that sampled it. GRPO uses one ratio per token. GSPO uses one per answer, the geometric mean of the token ratios:</p>
+<div class="math-display">\[s_i(\theta) = \left(\frac{\pi_\theta(y_i \mid x)}{\pi_{\theta_\text{old}}(y_i \mid x)}\right)^{1/|y_i|} = \exp\!\left(\frac{1}{|y_i|}\sum_{t=1}^{|y_i|} \log \frac{\pi_\theta(y_{i,t} \mid x, y_{i,&lt;t})}{\pi_{\theta_\text{old}}(y_{i,t} \mid x, y_{i,&lt;t})}\right)\]</div>
+<p>In words: average the per-token change in log-probability over the whole answer, then exponentiate.</p>
+<p>On the first update the trained model is the sampling model, so <span class="math-inline">\(s_i\)</span> must be exactly 1. I checked that at every stage.</p>
+<p><strong>GRPO.</strong> Group Relative Policy Optimization, introduced with DeepSeekMath [2]: PPO without a value network. It uses group advantages and clips each token’s ratio to a window around 1.</p>
+<p><strong>GSPO.</strong> Group Sequence Policy Optimization [3]: GRPO with the ratio and the clipping moved from tokens to whole answers:</p>
+<div class="math-display">\[J(\theta) = \mathbb{E}\left[\frac{1}{G}\sum_{i=1}^{G} \min\Big(s_i(\theta)\,\hat{A}_i,\ \operatorname{clip}\big(s_i(\theta),\, 1-\varepsilon_\text{low},\, 1+\varepsilon_\text{high}\big)\,\hat{A}_i\Big)\right]\]</div>
+<p>In words: push up answers with a positive advantage and push down those with a negative one. Stop pushing an answer once its ratio leaves a narrow window around 1.</p>
+<p>The paper’s window is <span class="math-inline">\(3 \times 10^{-4}\)</span> below 1 and <span class="math-inline">\(4 \times 10^{-4}\)</span> above.  On 8 GPUs I widened it to <span class="math-inline">\(2 \times 10^{-2}\)</span> and <span class="math-inline">\(2.7 \times 10^{-2}\)</span>, above the numerical noise.  My runs also add a KL penalty with weight <span class="math-inline">\(\beta = 0.01\)</span>.</p>
+<p><strong>KL divergence.</strong> How far the trained model <span class="math-inline">\(\pi_\theta\)</span> has moved from a frozen reference <span class="math-inline">\(\pi_\text{ref}\)</span>, here the model RL started from:</p>
+<div class="math-display">\[D_\text{KL}(\pi_\theta \,\|\, \pi_\text{ref}) = \mathbb{E}_{y \sim \pi_\theta}\left[\log \frac{\pi_\theta(y \mid x)}{\pi_\text{ref}(y \mid x)}\right]\]</div>
+<p>In words: the average extra log-probability the trained model gives its own answers, compared with the reference. It is zero when the two are identical.</p>
+<p>Before the first update it must be exactly 0, the twin of the ratio check.</p>
+<p><strong>On-policy, and the sampler–learner gap.</strong> On-policy means the training answers come from exactly the model being trained: temperature 1, with no top-k or top-p truncation.  In practice the inference engine and the trainer compute slightly different log-probabilities; the per-token difference is the sampler–learner gap. It was 0.0133 nats per token on the rehearsal and 0.0072 in the control run.</p>
+<h3 id="measuring">Measuring<a aria-hidden="true" class="anchor" href="#measuring">#</a></h3>
+<p><strong>Greedy decoding.</strong> Always take the most likely next token. It should be deterministic, but batch-dependent bf16 arithmetic flips near-ties. Two evaluations of the same weights gave identical greedy text on only 198 of 500 problems.</p>
+<p><strong>pass@k and avg@k.</strong> Sample <span class="math-inline">\(k\)</span> answers per problem at temperature 1, and let <span class="math-inline">\(c_n\)</span> be the number that are right for problem <span class="math-inline">\(n\)</span> of <span class="math-inline">\(N\)</span>:</p>
+<div class="math-display">\[\text{pass@}k = \frac{1}{N}\sum_{n=1}^{N} \mathbb{1}\!\left[c_n \ge 1\right], \qquad \text{avg@}k = \frac{1}{N}\sum_{n=1}^{N} \frac{c_n}{k}\]</div>
+<p>In words: pass@k is the share of problems that at least one of the <span class="math-inline">\(k\)</span> answers solves. avg@k is the share of all answers that are right.</p>
+<p>So pass@k measures reach and avg@k measures reliability. Before RL, Qwen2.5-Math-1.5B had a MATH-500 pass@8 of 69.6% but an avg@8 of 21.8%.  Because avg@k uses every answer, it detects smaller changes: GSPO-A’s gain had p = 0.002 by avg@8, against p = 0.038 by pass@8.</p>
+<p><strong>Noise floor.</strong> The change you see when nothing real has changed. I evaluated the control run’s final weights twice: avg@8 moved by −0.33 points (SE 0.86).  By chance alone, 22 problems were newly reached and 21 lost (any of 9 tries).  A gain counts only once it clears this floor.</p>
+<p><strong>Paired test.</strong> Score both models on the same problems and test the per-problem differences, so problem difficulty cancels out:</p>
+<div class="math-display">\[d_n = a_n^{\text{after}} - a_n^{\text{before}}, \qquad t = \frac{\bar{d}}{s_d / \sqrt{N}}\]</div>
+<p>In words: average the per-problem gains, then divide by their standard error. A large <span class="math-inline">\(t\)</span> means the gain sits many standard errors from zero.</p>
+<p>The control run’s MATH-500 gain was +32.17 points, with a standard error of 1.41 and <span class="math-inline">\(t = 22.9\)</span>.  For right-or-wrong outcomes I used McNemar’s test, which compares the problems that went wrong → right with those that went right → wrong.</p>
+<p><strong>Held-out set and MATH-500.</strong> Held-out problems are never trained on. MATH-500 is a 500-problem subset of the MATH competition benchmark, and the set my control run’s pass line used.</p>
+</section><section class="sec run"><div class="kicker">// § 09</div><h2 id="run-it-yourself">Run it yourself<a aria-hidden="true" class="anchor" href="#run-it-yourself">#</a></h2>
+<p><strong>Hardware and time.</strong> See the three levels above:</p>
+<ul>
+<li>a 6 GB laptop GPU for the tests and the small-model RL experiments;</li>
+<li>one H100 for the rehearsal and the control run;</li>
+<li>8×H100 for the full model.</li>
+</ul>
+<p>Both H100 levels use the container <code>nvcr.io/nvidia/pytorch:26.08-py3</code> and Megatron-LM at commit d6316eb45 with my patch.</p>
+<p><strong>Before any GPU.</strong> Check every launch script against Megatron’s own parser, cross-flag checks and model config, on the CPU:</p>
+<pre class="code" data-lang="bash"><code>python<span class="w"> </span>-I<span class="w"> </span>code/scripts/megatron/check_flags.py<span class="w"> </span>--validate<span class="w"> </span><span class="s2">"</span><span class="nv">$MEGATRON_PATH</span><span class="s2">"</span>
+</code></pre>
+<p><strong>Level 1, a laptop RTX 3060 (6 GB).</strong> Linux, Python 3.12, a driver for CUDA 13.0 and about 10 GB of disk.</p>
+<pre class="code" data-lang="bash"><code>bash<span class="w"> </span>code/scripts/day1_setup.sh<span class="w">          </span><span class="c1"># venv with pinned packages, MiniMind, data; checks every input's SHA-256</span>
+<span class="nb">cd</span><span class="w"> </span>code
+../.venv/bin/python<span class="w"> </span>-m<span class="w"> </span>unittest<span class="w"> </span>discover<span class="w"> </span>-s<span class="w"> </span>tests<span class="w">    </span><span class="c1"># the unit tests; no GPU needed</span>
+bash<span class="w"> </span>scripts/step3.sh<span class="w"> </span>ab<span class="w">                 </span><span class="c1"># on-policy GSPO on MiniMind 64M: four 300-step runs</span>
+</code></pre>
+<p><strong>Level 2, one H100: the control run.</strong> The full sequence is in the <a href="/guide/control-run/">control-run guide</a>. Its RL step, and the paired comparison that reads the result:</p>
+<pre class="code" data-lang="bash"><code><span class="nv">EVAL_RESULTS</span><span class="o">=</span>/workspace/runs/control_gspo/eval_results.jsonl<span class="w"> </span><span class="se">\</span>
+<span class="nv">RUN_DIR</span><span class="o">=</span>/workspace/runs/control_gspo<span class="w"> </span><span class="nv">RUN_NAME</span><span class="o">=</span>control_gspo<span class="w"> </span><span class="nv">SFT_CKPT</span><span class="o">=</span>/workspace/qwen/megatron<span class="w"> </span><span class="nv">GSPO_LR</span><span class="o">=</span>1e-6<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span><span class="nv">PROMPTS_PER_STEP</span><span class="o">=</span><span class="m">16</span><span class="w"> </span><span class="nv">GROUP_SIZE</span><span class="o">=</span><span class="m">8</span><span class="w"> </span><span class="nv">UPDATES_PER_STEP</span><span class="o">=</span><span class="m">1</span><span class="w"> </span><span class="nv">RL_PROMPTS_PER_EVAL</span><span class="o">=</span><span class="m">500</span><span class="w"> </span><span class="nv">RL_SEQ</span><span class="o">=</span><span class="m">3584</span><span class="w"> </span><span class="nv">RL_CUDA_GRAPHS</span><span class="o">=</span><span class="m">1</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span><span class="nv">RL_ENV_CONFIG</span><span class="o">=</span>code/rl/control_env.yaml<span class="w"> </span><span class="nv">GSPO_SAMPLES</span><span class="o">=</span><span class="m">12800</span><span class="w"> </span><span class="nv">EXIT_MINS</span><span class="o">=</span><span class="m">420</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>bash<span class="w"> </span>code/scripts/megatron/gspo.sh<span class="w"> </span>&gt;<span class="w"> </span>/workspace/runs/control_gspo.log<span class="w"> </span><span class="m">2</span>&gt;<span class="p">&amp;</span><span class="m">1</span>
+
+<span class="c1"># On any CPU afterwards: the base model against update 100, paired</span>
+python3<span class="w"> </span>code/scripts/analyze_control.py<span class="w"> </span><span class="nb">eval</span><span class="w"> </span>&lt;runs&gt;/control_base/eval_results.jsonl<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>&lt;runs&gt;/control_gspo/eval_results.jsonl<span class="w"> </span>--after-eval<span class="w"> </span><span class="m">2</span>
+</code></pre>
+<p><strong>Level 3, 8×H100: the main pretraining.</strong> After the node setup in the <a href="/guide/setup/">setup guide</a>, each run goes through a helper that stops it if its logs go quiet:</p>
+<pre class="code" data-lang="bash"><code>run<span class="o">()</span><span class="w"> </span><span class="o">{</span><span class="w"> </span><span class="nb">export</span><span class="w"> </span><span class="nv">RUN_NAME</span><span class="o">=</span><span class="nv">$1</span><span class="w"> </span><span class="nv">RUN_DIR</span><span class="o">=</span>/workspace/runs/<span class="nv">$1</span><span class="p">;</span><span class="w"> </span>mkdir<span class="w"> </span>-p<span class="w"> </span><span class="s2">"</span><span class="nv">$RUN_DIR</span><span class="s2">"</span><span class="p">;</span><span class="w"> </span><span class="nb">shift</span>
+<span class="w">        </span>python<span class="w"> </span>-I<span class="w"> </span>code/scripts/stall_guard.py<span class="w"> </span>--log<span class="w"> </span><span class="s2">"</span><span class="nv">$RUN_DIR</span><span class="s2">.log"</span><span class="w"> </span>--watch<span class="w"> </span>/workspace/runs<span class="w"> </span>--<span class="w"> </span><span class="s2">"</span><span class="nv">$@</span><span class="s2">"</span><span class="p">;</span><span class="w"> </span><span class="o">}</span>
+<span class="nb">export</span><span class="w"> </span><span class="nv">MAIN_ROUTER</span><span class="o">=</span>qb<span class="w">                    </span><span class="c1"># DeepSeek V4's scores with quantile balancing</span>
+<span class="nv">CKPT_DIR</span><span class="o">=</span>/workspace/ckpt/pretrain<span class="w"> </span>run<span class="w"> </span>pretrain<span class="w"> </span>bash<span class="w"> </span>code/scripts/megatron/moe_pretrain.sh
+</code></pre>
+<p><strong>Config files.</strong></p>
+<ul>
+<li><a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/megatron/common.sh" rel="noopener" target="_blank">code/scripts/megatron/common.sh</a>: the model’s shape, the parallel layout, the optimizer and the routers.</li>
+<li><a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/rl/curriculum_env_medium.yaml" rel="noopener" target="_blank">code/rl/curriculum_env_medium.yaml</a>: the main run’s RL tier.</li>
+<li><a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/rl/control_env.yaml" rel="noopener" target="_blank">code/rl/control_env.yaml</a>: the control run’s data and reward.</li>
+</ul>
+<p><strong>Results to expect.</strong> My numbers are in the results table above. For the control run, expect MATH-500 avg@8 near 53.95% at update 100.  Two evaluations of the same weights differed by 0.33 points of avg@8, and gave 68.8% against 67.0% greedy, so read smaller gaps as noise.</p>
+<p><strong>Code.</strong> <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/megatron/gspo.sh" rel="noopener" target="_blank">code/scripts/megatron/gspo.sh</a>, <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/rl/rewards.py" rel="noopener" target="_blank">code/rl/rewards.py</a>, <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/analyze_control.py" rel="noopener" target="_blank">code/scripts/analyze_control.py</a> and <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/patches/megatron-d6316eb45.patch" rel="noopener" target="_blank">code/patches/megatron-d6316eb45.patch</a>. The <a href="/guide/">Guide</a> has every command in order.</p>
+</section><section class="sec takeaways"><div class="kicker">// § 10</div><h2 id="what-to-take-away">What to take away<a aria-hidden="true" class="anchor" href="#what-to-take-away">#</a></h2>
+<ul>
+<li>I built a 6.86B-parameter DeepSeek-V4-style mixture of experts and took it from scratch through pretraining, SFT and GSPO on 8×H100.</li>
+<li>RL gained little on my model, 2.7 points of pass@8, and a control run showed why. The same code took a strong base from 21.8% to 54.0% on MATH-500.</li>
+<li>RL sharpens what a model can already do some of the time. A base that almost never finds the answer gives it nothing to sharpen.</li>
+<li>Read every number next to its noise yardstick: the same weights, evaluated twice, gave identical greedy text on only 198 of 500 problems.</li>
+<li>Small hardware first: a laptop, then one H100, then 8×H100, each stage catching failures before the next.</li>
+</ul>
+</section><section class="sec references"><h2 id="references">References<a aria-hidden="true" class="anchor" href="#references">#</a></h2>
+<ol>
+<li>DeepSeek-AI. <em>DeepSeek-V4: Towards Highly Efficient Million-Token Context Intelligence.</em> arXiv:2606.19348, 2026. <a href="https://arxiv.org/abs/2606.19348" rel="noopener" target="_blank">arxiv.org/abs/2606.19348</a></li>
+<li>Shao et al. “DeepSeekMath: Pushing the Limits of Mathematical Reasoning in Open Language Models” (GRPO). <a href="https://arxiv.org/abs/2402.03300" rel="noopener" target="_blank">arXiv:2402.03300</a></li>
+<li>Zheng et al. “Group Sequence Policy Optimization”. <a href="https://arxiv.org/abs/2507.18071" rel="noopener" target="_blank">arXiv:2507.18071</a></li>
+<li>Liu et al. “Understanding R1-Zero-Like Training: A Critical Perspective” (Dr. GRPO). <a href="https://arxiv.org/abs/2503.20783" rel="noopener" target="_blank">arXiv:2503.20783</a></li>
+<li>Chung and Du. “PocketRL: Training a 7B Language Model with Reinforcement Learning on One RTX 5090”. <a href="https://arxiv.org/abs/2611.37942" rel="noopener" target="_blank">arXiv:2611.37942</a>; code: <a href="https://github.com/dualverse-ai/pocketrl" rel="noopener" target="_blank">github.com/dualverse-ai/pocketrl</a></li>
+<li>Hugging Face. “The Ultimate MoE Training Handbook”. <a href="https://huggingface.co/spaces/huggingface/moe-blogpost" rel="noopener" target="_blank">huggingface.co/spaces/huggingface/moe-blogpost</a></li>
+<li>NVIDIA. Megatron-LM. <a href="https://github.com/NVIDIA/Megatron-LM" rel="noopener" target="_blank">github.com/NVIDIA/Megatron-LM</a></li>
+<li>Thinking Machines. “Defeating Nondeterminism in LLM Inference”. <a href="https://thinkingmachines.ai/blog/defeating-nondeterminism-in-llm-inference/" rel="noopener" target="_blank">thinkingmachines.ai/blog/defeating-nondeterminism-in-llm-inference</a></li>
+</ol>
+</section>
+      <section class="sec cite-sec">
+        <h2 id="cite-this">Cite this</h2>
+<pre class="code bib"><code>@misc{aboagye2026minidsv4part00,
+  author       = {Aboagye, Prince Osei},
+  title        = {Mini DeepSeek V4, Part 0: Start here: the whole project on one page},
+  year         = {2026},
+  howpublished = {\url{https://poaboagye.github.io/blog/00-start-here/}}
+}</code></pre>
+      </section>
+      <nav class="series-nav" aria-label="Series">
+        <span></span>
+        <a class="sn sn-next" href="/blog/01-planning/"><span>Part 01 →</span><b>Planning the project, and the rules I wrote before the data</b></a>
+      </nav>
+    </article>
+  </div>
+</div>
+
+</main>
+<footer class="footer">
+  <div class="wrap footer-in">
+    <span>© 2026 Prince Osei Aboagye</span>
+    <span class="footer-links"><a href="mailto:prince@cs.utah.edu">Email</a> · <a href="https://github.com/poaboagye">GitHub</a> · <a href="https://scholar.google.com/citations?user=T2ZJ6xYAAAAJ&amp;hl=en">Google Scholar</a> · <a href="https://www.linkedin.com/in/prince-osei-aboagye/">LinkedIn</a> · <a href="https://x.com/kp_aboagye">X</a> · <a href="/feed.xml">RSS</a></span>
+  </div>
+</footer>
+<script src="/js/site.js" defer></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+  onload="document.querySelectorAll('.article').forEach(function(el){renderMathInElement(el,{delimiters:[{left:'\\[',right:'\\]',display:true},{left:'\\(',right:'\\)',display:false}],ignoredTags:['script','noscript','style','textarea','pre','code'],throwOnError:false,strict:'ignore'})})"></script>
+</body>
+</html>

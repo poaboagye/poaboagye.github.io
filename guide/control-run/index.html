@@ -1,0 +1,486 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The control run · Prince Osei Aboagye</title>
+<meta name="description" content="How to run our unchanged GSPO pipeline on Qwen2.5-Math-1.5B with PocketRL&#39;s data, prompt and grader on one H100, with a decision rule fixed in advance, and check the result stage by stage.">
+<meta name="author" content="Prince Osei Aboagye">
+<meta property="og:type" content="website">
+<meta property="og:title" content="The control run">
+<meta property="og:description" content="How to run our unchanged GSPO pipeline on Qwen2.5-Math-1.5B with PocketRL&#39;s data, prompt and grader on one H100, with a decision rule fixed in advance, and check the result stage by stage.">
+<meta property="og:url" content="https://poaboagye.github.io/guide/control-run/">
+<meta name="twitter:card" content="summary">
+<link rel="alternate" type="application/rss+xml" title="Prince Osei Aboagye" href="/feed.xml">
+<link rel="icon" href="/img/favicon.svg" type="image/svg+xml">
+<script>
+(function(){ var t=null;var q=(location.search.match(/[?&]theme=(light|dark)/)||[])[1];try{t=q||localStorage.getItem('theme')}catch(e){t=q||null}
+if(t!=='light'&&t!=='dark'){t=(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light'}
+document.documentElement.setAttribute('data-theme',t)})();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="/css/site.css">
+<link rel="stylesheet" href="/css/pygments.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+</head>
+<body class="">
+<a class="skip" href="#main">Skip to content</a>
+<header class="topbar">
+  <div class="wrap topbar-in">
+    <a class="brand" href="/">Prince Osei Aboagye</a>
+    <nav class="nav" aria-label="Main">
+      <a href="/blog/">Blog</a>
+      <a href="/guide/" aria-current="page">Guide</a>
+      <a href="/reference/">Reference</a>
+      <a href="/projects/">Projects</a>
+      <button class="theme-toggle" type="button" aria-label="Switch between light and dark"><span class="tt-icon" aria-hidden="true">☾</span><span class="tt-label">Night</span></button>
+    </nav>
+  </div>
+</header>
+<main id="main">
+
+<div class="wrap doc">
+  <div class="doc-grid">
+    <aside class="doc-nav" aria-label="Guide pages"><div class="doc-nav-inner">
+      <a class="doc-nav-head" href="/guide/">// Guide</a>
+      <ol><li><a href="/guide/setup/">Setup</a></li><li><a href="/guide/data/">Data</a></li><li><a href="/guide/pretraining/">Pretraining</a></li><li><a href="/guide/sft/">Supervised fine-tuning</a></li><li><a href="/guide/rl/">Reinforcement learning with GSPO</a></li><li><a href="/guide/evaluation/">Evaluation</a></li><li><a href="/guide/serving/">Serving</a></li><li><a href="/guide/control-run/" aria-current="page">The control run</a></li><li><a href="/guide/distillation-and-4bit/">Distillation and 4-bit training</a></li><li><a href="/guide/converting-checkpoints/">Converting checkpoints</a></li><li><a href="/guide/monitoring/">Monitoring</a></li><li><a href="/guide/checkpoints/">Checkpoints</a></li><li><a href="/guide/testing/">Testing the pipeline</a></li><li><a href="/guide/troubleshooting/">Troubleshooting</a></li></ol>
+    </div></aside>
+    <article class="article doc-article">
+      <div class="post-kicker"><span class="sq" aria-hidden="true"></span>Guide</div>
+      <h1 class="doc-title">The control run</h1>
+      <p class="doc-sum">How to run our unchanged GSPO pipeline on Qwen2.5-Math-1.5B with PocketRL&#39;s data, prompt and grader on one H100, with a decision rule fixed in advance, and check the result stage by stage.</p>
+      <nav class="onpage" aria-label="On this page"><span class="toc-label">On this page</span>
+        <a href="#what-you-will-do">What you will do</a><a href="#hardware-and-time">Hardware and time</a><a href="#what-is-ours-and-what-is-matched">What is ours and what is matched</a><a href="#the-decision-rule-fixed-before-any-data">The decision rule, fixed before any data</a><a href="#steps">Steps</a><a href="#what-to-expect">What to expect</a><a href="#check-that-it-worked">Check that it worked</a><a href="#common-problems">Common problems</a><a href="#read-more">Read more</a></nav>
+      <section class="sec"><div class="kicker">// § 01</div><h2 id="what-you-will-do">What you will do<a aria-hidden="true" class="anchor" href="#what-you-will-do">#</a></h2>
+<p>Our own model gained little from RL. Was the base model too weak, or was our RL pipeline losing something? This run
+answers that. It puts our GSPO pipeline, unchanged, on a strong public base model, with the data, prompt and grader of
+a published study, PocketRL. Its Dense arm is the yardstick.</p>
+<p>The run has ten stages:</p>
+<ol>
+<li>set up the machine;</li>
+<li>build PocketRL’s data;</li>
+<li>download the model and make a tokenizer copy;</li>
+<li>build a Megatron checkpoint skeleton;</li>
+<li>convert the Hugging Face weights into it;</li>
+<li>evaluate the base model;</li>
+<li>check the conversion;</li>
+<li>run GSPO;</li>
+<li>read the result against the decision rule, then evaluate five more test sets;</li>
+<li>copy everything off and check the copy.</li>
+</ol>
+</section><section class="sec"><div class="kicker">// § 02</div><h2 id="hardware-and-time">Hardware and time<a aria-hidden="true" class="anchor" href="#hardware-and-time">#</a></h2>
+<p>One H100 SXM with the same container image, host CUDA 13 or newer, and a 100 GB volume.
+The whole run took about 4.1 h of machine time.
+GSPO itself took 7,681 s: 100 updates, the in-run evaluations at updates 50 and 100, a repeat evaluation Megatron runs
+after the last update, and two saves.</p>
+</section><section class="sec"><div class="kicker">// § 03</div><h2 id="what-is-ours-and-what-is-matched">What is ours and what is matched<a aria-hidden="true" class="anchor" href="#what-is-ours-and-what-is-matched">#</a></h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Ours, unchanged</th>
+<th>Matched to PocketRL (commit 82ffdcc5)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Megatron-LM d6316eb45 with our patch</td>
+<td>the model: Qwen2.5-Math-1.5B</td>
+</tr>
+<tr>
+<td>GSPO with a KL penalty of 0.01 to the starting model</td>
+<td>the data: 8,552 MATH problems of levels 3–5</td>
+</tr>
+<tr>
+<td>full Adam with fp32 master weights</td>
+<td>the qwen-math prompt</td>
+</tr>
+<tr>
+<td>learning rate 1e-6, constant; gradient clip 1.0</td>
+<td>the reward: Dr. GRPO’s <code>\boxed{}</code> grader, 0 for answers cut off at 3,000 tokens</td>
+</tr>
+<tr>
+<td>our agent, metrics, reports and first-update check</td>
+<td>16 prompts × 8 answers per step, one update per step</td>
+</tr>
+</tbody>
+</table></div>
+<p>The settings that still differ: GSPO with its KL term against Dr. GRPO without one, a 5-update warm-up, Adam’s β2 of
+0.95, and a sequence cap of 3,584 tokens against their 4,096.</p>
+</section><section class="sec"><div class="kicker">// § 04</div><h2 id="the-decision-rule-fixed-before-any-data">The decision rule, fixed before any data<a aria-hidden="true" class="anchor" href="#the-decision-rule-fixed-before-any-data">#</a></h2>
+<p>The measure is the gain in MATH-500 avg@8 at update 50, over our own reading of the base model. avg@8 is the share of
+right answers among 8 samples per problem (<a href="/guide/evaluation/">evaluation</a>). PocketRL’s Dense arm gained about 23
+points by update 50 and about 31 by update 100, read off their plots.</p>
+<div class="math-display">\[\Delta \ge \tfrac{1}{2}\,\Delta_{\text{Dense}} \;\Rightarrow\; \text{works},
+\qquad
+\Delta \le \tfrac{1}{4}\,\Delta_{\text{Dense}} \;\Rightarrow\; \text{loses something}\]</div>
+<p>where <span class="math-inline">\(\Delta\)</span> is our gain in avg@8 points and <span class="math-inline">\(\Delta_{\text{Dense}}\)</span> the Dense arm’s gain at the same update.</p>
+<p>In words: half the published gain means the pipeline works, a quarter or less means it loses something, and anything
+between means run on to update 100.</p>
+<p>At update 50 that is a gain of at least 11.5 points to pass and at most 5.75 to fail.
+From our base reading of 21.8%, it meant at least 33.3% to pass and at most 27.55% to fail.</p>
+</section><section class="sec"><div class="kicker">// § 05</div><h2 id="steps">Steps<a aria-hidden="true" class="anchor" href="#steps">#</a></h2>
+<h3 id="c1-setup">C1. Setup<a aria-hidden="true" class="anchor" href="#c1-setup">#</a></h3>
+<p>Copy the repository as in <a href="/guide/setup/">the setup guide</a>, then on the machine:</p>
+<pre class="code" data-lang="bash"><code><span class="nb">cd</span><span class="w"> </span>/workspace/MyModel
+<span class="nv">CONTROL_ONLY</span><span class="o">=</span><span class="m">1</span><span class="w"> </span><span class="nv">EXPECT_GPUS</span><span class="o">=</span><span class="m">1</span><span class="w"> </span><span class="nv">MIN_FREE_GB</span><span class="o">=</span><span class="m">80</span><span class="w"> </span><span class="nv">WORKDIR</span><span class="o">=</span>/workspace<span class="w"> </span>bash<span class="w"> </span>code/scripts/pod_setup.sh<span class="w">   </span><span class="c1"># 80: a 100 GB volume can show a little under 100 free</span>
+<span class="nb">source</span><span class="w"> </span>/workspace/env.sh<span class="w">            </span><span class="c1"># MODEL_FAMILY=qwen2p5_math_1p5b and the control's folders</span>
+<span class="nb">export</span><span class="w"> </span><span class="nv">WANDB_MODE</span><span class="o">=</span>offline<span class="w">           </span><span class="c1"># no key on this machine; the runs' W&amp;B files can be synced later</span>
+mkdir<span class="w"> </span>-p<span class="w"> </span>/workspace/runs<span class="w"> </span>/workspace/qwen
+nohup<span class="w"> </span>nvidia-smi<span class="w"> </span>--query-gpu<span class="o">=</span>timestamp,index,utilization.gpu,temperature.gpu,power.draw,memory.used,clocks.sm,ecc.errors.uncorrected.volatile.total<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--format<span class="o">=</span>csv<span class="w"> </span>-l<span class="w"> </span><span class="m">10</span><span class="w"> </span>&gt;<span class="w"> </span>/workspace/gpu.csv<span class="w"> </span><span class="m">2</span>&gt;<span class="p">&amp;</span><span class="m">1</span><span class="w"> </span><span class="p">&amp;</span>
+</code></pre>
+<p><code>MODEL_FAMILY=qwen2p5_math_1p5b</code> makes <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/megatron/common.sh" rel="noopener" target="_blank">code/scripts/megatron/common.sh</a>
+swap in Qwen’s shape: 28 layers, hidden size 1,536, 12 heads in 2 key-value groups, one GPU, no experts and no
+recomputation. The RL and evaluation scripts stay the same.
+In control mode the setup script installs PocketRL’s grader packages and skips our own data.</p>
+<h3 id="c2-data">C2. Data<a aria-hidden="true" class="anchor" href="#c2-data">#</a></h3>
+<pre class="code" data-lang="bash"><code>python<span class="w"> </span>-I<span class="w"> </span>code/scripts/prepare_control_data.py<span class="w"> </span><span class="s2">"</span><span class="nv">$CURRICULUM_DIR</span><span class="s2">"</span>
+</code></pre>
+<p>It downloads PocketRL’s sources at pinned versions, checks their SHA-256, and builds exactly 8,552 training problems.</p>
+<p>It also writes the six test sets, 1,547 problems in all: MATH-500, AIME24, AIME25, AMC23, Minerva and OlympiadBench.</p>
+<h3 id="c3-model-and-tokenizer">C3. Model and tokenizer<a aria-hidden="true" class="anchor" href="#c3-model-and-tokenizer">#</a></h3>
+<pre class="code" data-lang="bash"><code>hf<span class="w"> </span>download<span class="w"> </span>Qwen/Qwen2.5-Math-1.5B<span class="w"> </span>--revision<span class="w"> </span>4a83ca6e4526a4f2da3aa259ec36c259f66b2ab2<span class="w"> </span>--local-dir<span class="w"> </span><span class="s2">"</span><span class="nv">$QWEN_HF_DIR</span><span class="s2">"</span>
+python<span class="w"> </span>-I<span class="w"> </span>code/scripts/make_qwen_tokenizer.py<span class="w"> </span><span class="s2">"</span><span class="nv">$QWEN_HF_DIR</span><span class="s2">"</span><span class="w"> </span><span class="s2">"</span><span class="nv">$TOKENIZER_DIR</span><span class="s2">"</span>
+</code></pre>
+<p>The tokenizer copy changes two things, explained in <a href="/guide/converting-checkpoints/">the conversion guide</a>: its pad
+token differs from its end token, and it leaves out <code>generation_config.json</code>.</p>
+<h3 id="c4-and-c5-the-skeleton-and-the-conversion">C4 and C5. The skeleton and the conversion<a aria-hidden="true" class="anchor" href="#c4-and-c5-the-skeleton-and-the-conversion">#</a></h3>
+<pre class="code" data-lang="bash"><code><span class="nv">RUN_DIR</span><span class="o">=</span>/workspace/runs/qwen_skeleton<span class="w"> </span>bash<span class="w"> </span>code/scripts/megatron/qwen_skeleton.sh<span class="w"> </span>&gt;<span class="w"> </span>/workspace/runs/qwen_skeleton.log<span class="w"> </span><span class="m">2</span>&gt;<span class="p">&amp;</span><span class="m">1</span>
+<span class="nv">PYTHONPATH</span><span class="o">=</span><span class="s2">"</span><span class="nv">$MEGATRON_PATH</span><span class="s2">"</span><span class="w"> </span>python<span class="w"> </span>code/scripts/megatron/convert_qwen2_hf.py<span class="w"> </span>/workspace/runs/qwen_skeleton/skeleton<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span><span class="s2">"</span><span class="nv">$QWEN_HF_DIR</span><span class="s2">"</span><span class="w"> </span>/workspace/qwen/megatron
+</code></pre>
+<p>The skeleton is one iteration of Megatron’s own <code>pretrain_gpt.py</code> at Qwen’s shape, saved in Megatron’s format. The
+converter then replaces every tensor with the mapped Hugging Face weight, or refuses.</p>
+<p><a href="/guide/converting-checkpoints/">The conversion guide</a> covers both, and their checks.</p>
+<h3 id="c6-the-base-model-on-math-500">C6. The base model on MATH-500<a aria-hidden="true" class="anchor" href="#c6-the-base-model-on-math-500">#</a></h3>
+<p>Greedy plus 8 samples per problem, on all 500 problems:</p>
+<pre class="code" data-lang="bash"><code><span class="nv">RUN_DIR</span><span class="o">=</span>/workspace/runs/control_base<span class="w"> </span><span class="nv">RUN_NAME</span><span class="o">=</span>control_base<span class="w"> </span><span class="nv">EVAL_CKPT</span><span class="o">=</span>/workspace/qwen/megatron<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span><span class="nv">EVAL_CONFIG</span><span class="o">=</span>code/rl/control_eval500_env.yaml<span class="w"> </span><span class="nv">EVAL_PROMPTS</span><span class="o">=</span><span class="m">500</span><span class="w"> </span><span class="nv">EVAL_COLLECT_PROMPTS</span><span class="o">=</span><span class="m">16</span><span class="w"> </span><span class="nv">RL_SEQ</span><span class="o">=</span><span class="m">3584</span><span class="w"> </span><span class="nv">RL_CUDA_GRAPHS</span><span class="o">=</span><span class="m">1</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>bash<span class="w"> </span>code/scripts/megatron/eval.sh<span class="w"> </span>&gt;<span class="w"> </span>/workspace/runs/control_base.log<span class="w"> </span><span class="m">2</span>&gt;<span class="p">&amp;</span><span class="m">1</span>
+</code></pre>
+<p><code>RL_SEQ=3584</code> is prompt plus answer. Every prompt up to 584 tokens keeps its 3,000 answer tokens, which covers 99% of
+the training prompts and of MATH-500’s.
+<code>RL_CUDA_GRAPHS=1</code> decodes with CUDA graphs; if they fail to capture, rerun with 0 and note it.</p>
+<p><strong>Before you trust any rollout, check that the engine samples:</strong></p>
+<ul>
+<li><code>grep "Sampling defaults" /workspace/runs/control_base.log</code> must show <code>top_k=0</code>, not <code>top_k=1</code>;</li>
+<li>the first curriculum batch’s <code>step_stats.jsonl</code> must show about 8 <code>distinct_texts_per_group</code>.</li>
+</ul>
+<h3 id="c7-check-the-conversion">C7. Check the conversion<a aria-hidden="true" class="anchor" href="#c7-check-the-conversion">#</a></h3>
+<p>Compare the log-probabilities Megatron’s engine gave the tokens it sampled in C6 with Hugging Face’s for the same
+tokens in the same context:</p>
+<pre class="code" data-lang="bash"><code>python<span class="w"> </span>code/scripts/qwen_logprob_parity.py<span class="w"> </span><span class="s2">"</span><span class="nv">$QWEN_HF_DIR</span><span class="s2">"</span><span class="w"> </span><span class="s2">"</span><span class="nv">$TOKENIZER_DIR</span><span class="s2">"</span><span class="w"> </span>/workspace/runs/control_base/rollouts.jsonl<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>/workspace/runs/control_base/rollout_logprobs.jsonl<span class="w"> </span>--n<span class="w"> </span><span class="m">64</span><span class="w"> </span>--out<span class="w"> </span>/workspace/runs/control_base/logprob_parity.json
+</code></pre>
+<p>The gate: PASS when the mean absolute difference is at most 0.05 nats per token, and at most 1% of tokens differ by
+more than 0.5. A FAIL stops the run.</p>
+<h3 id="c8-gspo">C8. GSPO<a aria-hidden="true" class="anchor" href="#c8-gspo">#</a></h3>
+<pre class="code" data-lang="bash"><code><span class="nv">EVAL_RESULTS</span><span class="o">=</span>/workspace/runs/control_gspo/eval_results.jsonl<span class="w"> </span><span class="se">\</span>
+<span class="nv">RUN_DIR</span><span class="o">=</span>/workspace/runs/control_gspo<span class="w"> </span><span class="nv">RUN_NAME</span><span class="o">=</span>control_gspo<span class="w"> </span><span class="nv">SFT_CKPT</span><span class="o">=</span>/workspace/qwen/megatron<span class="w"> </span><span class="nv">GSPO_LR</span><span class="o">=</span>1e-6<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span><span class="nv">PROMPTS_PER_STEP</span><span class="o">=</span><span class="m">16</span><span class="w"> </span><span class="nv">GROUP_SIZE</span><span class="o">=</span><span class="m">8</span><span class="w"> </span><span class="nv">UPDATES_PER_STEP</span><span class="o">=</span><span class="m">1</span><span class="w"> </span><span class="nv">RL_PROMPTS_PER_EVAL</span><span class="o">=</span><span class="m">500</span><span class="w"> </span><span class="nv">RL_SEQ</span><span class="o">=</span><span class="m">3584</span><span class="w"> </span><span class="nv">RL_CUDA_GRAPHS</span><span class="o">=</span><span class="m">1</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span><span class="nv">RL_ENV_CONFIG</span><span class="o">=</span>code/rl/control_env.yaml<span class="w"> </span><span class="nv">GSPO_SAMPLES</span><span class="o">=</span><span class="m">12800</span><span class="w"> </span><span class="nv">EXIT_MINS</span><span class="o">=</span><span class="m">420</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>bash<span class="w"> </span>code/scripts/megatron/gspo.sh<span class="w"> </span>&gt;<span class="w"> </span>/workspace/runs/control_gspo.log<span class="w"> </span><span class="m">2</span>&gt;<span class="p">&amp;</span><span class="m">1</span>
+</code></pre>
+<p><code>SFT_CKPT</code> is the converted base model: there is no SFT stage here. The run length follows from:</p>
+<div class="math-display">\[N_{\text{samples}} = U \times P \times G\]</div>
+<p>where <span class="math-inline">\(U\)</span> is the number of updates, <span class="math-inline">\(P\)</span> the prompts per update and <span class="math-inline">\(G\)</span> the answers per prompt.</p>
+<p>In words: with one update per step, every update trains on one step’s fresh answers.</p>
+<p><span class="math-inline">\(100 \times 16 \times 8 = 12{,}800\)</span>, hence <code>GSPO_SAMPLES=12800</code>. The in-run evaluation of MATH-500 comes at updates 50
+and 100, each with a checkpoint.
+With one update per step the ratio is 1 by construction, so the paper’s narrow clip only guards numerical noise.</p>
+<ul>
+<li>
+<p><strong>Timing:</strong> after update 5, read the time per update from the log. Ours ran about 68–70 s per update.</p>
+</li>
+<li>
+<p><strong>Update 1:</strong> the ratio is exactly 1 and the KL 0 on one GPU (<code>gspo_run_report.py --updates-per-step 1</code>), and the
+rewards are not all zero.</p>
+</li>
+</ul>
+<h3 id="c9-read-the-result">C9. Read the result<a aria-hidden="true" class="anchor" href="#c9-read-the-result">#</a></h3>
+<pre class="code" data-lang="bash"><code>python3<span class="w"> </span>code/scripts/analyze_control.py<span class="w"> </span><span class="nb">eval</span><span class="w"> </span>&lt;runs&gt;/control_base/eval_results.jsonl<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>&lt;runs&gt;/control_gspo/eval_results.jsonl<span class="w"> </span>--after-eval<span class="w"> </span><span class="m">1</span><span class="w">      </span><span class="c1"># update 50; --after-eval 2 for update 100</span>
+python3<span class="w"> </span>code/scripts/analyze_control.py<span class="w"> </span>train<span class="w"> </span>&lt;runs&gt;/control_gspo/step_stats.jsonl
+</code></pre>
+<h3 id="c9b-five-more-test-sets">C9b. Five more test sets<a aria-hidden="true" class="anchor" href="#c9b-five-more-test-sets">#</a></h3>
+<p>Evaluate the base model and the update-100 checkpoint on PocketRL’s other five sets, 1,047 problems. Run them after
+GSPO has ended, so nothing shares the GPU:</p>
+<pre class="code" data-lang="bash"><code><span class="nv">RUN_DIR</span><span class="o">=</span>/workspace/runs/control_base_sets<span class="w"> </span><span class="nv">RUN_NAME</span><span class="o">=</span>control_base_sets<span class="w"> </span><span class="nv">EVAL_CKPT</span><span class="o">=</span>/workspace/qwen/megatron<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span><span class="nv">EVAL_CONFIG</span><span class="o">=</span>code/rl/control_eval5_env.yaml<span class="w"> </span><span class="nv">EVAL_PROMPTS</span><span class="o">=</span><span class="m">675</span><span class="w"> </span><span class="nv">EVAL_COLLECT_PROMPTS</span><span class="o">=</span><span class="m">16</span><span class="w"> </span><span class="nv">RL_SEQ</span><span class="o">=</span><span class="m">3584</span><span class="w"> </span><span class="nv">RL_CUDA_GRAPHS</span><span class="o">=</span><span class="m">1</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>bash<span class="w"> </span>code/scripts/megatron/eval.sh<span class="w"> </span>&gt;<span class="w"> </span>/workspace/runs/control_base_sets.log<span class="w"> </span><span class="m">2</span>&gt;<span class="p">&amp;</span><span class="m">1</span>
+<span class="nv">RUN_DIR</span><span class="o">=</span>/workspace/runs/control_final_sets<span class="w"> </span><span class="nv">RUN_NAME</span><span class="o">=</span>control_final_sets<span class="w"> </span><span class="nv">EVAL_CKPT</span><span class="o">=</span>/workspace/runs/control_gspo/ckpt<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span><span class="nv">EVAL_CKPT_STEP</span><span class="o">=</span><span class="m">100</span><span class="w"> </span><span class="nv">EVAL_CONFIG</span><span class="o">=</span>code/rl/control_eval5_env.yaml<span class="w"> </span><span class="nv">EVAL_PROMPTS</span><span class="o">=</span><span class="m">675</span><span class="w"> </span><span class="nv">EVAL_COLLECT_PROMPTS</span><span class="o">=</span><span class="m">16</span><span class="w"> </span><span class="nv">RL_SEQ</span><span class="o">=</span><span class="m">3584</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span><span class="nv">RL_CUDA_GRAPHS</span><span class="o">=</span><span class="m">1</span><span class="w"> </span>bash<span class="w"> </span>code/scripts/megatron/eval.sh<span class="w"> </span>&gt;<span class="w"> </span>/workspace/runs/control_final_sets.log<span class="w"> </span><span class="m">2</span>&gt;<span class="p">&amp;</span><span class="m">1</span>
+</code></pre>
+<p><code>EVAL_PROMPTS=675</code> covers all of OlympiadBench, the largest set.
+Then read all six sets, MATH-500 from C6 and from the run’s second in-run evaluation:</p>
+<pre class="code" data-lang="bash"><code>python3<span class="w"> </span>code/scripts/analyze_control.py<span class="w"> </span>sets<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--before<span class="w"> </span>&lt;runs&gt;/control_base/eval_results.jsonl<span class="w"> </span>--before<span class="w"> </span>&lt;runs&gt;/control_base_sets/eval_results.jsonl<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--after<span class="w"> </span>&lt;runs&gt;/control_gspo/eval_results.jsonl@2<span class="w"> </span>--after<span class="w"> </span>&lt;runs&gt;/control_final_sets/eval_results.jsonl
+</code></pre>
+<p>The same tools check that the saved weights are the model the run evaluated in memory, on the dev split:</p>
+<pre class="code" data-lang="bash"><code>python3<span class="w"> </span>code/scripts/analyze_control.py<span class="w"> </span><span class="nb">eval</span><span class="w"> </span>&lt;runs&gt;/control_gspo/eval_results.jsonl<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>&lt;runs&gt;/control_final_sets/eval_results.jsonl<span class="w"> </span>--before-eval<span class="w"> </span><span class="m">2</span>
+</code></pre>
+<p>Expect mostly identical texts, not all: the batches differ.</p>
+<h3 id="c10-save-and-check-the-copy">C10. Save and check the copy<a aria-hidden="true" class="anchor" href="#c10-save-and-check-the-copy">#</a></h3>
+<p>Copy the runs folder, the conversion record, the parity reports, the data manifest and the final weights to durable
+storage. Check the copy file by file, by checksum, before you shut the machine down.
+<a href="/guide/checkpoints/">The checkpoints guide</a> shows how.</p>
+</section><section class="sec"><div class="kicker">// § 06</div><h2 id="what-to-expect">What to expect<a aria-hidden="true" class="anchor" href="#what-to-expect">#</a></h2>
+<p><strong>Setup to conversion:</strong> all 26 launch configurations passed setup’s flag check; the data built in 4 s with every
+SHA-256 matched; the conversion replaced 198 tensors and passed its strict key and shape check first time.</p>
+<p><strong>C6, the base model on MATH-500:</strong></p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th></th>
+<th>Ours</th>
+<th>PocketRL, Table 3</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>avg@8</td>
+<td>21.8%</td>
+<td>21.9%</td>
+</tr>
+<tr>
+<td>greedy</td>
+<td>33.6%</td>
+<td>—</td>
+</tr>
+<tr>
+<td>pass@8</td>
+<td>69.6%</td>
+<td>—</td>
+</tr>
+</tbody>
+</table></div>
+<p>A tenth of a point from their base reading: a mistake anywhere in the chain would have shown here.</p>
+<p>The first curriculum batch had 8.0 distinct texts per group of 8, and 93.8% of groups were mixed.</p>
+<p><strong>C7:</strong> PASS on 63,278 tokens of 64 answers: a mean absolute difference of 0.034 nats per token, and 0.92% of tokens
+over 0.5.</p>
+<p><strong>C8, training</strong> (16 problems × 8 answers per update, in blocks of 10 updates):</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Updates</th>
+<th>1–10</th>
+<th>21–30</th>
+<th>41–50</th>
+<th>61–70</th>
+<th>81–90</th>
+<th>91–100</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Solve rate</td>
+<td>24.1%</td>
+<td>28.3%</td>
+<td>37.1%</td>
+<td>47.0%</td>
+<td>49.8%</td>
+<td>53.8%</td>
+</tr>
+<tr>
+<td>Mixed groups</td>
+<td>71%</td>
+<td>71%</td>
+<td>81%</td>
+<td>71%</td>
+<td>78%</td>
+<td>66%</td>
+</tr>
+<tr>
+<td>Median answer (tokens)</td>
+<td>752</td>
+<td>796</td>
+<td>711</td>
+<td>688</td>
+<td>631</td>
+<td>614</td>
+</tr>
+</tbody>
+</table></div>
+<p>The solve rate went from 29.3% in updates 1–50 to 48.6% in updates 51–100 (Welch t 11.95). The first update’s KL was
+0.0000 on one GPU.
+No grading hit its time limit, and one gradient spike, at update 36, was caught and clipped.</p>
+<p><strong>The decision and the final numbers, MATH-500 avg@8:</strong></p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th></th>
+<th>Base</th>
+<th>Update 50</th>
+<th>Update 100</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>avg@8</td>
+<td>21.77%</td>
+<td>41.42%</td>
+<td>53.95%</td>
+</tr>
+<tr>
+<td>Gain over base (paired)</td>
+<td>—</td>
+<td>+19.65 (SE 1.13, t 17.3)</td>
+<td>+32.17 (SE 1.41, t 22.9)</td>
+</tr>
+<tr>
+<td>PocketRL Dense, read off its plot</td>
+<td>~22%</td>
+<td>~45%</td>
+<td>~53.5%</td>
+</tr>
+</tbody>
+</table></div>
+<p>The gain at update 50 cleared the 11.5-point bar: the pipeline works, and the weak base model explains our own small
+RL gain.
+By update 100 the gain was level with Dense’s.</p>
+<p><strong>C9b, all six sets, avg@8:</strong></p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Set (problems)</th>
+<th>Base</th>
+<th>Update 100</th>
+<th>Paired gain</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>MATH-500 (500)</td>
+<td>21.77%</td>
+<td>53.95%</td>
+<td>+32.17 (t 22.9)</td>
+</tr>
+<tr>
+<td>AIME24 (30)</td>
+<td>4.17%</td>
+<td>7.92%</td>
+<td>+3.75 (p 0.14)</td>
+</tr>
+<tr>
+<td>AIME25 (30)</td>
+<td>0.42%</td>
+<td>2.50%</td>
+<td>+2.08 (p 0.25)</td>
+</tr>
+<tr>
+<td>AMC23 (40)</td>
+<td>12.81%</td>
+<td>34.38%</td>
+<td>+21.56 (t 5.1)</td>
+</tr>
+<tr>
+<td>Minerva (272)</td>
+<td>5.88%</td>
+<td>16.36%</td>
+<td>+10.48 (t 8.4)</td>
+</tr>
+<tr>
+<td>OlympiadBench (675)</td>
+<td>12.98%</td>
+<td>24.19%</td>
+<td>+11.20 (t 12.6)</td>
+</tr>
+<tr>
+<td><strong>Mean of the six</strong></td>
+<td><strong>9.67%</strong></td>
+<td><strong>23.21%</strong></td>
+<td><strong>+13.54</strong> (t 15.2)</td>
+</tr>
+</tbody>
+</table></div>
+<p>PocketRL’s Dense arm reads about 23% for the six-set mean at update 100, so we are level there too.</p>
+<p>The AIME sets have 30 problems each, so their gains are not significant.</p>
+<p><strong>The saved weights:</strong> evaluated on their own, they agreed with the run’s in-memory evaluation as closely as two
+evaluations of the same weights did: 9 changed answers against 5.</p>
+</section><section class="sec"><div class="kicker">// § 07</div><h2 id="check-that-it-worked">Check that it worked<a aria-hidden="true" class="anchor" href="#check-that-it-worked">#</a></h2>
+<ul>
+<li>Setup ends with <code>== ready</code>, and <code>grep "Sampling defaults"</code> shows <code>top_k=0</code>.</li>
+<li>The base reading lands near PocketRL’s 21.9%.</li>
+<li>The log-prob check passes before any GSPO.</li>
+<li>Update 1 shows KL 0 and no “ratio not exactly 1” alarm.</li>
+<li>The log has no <code>[boxed grader]</code> timeout lines.</li>
+<li>The copy matches the machine’s files by checksum.</li>
+</ul>
+</section><section class="sec"><div class="kicker">// § 08</div><h2 id="common-problems">Common problems<a aria-hidden="true" class="anchor" href="#common-problems">#</a></h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Symptom</th>
+<th>Cause</th>
+<th>Fix</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>about 1.44 distinct texts per group of 8</td>
+<td>Qwen’s <code>generation_config.json</code> says <code>do_sample: false</code>, and Megatron’s endpoint turned that into greedy decoding</td>
+<td><code>make_qwen_tokenizer.py</code> never copies that file</td>
+</tr>
+<tr>
+<td>the skeleton stops after 44 s</td>
+<td>Megatron divides by <code>--eval-interval</code> even with no evaluation</td>
+<td><code>--eval-interval 1000</code> (in <code>qwen_skeleton.sh</code>)</td>
+</tr>
+<tr>
+<td>the greedy-text check fails, 11 of 20 openings</td>
+<td>a base model’s greedy answers start at near-ties that bf16 rounding flips</td>
+<td>gate on log-probabilities; keep greedy text as a report</td>
+</tr>
+<tr>
+<td>training hangs after update 16, the main thread at 100% CPU</td>
+<td>the grader’s sympy path spun on one answer, on the thread that drives generation</td>
+<td>skip grading of cut-off answers, and a 10 s CPU-time limit per grading</td>
+</tr>
+<tr>
+<td>one update’s gradient norm is 5.77 against 0.18–1.04</td>
+<td>one batch; Megatron’s re-run reproduced it, so not the GPU</td>
+<td>the clip at 1.0 scaled it down; nothing else needed</td>
+</tr>
+<tr>
+<td>Qwen’s own tokenizer is refused</td>
+<td>its pad token equals its end token, which would mask the end label</td>
+<td>the tokenizer copy’s pad is <code>&lt;|vision_pad|&gt;</code></td>
+</tr>
+</tbody>
+</table></div>
+</section><section class="sec"><div class="kicker">// § 09</div><h2 id="read-more">Read more<a aria-hidden="true" class="anchor" href="#read-more">#</a></h2>
+<ul>
+<li><a href="/blog/14-control-run/">Part 14: the control run</a> tells the story and what it means for our own model.</li>
+<li><a href="/guide/converting-checkpoints/">Converting checkpoints</a> and <a href="/guide/evaluation/">evaluation</a> cover C4–C7 and C9 in
+depth.</li>
+<li>Code: <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/prepare_control_data.py" rel="noopener" target="_blank">code/scripts/prepare_control_data.py</a>,
+<a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/make_qwen_tokenizer.py" rel="noopener" target="_blank">code/scripts/make_qwen_tokenizer.py</a>,
+<a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/megatron/qwen_skeleton.sh" rel="noopener" target="_blank">code/scripts/megatron/qwen_skeleton.sh</a>,
+<a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/megatron/convert_qwen2_hf.py" rel="noopener" target="_blank">code/scripts/megatron/convert_qwen2_hf.py</a>,
+<a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/qwen_logprob_parity.py" rel="noopener" target="_blank">code/scripts/qwen_logprob_parity.py</a>,
+<a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/analyze_control.py" rel="noopener" target="_blank">code/scripts/analyze_control.py</a>,
+<a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/rl/boxed_grader.py" rel="noopener" target="_blank">code/rl/boxed_grader.py</a>, <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/rl/rewards.py" rel="noopener" target="_blank">code/rl/rewards.py</a>.</li>
+</ul>
+</section>
+    </article>
+  </div>
+</div>
+
+</main>
+<footer class="footer">
+  <div class="wrap footer-in">
+    <span>© 2026 Prince Osei Aboagye</span>
+    <span class="footer-links"><a href="mailto:prince@cs.utah.edu">Email</a> · <a href="https://github.com/poaboagye">GitHub</a> · <a href="https://scholar.google.com/citations?user=T2ZJ6xYAAAAJ&amp;hl=en">Google Scholar</a> · <a href="https://www.linkedin.com/in/prince-osei-aboagye/">LinkedIn</a> · <a href="https://x.com/kp_aboagye">X</a> · <a href="/feed.xml">RSS</a></span>
+  </div>
+</footer>
+<script src="/js/site.js" defer></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+  onload="document.querySelectorAll('.article').forEach(function(el){renderMathInElement(el,{delimiters:[{left:'\\[',right:'\\]',display:true},{left:'\\(',right:'\\)',display:false}],ignoredTags:['script','noscript','style','textarea','pre','code'],throwOnError:false,strict:'ignore'})})"></script>
+</body>
+</html>

@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Projects · Prince Osei Aboagye</title>
+<meta name="description" content="Things I have built, with the code and write-ups.">
+<meta name="author" content="Prince Osei Aboagye">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Projects">
+<meta property="og:description" content="Things I have built, with the code and write-ups.">
+<meta property="og:url" content="https://poaboagye.github.io/">
+<meta name="twitter:card" content="summary">
+<link rel="alternate" type="application/rss+xml" title="Prince Osei Aboagye" href="/feed.xml">
+<link rel="icon" href="/img/favicon.svg" type="image/svg+xml">
+<script>
+(function(){ var t=null;var q=(location.search.match(/[?&]theme=(light|dark)/)||[])[1];try{t=q||localStorage.getItem('theme')}catch(e){t=q||null}
+if(t!=='light'&&t!=='dark'){t=(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light'}
+document.documentElement.setAttribute('data-theme',t)})();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="/css/site.css">
+<link rel="stylesheet" href="/css/pygments.css">
+
+</head>
+<body class="">
+<a class="skip" href="#main">Skip to content</a>
+<header class="topbar">
+  <div class="wrap topbar-in">
+    <a class="brand" href="/">Prince Osei Aboagye</a>
+    <nav class="nav" aria-label="Main">
+      <a href="/blog/">Blog</a>
+      <a href="/guide/">Guide</a>
+      <a href="/reference/">Reference</a>
+      <a href="/projects/" aria-current="page">Projects</a>
+      <button class="theme-toggle" type="button" aria-label="Switch between light and dark"><span class="tt-icon" aria-hidden="true">☾</span><span class="tt-label">Night</span></button>
+    </nav>
+  </div>
+</header>
+<main id="main">
+
+<section class="page-head grid-bg"><div class="wrap">
+  <div class="kicker">// Prince Osei Aboagye</div>
+  <h1 class="page-title">Projects</h1>
+  <p class="page-sub">Things I have built, with the code and write-ups.</p>
+</div></section>
+<div class="wrap">
+  <div class="proj-cards">
+  <div class="proj-card wide">
+    <div class="pc-group">LLM training and post-training</div>
+    <h2 class="pc-name">Mini DeepSeek V4</h2>
+    <p class="pc-text">A DeepSeek-V4-style mixture of experts (6.86B parameters, 1.22B active) built and trained end to end on 8×H100: pretraining, SFT and GSPO reinforcement learning, plus a control run that reproduced a published RL result.</p>
+    <p class="pc-links"><a href="/blog/00-start-here/">Series</a><a href="/guide/">Guide</a><a href="/reference/">Reference</a><a href="https://github.com/poaboagye/mini-deepseek-v4-public">Code</a></p>
+  </div><div class="proj-card">
+    <div class="pc-group">Course projects</div>
+    <h2 class="pc-name">Classifying Movie Reviews</h2>
+    <p class="pc-text">Machine-learning models that classify movie reviews as positive or negative, comparing algorithms and feature engineering for sentiment analysis (CS 6350, Machine Learning).</p>
+    <p class="pc-links"><a href="/files/movie_review_classification.pdf">Report</a></p>
+  </div><div class="proj-card">
+    <div class="pc-group">Course projects</div>
+    <h2 class="pc-name">Music Genre Classification by Lyrics</h2>
+    <p class="pc-text">Deep networks that classify genres (hip-hop, metal, rock, pop, country) from 380,000+ song lyrics, compared with KNN, random forests, XGBoost and SVMs (CS 6956, Deep Learning for NLP).</p>
+    <p class="pc-links"><a href="/files/music_genre_classification.pdf">Report</a></p>
+  </div><div class="proj-card">
+    <div class="pc-group">Course projects</div>
+    <h2 class="pc-name">Sentiment Classification with Topological Signatures</h2>
+    <p class="pc-text">Persistent homology as features for sentiment classification of text (CS 6170, Computational Topology).</p>
+    <p class="pc-links"><a href="/files/sentiment_topology.pdf">Report</a></p>
+  </div>
+  </div>
+</div>
+
+</main>
+<footer class="footer">
+  <div class="wrap footer-in">
+    <span>© 2026 Prince Osei Aboagye</span>
+    <span class="footer-links"><a href="mailto:prince@cs.utah.edu">Email</a> · <a href="https://github.com/poaboagye">GitHub</a> · <a href="https://scholar.google.com/citations?user=T2ZJ6xYAAAAJ&amp;hl=en">Google Scholar</a> · <a href="https://www.linkedin.com/in/prince-osei-aboagye/">LinkedIn</a> · <a href="https://x.com/kp_aboagye">X</a> · <a href="/feed.xml">RSS</a></span>
+  </div>
+</footer>
+<script src="/js/site.js" defer></script>
+
+</body>
+</html>
