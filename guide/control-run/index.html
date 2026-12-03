@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>The control run · Prince Osei Aboagye</title>
-<meta name="description" content="How to run our unchanged GSPO pipeline on Qwen2.5-Math-1.5B with PocketRL&#39;s data, prompt and grader on one H100, with a decision rule fixed in advance, and check the result stage by stage.">
+<meta name="description" content="How to run our GSPO pipeline on Qwen2.5-Math-1.5B with PocketRL&#39;s data, prompt and grader on one H100, with a decision rule fixed in advance, and check the result stage by stage.">
 <meta name="author" content="Prince Osei Aboagye">
 <meta property="og:type" content="website">
 <meta property="og:title" content="The control run">
-<meta property="og:description" content="How to run our unchanged GSPO pipeline on Qwen2.5-Math-1.5B with PocketRL&#39;s data, prompt and grader on one H100, with a decision rule fixed in advance, and check the result stage by stage.">
+<meta property="og:description" content="How to run our GSPO pipeline on Qwen2.5-Math-1.5B with PocketRL&#39;s data, prompt and grader on one H100, with a decision rule fixed in advance, and check the result stage by stage.">
 <meta property="og:url" content="https://poaboagye.github.io/guide/control-run/">
 <meta name="twitter:card" content="summary">
 <link rel="alternate" type="application/rss+xml" title="Prince Osei Aboagye" href="/feed.xml">
@@ -50,12 +50,12 @@ document.documentElement.setAttribute('data-theme',t)})();
     <article class="article doc-article">
       <div class="post-kicker"><span class="sq" aria-hidden="true"></span>Guide</div>
       <h1 class="doc-title">The control run</h1>
-      <p class="doc-sum">How to run our unchanged GSPO pipeline on Qwen2.5-Math-1.5B with PocketRL&#39;s data, prompt and grader on one H100, with a decision rule fixed in advance, and check the result stage by stage.</p>
+      <p class="doc-sum">How to run our GSPO pipeline on Qwen2.5-Math-1.5B with PocketRL&#39;s data, prompt and grader on one H100, with a decision rule fixed in advance, and check the result stage by stage.</p>
       <nav class="onpage" aria-label="On this page"><span class="toc-label">On this page</span>
         <a href="#what-you-will-do">What you will do</a><a href="#hardware-and-time">Hardware and time</a><a href="#what-is-ours-and-what-is-matched">What is ours and what is matched</a><a href="#the-decision-rule-fixed-before-any-data">The decision rule, fixed before any data</a><a href="#steps">Steps</a><a href="#what-to-expect">What to expect</a><a href="#check-that-it-worked">Check that it worked</a><a href="#common-problems">Common problems</a><a href="#read-more">Read more</a></nav>
       <section class="sec"><div class="kicker">// § 01</div><h2 id="what-you-will-do">What you will do<a aria-hidden="true" class="anchor" href="#what-you-will-do">#</a></h2>
 <p>Our own model gained little from RL. Was the base model too weak, or was our RL pipeline losing something? This run
-answers that. It puts our GSPO pipeline, unchanged, on a strong public base model, with the data, prompt and grader of
+answers that. It puts our GSPO pipeline, with its own learning rate, KL penalty and clipping, on a strong public base model, with the data, prompt and grader of
 a published study, PocketRL. Its Dense arm is the yardstick.</p>
 <p>The run has ten stages:</p>
 <ol>
@@ -79,7 +79,7 @@ after the last update, and two saves.</p>
 <div class="table-wrap"><table>
 <thead>
 <tr>
-<th>Ours, unchanged</th>
+<th>Ours</th>
 <th>Matched to PocketRL (commit 82ffdcc5)</th>
 </tr>
 </thead>
