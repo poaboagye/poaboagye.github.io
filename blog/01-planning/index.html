@@ -124,7 +124,7 @@ The work climbed from a laptop RTX 3060 (6 GB) to one H100 and then to 8×H100, 
 <ul>
 <li><strong>It fits.</strong> The handbook had trained this exact shape on 8×H100.</li>
 <li><strong>It has reference numbers.</strong> The handbook measured 149 TFLOP/s per GPU with perfectly even routing, and 125 with its tested router.</li>
-<li><strong>It has a clean control.</strong> Eight experts 1,024 wide match one dense layer 8,192 wide, so a dense twin does the same feed-forward work.</li>
+<li><strong>It has a clean control.</strong> Eight experts, each 1,024 wide, equal one dense layer 8,192 wide, so a dense twin does the same work per token.</li>
 </ul>
 <p>Two of DeepSeek V4’s changes went on top, both as Megatron flags rather than code: V4’s router scores and a clamp on each expert’s activation. A third V4 feature, normalizing queries and keys, was already in the handbook’s script.  <a href="/blog/02-the-model/">Part 2</a> gives the architecture and its parameter arithmetic.</p>
 <h3 id="how-many-tokens">How many tokens?<a aria-hidden="true" class="anchor" href="#how-many-tokens">#</a></h3>
