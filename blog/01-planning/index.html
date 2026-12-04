@@ -75,7 +75,7 @@ The work climbed from a laptop RTX 3060 (6 GB) to one H100 and then to 8×H100, 
 <li><strong>reinforcement learning (RL):</strong> sampling answers, grading them, and making the good ones more likely, here with GSPO (<a href="/blog/09-rl-grpo-gspo/">Part 9</a>).</li>
 </ul>
 <p>Around these three stages sit evaluation, a serving test, distillation and 4-bit training. Before the run, the plan ranked every stage in case time ran short: pretraining, the router study, SFT and GSPO had to run; 4-bit training would be dropped first, then distillation.  On the 8×H100 run, time did run short, and both were dropped to make room for GSPO (<a href="/blog/12-distillation-and-4bit/">Part 12</a>).</p>
-<p>The hardware fixed the rest. It came in three tiers: a laptop RTX 3060 with 6 GB, one H100, and one node of eight H100s joined by NVLink.  The 6.86B-parameter model only ever ran on the eight-GPU node.  Everything before it existed to make that run safe.</p>
+<p>The hardware shaped the rest of the plan. It came in three tiers: a laptop with an RTX 3060 (6 GB), a single H100, and one node of eight H100s connected by NVLink.  The full 6.86B-parameter model ran only on the eight-GPU node,  and the work before that run existed to catch problems first: on the laptop I debugged the RL loop with a 64M-parameter model, and on one H100 I rehearsed every stage with shrunk models.</p>
 <p>A few working rules held for the whole project:</p>
 <ul>
 <li>measured numbers only, never a forecast stated as a result;</li>
