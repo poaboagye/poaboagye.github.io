@@ -44,8 +44,8 @@ document.documentElement.setAttribute('data-theme',t)})();
 <div class="wrap doc">
   <div class="doc-grid">
     <aside class="doc-nav" aria-label="Guide pages"><div class="doc-nav-inner">
-      <a class="doc-nav-head" href="/guide/" target="_blank" rel="noopener">// Guide</a>
-      <ol><li><a href="/guide/setup/" target="_blank" rel="noopener">Setup</a></li><li><a href="/guide/data/" target="_blank" rel="noopener">Data</a></li><li><a href="/guide/pretraining/" target="_blank" rel="noopener">Pretraining</a></li><li><a href="/guide/sft/" target="_blank" rel="noopener">Supervised fine-tuning</a></li><li><a href="/guide/rl/" target="_blank" rel="noopener">Reinforcement learning with GSPO</a></li><li><a href="/guide/evaluation/" target="_blank" rel="noopener">Evaluation</a></li><li><a href="/guide/serving/" target="_blank" rel="noopener">Serving</a></li><li><a href="/guide/control-run/" target="_blank" rel="noopener">The control run</a></li><li><a href="/guide/distillation-and-4bit/" target="_blank" rel="noopener">Distillation and 4-bit training</a></li><li><a href="/guide/converting-checkpoints/" target="_blank" rel="noopener">Converting checkpoints</a></li><li><a href="/guide/monitoring/" aria-current="page" target="_blank" rel="noopener">Monitoring</a></li><li><a href="/guide/checkpoints/" target="_blank" rel="noopener">Checkpoints</a></li><li><a href="/guide/testing/" target="_blank" rel="noopener">Testing the pipeline</a></li><li><a href="/guide/troubleshooting/" target="_blank" rel="noopener">Troubleshooting</a></li></ol>
+      <a class="doc-nav-head" href="/guide/">// Guide</a>
+      <ol><li><a href="/guide/setup/">Setup</a></li><li><a href="/guide/data/">Data</a></li><li><a href="/guide/pretraining/">Pretraining</a></li><li><a href="/guide/sft/">Supervised fine-tuning</a></li><li><a href="/guide/rl/">Reinforcement learning with GSPO</a></li><li><a href="/guide/evaluation/">Evaluation</a></li><li><a href="/guide/serving/">Serving</a></li><li><a href="/guide/control-run/">The control run</a></li><li><a href="/guide/distillation-and-4bit/">Distillation and 4-bit training</a></li><li><a href="/guide/converting-checkpoints/">Converting checkpoints</a></li><li><a href="/guide/monitoring/" aria-current="page">Monitoring</a></li><li><a href="/guide/checkpoints/">Checkpoints</a></li><li><a href="/guide/testing/">Testing the pipeline</a></li><li><a href="/guide/troubleshooting/">Troubleshooting</a></li></ol>
     </div></aside>
     <article class="article doc-article">
       <div class="post-kicker"><span class="sq" aria-hidden="true"></span>Guide</div>
@@ -87,7 +87,7 @@ implements them.</p>
 </tr>
 <tr>
 <td><a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/stall_guard.py" rel="noopener" target="_blank">stall_guard.py</a></td>
-<td>stops a run whose logs stop changing (the <code>run</code> helper of <a href="/guide/setup/" target="_blank" rel="noopener">the setup guide</a>)</td>
+<td>stops a run whose logs stop changing (the <code>run</code> helper of <a href="/guide/setup/">the setup guide</a>)</td>
 </tr>
 <tr>
 <td><code>router_watch.py</code></td>
@@ -279,7 +279,7 @@ and re-runs that step once.</p>
 and the ones the trainer computes, at the same weights.
 Ours was 0.0133 nats per token on the one-GPU rehearsal and 0.0072 on the one-GPU control run.</p>
 <p>On our 8-GPU run the first update’s ratio was not exactly 1, so that alarm fired for a known reason: see
-<a href="/guide/rl/" target="_blank" rel="noopener">the RL guide</a>.</p>
+<a href="/guide/rl/">the RL guide</a>.</p>
 <h3 id="gpus-the-whole-time">GPUs, the whole time<a aria-hidden="true" class="anchor" href="#gpus-the-whole-time">#</a></h3>
 <div class="table-wrap"><table>
 <thead>
@@ -396,7 +396,7 @@ every row with its producer and status, and exits non-zero if any row has none.
 That reference document is not in the public repository, so the script cannot run from it: it looks for
 <code>pretraining/Metrics-and-Monitoring-Reference.md</code> beside <code>code/</code>, and its unit test skips itself.</p>
 <p>What you can use instead: the script’s <code>MAP</code> table names, for every metric we tracked, what writes it and where it
-lands, and <a href="/reference/metrics-glossary/" target="_blank" rel="noopener">the metrics glossary</a> defines each one. At the end of a run, check by hand
+lands, and <a href="/reference/metrics-glossary/">the metrics glossary</a> defines each one. At the end of a run, check by hand
 that each run folder holds the numbers you meant to record.
 A producer is whatever writes the number down: a Megatron flag, one of our scripts, or a step a person takes.</p>
 <p>At the end of our main run, all 281 rows had one: 113 verified, 110 built, 23 configuration, 13 done, 8 claims, 6 not
@@ -445,9 +445,9 @@ applicable, 4 manual, 3 needing 8 GPUs, and 1 to do.</p>
 </table></div>
 </section><section class="sec"><div class="kicker">// § 11</div><h2 id="read-more">Read more<a aria-hidden="true" class="anchor" href="#read-more">#</a></h2>
 <ul>
-<li><a href="/blog/13-evaluation/" target="_blank" rel="noopener">Part 13: evaluation</a> and <a href="/blog/15-lessons/" target="_blank" rel="noopener">Part 15: lessons</a> discuss what the alarms
+<li><a href="/blog/13-evaluation/">Part 13: evaluation</a> and <a href="/blog/15-lessons/">Part 15: lessons</a> discuss what the alarms
 caught.</li>
-<li>The <a href="/reference/metrics-glossary/" target="_blank" rel="noopener">metrics glossary</a> defines every metric named here.</li>
+<li>The <a href="/reference/metrics-glossary/">metrics glossary</a> defines every metric named here.</li>
 <li>Code: <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/run_monitor.py" rel="noopener" target="_blank">code/scripts/run_monitor.py</a>,
 <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/stall_guard.py" rel="noopener" target="_blank">code/scripts/stall_guard.py</a>,
 <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/gspo_run_report.py" rel="noopener" target="_blank">code/scripts/gspo_run_report.py</a>,
@@ -464,7 +464,7 @@ caught.</li>
 <footer class="footer">
   <div class="wrap footer-in">
     <span>© 2026 Prince Osei Aboagye</span>
-    <span class="footer-links"><a href="mailto:prince@cs.utah.edu">Email</a> · <a href="https://github.com/poaboagye" target="_blank" rel="noopener">GitHub</a> · <a href="https://scholar.google.com/citations?user=T2ZJ6xYAAAAJ&amp;hl=en" target="_blank" rel="noopener">Google Scholar</a> · <a href="https://www.linkedin.com/in/prince-osei-aboagye/" target="_blank" rel="noopener">LinkedIn</a> · <a href="https://x.com/kp_aboagye" target="_blank" rel="noopener">X</a> · <a href="/feed.xml" target="_blank" rel="noopener">RSS</a></span>
+    <span class="footer-links"><a href="mailto:prince@cs.utah.edu">Email</a> · <a href="https://github.com/poaboagye" target="_blank" rel="noopener">GitHub</a> · <a href="https://scholar.google.com/citations?user=T2ZJ6xYAAAAJ&amp;hl=en" target="_blank" rel="noopener">Google Scholar</a> · <a href="https://www.linkedin.com/in/prince-osei-aboagye/" target="_blank" rel="noopener">LinkedIn</a> · <a href="https://x.com/kp_aboagye" target="_blank" rel="noopener">X</a> · <a href="/feed.xml">RSS</a></span>
   </div>
 </footer>
 <script src="/js/site.js" defer></script>

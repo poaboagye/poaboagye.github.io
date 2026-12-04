@@ -44,8 +44,8 @@ document.documentElement.setAttribute('data-theme',t)})();
 <div class="wrap doc">
   <div class="doc-grid">
     <aside class="doc-nav" aria-label="Reference pages"><div class="doc-nav-inner">
-      <a class="doc-nav-head" href="/reference/" target="_blank" rel="noopener">// Reference</a>
-      <ol><li><a href="/reference/results/" target="_blank" rel="noopener">All results</a></li><li><a href="/reference/configs-and-flags/" aria-current="page" target="_blank" rel="noopener">Configs and flags</a></li><li><a href="/reference/metrics-glossary/" target="_blank" rel="noopener">Metrics glossary</a></li><li><a href="/reference/statistics-primer/" target="_blank" rel="noopener">Statistics primer</a></li><li><a href="/reference/performance/" target="_blank" rel="noopener">Performance</a></li><li><a href="/reference/data-and-model-cards/" target="_blank" rel="noopener">Data and model cards</a></li><li><a href="/reference/related-work/" target="_blank" rel="noopener">Related work</a></li></ol>
+      <a class="doc-nav-head" href="/reference/">// Reference</a>
+      <ol><li><a href="/reference/results/">All results</a></li><li><a href="/reference/configs-and-flags/" aria-current="page">Configs and flags</a></li><li><a href="/reference/metrics-glossary/">Metrics glossary</a></li><li><a href="/reference/statistics-primer/">Statistics primer</a></li><li><a href="/reference/performance/">Performance</a></li><li><a href="/reference/data-and-model-cards/">Data and model cards</a></li><li><a href="/reference/related-work/">Related work</a></li></ol>
     </div></aside>
     <article class="article doc-article">
       <div class="post-kicker"><span class="sq" aria-hidden="true"></span>Reference</div>
@@ -59,7 +59,7 @@ flag arrays, and each stage script composes them and starts <code>torchrun</code
 <code>DRY_RUN=1</code> prints a script’s arguments instead of launching, and <code>check_flags.py</code> builds each launch’s config before any GPU
 time is used.</p>
 <p>The base recipe is the HF MoE handbook’s tested launch script, with DeepSeek V4’s router flags on top.
-Exact commands for every stage are in the <a href="/guide/" target="_blank" rel="noopener">Guide</a>.</p>
+Exact commands for every stage are in the <a href="/guide/">Guide</a>.</p>
 </section><section class="sec"><div class="kicker">// § 01</div><h2 id="which-script-runs-which-stage">Which script runs which stage<a aria-hidden="true" class="anchor" href="#which-script-runs-which-stage">#</a></h2>
 <div class="table-wrap"><table>
 <thead>
@@ -716,7 +716,7 @@ loss, step 175 (0.748), was kept.</p>
 </table></div>
 </section><section class="sec"><div class="kicker">// § 11</div><h2 id="gspo">GSPO<a aria-hidden="true" class="anchor" href="#gspo">#</a></h2>
 <p>The loss is GSPO’s clipped objective with a K3 KL penalty to the SFT model. With the symbols defined in the
-<a href="/reference/metrics-glossary/" target="_blank" rel="noopener">metrics glossary</a>:</p>
+<a href="/reference/metrics-glossary/">metrics glossary</a>:</p>
 <div class="math-display">\[\mathcal{L} = -\frac{1}{M}\sum_{i=1}^{M} \min\Big(s_i A_i,\ \operatorname{clip}\left(s_i,\, 1-\varepsilon_{\text{lo}},\, 1+\varepsilon_{\text{hi}}\right) A_i\Big) + \beta\, \overline{\mathrm{KL}} \tag{6}\]</div>
 <p>Here <span class="math-inline">\(M\)</span> is the number of answers in the update, <span class="math-inline">\(s_i\)</span> is answer <span class="math-inline">\(i\)</span>’s length-normalised sequence ratio, <span class="math-inline">\(A_i\)</span> its group advantage,
 <span class="math-inline">\(\varepsilon_{\text{lo}}\)</span> and <span class="math-inline">\(\varepsilon_{\text{hi}}\)</span> the clip bounds, <span class="math-inline">\(\beta\)</span> the KL weight, and <span class="math-inline">\(\overline{\mathrm{KL}}\)</span> the
@@ -1023,7 +1023,7 @@ lines (35 steps).</p>
 <footer class="footer">
   <div class="wrap footer-in">
     <span>© 2026 Prince Osei Aboagye</span>
-    <span class="footer-links"><a href="mailto:prince@cs.utah.edu">Email</a> · <a href="https://github.com/poaboagye" target="_blank" rel="noopener">GitHub</a> · <a href="https://scholar.google.com/citations?user=T2ZJ6xYAAAAJ&amp;hl=en" target="_blank" rel="noopener">Google Scholar</a> · <a href="https://www.linkedin.com/in/prince-osei-aboagye/" target="_blank" rel="noopener">LinkedIn</a> · <a href="https://x.com/kp_aboagye" target="_blank" rel="noopener">X</a> · <a href="/feed.xml" target="_blank" rel="noopener">RSS</a></span>
+    <span class="footer-links"><a href="mailto:prince@cs.utah.edu">Email</a> · <a href="https://github.com/poaboagye" target="_blank" rel="noopener">GitHub</a> · <a href="https://scholar.google.com/citations?user=T2ZJ6xYAAAAJ&amp;hl=en" target="_blank" rel="noopener">Google Scholar</a> · <a href="https://www.linkedin.com/in/prince-osei-aboagye/" target="_blank" rel="noopener">LinkedIn</a> · <a href="https://x.com/kp_aboagye" target="_blank" rel="noopener">X</a> · <a href="/feed.xml">RSS</a></span>
   </div>
 </footer>
 <script src="/js/site.js" defer></script>

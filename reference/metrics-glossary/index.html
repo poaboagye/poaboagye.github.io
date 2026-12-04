@@ -44,8 +44,8 @@ document.documentElement.setAttribute('data-theme',t)})();
 <div class="wrap doc">
   <div class="doc-grid">
     <aside class="doc-nav" aria-label="Reference pages"><div class="doc-nav-inner">
-      <a class="doc-nav-head" href="/reference/" target="_blank" rel="noopener">// Reference</a>
-      <ol><li><a href="/reference/results/" target="_blank" rel="noopener">All results</a></li><li><a href="/reference/configs-and-flags/" target="_blank" rel="noopener">Configs and flags</a></li><li><a href="/reference/metrics-glossary/" aria-current="page" target="_blank" rel="noopener">Metrics glossary</a></li><li><a href="/reference/statistics-primer/" target="_blank" rel="noopener">Statistics primer</a></li><li><a href="/reference/performance/" target="_blank" rel="noopener">Performance</a></li><li><a href="/reference/data-and-model-cards/" target="_blank" rel="noopener">Data and model cards</a></li><li><a href="/reference/related-work/" target="_blank" rel="noopener">Related work</a></li></ol>
+      <a class="doc-nav-head" href="/reference/">// Reference</a>
+      <ol><li><a href="/reference/results/">All results</a></li><li><a href="/reference/configs-and-flags/">Configs and flags</a></li><li><a href="/reference/metrics-glossary/" aria-current="page">Metrics glossary</a></li><li><a href="/reference/statistics-primer/">Statistics primer</a></li><li><a href="/reference/performance/">Performance</a></li><li><a href="/reference/data-and-model-cards/">Data and model cards</a></li><li><a href="/reference/related-work/">Related work</a></li></ol>
     </div></aside>
     <article class="article doc-article">
       <div class="post-kicker"><span class="sq" aria-hidden="true"></span>Reference</div>
@@ -188,7 +188,7 @@ attention out.</p>
 <p><strong>Seen:</strong> the main pretraining run reached 194.7 TFLOP/s per GPU, MFU 19.7% by Megatron’s count and 17.7% by <span class="math-inline">\(6P\)</span>.
 The forced-even arm, perfectly balanced, spent 30.8% of its step in communication, with 3.96 ms per all-to-all: both targets missed.
 The main run’s own profile, at steps 50–52, put GEMMs at 21.8% of the step, memory-bound kernels at 24.6% and communication at 45.3%.
-The <a href="/reference/performance/" target="_blank" rel="noopener">performance page</a> has the full numbers.</p>
+The <a href="/reference/performance/">performance page</a> has the full numbers.</p>
 <h3 id="expert-balance-mixture-of-experts">Expert balance (mixture of experts)<a aria-hidden="true" class="anchor" href="#expert-balance-mixture-of-experts">#</a></h3>
 <div class="math-display">\[\mathrm{MaxVio} = \frac{\max_{e} c_e - \bar{c}}{\bar{c}}, \qquad \bar{c} = \frac{1}{E}\sum_{e=1}^{E} c_e \tag{5}\]</div>
 <p>Here <span class="math-inline">\(c_e\)</span> is the number of tokens routed to expert <span class="math-inline">\(e\)</span> in one layer and step, and <span class="math-inline">\(E = 64\)</span> is the number of experts.
@@ -532,7 +532,7 @@ answer is also low.</li>
 <tbody>
 <tr>
 <td>Mean reward</td>
-<td>The mean of the per-answer reward (<a href="/reference/configs-and-flags/" target="_blank" rel="noopener">configs</a>)</td>
+<td>The mean of the per-answer reward (<a href="/reference/configs-and-flags/">configs</a>)</td>
 <td>Recorded, not the signal: read the solve rate</td>
 </tr>
 <tr>
@@ -971,7 +971,7 @@ bytes in bf16.</p>
 <footer class="footer">
   <div class="wrap footer-in">
     <span>© 2026 Prince Osei Aboagye</span>
-    <span class="footer-links"><a href="mailto:prince@cs.utah.edu">Email</a> · <a href="https://github.com/poaboagye" target="_blank" rel="noopener">GitHub</a> · <a href="https://scholar.google.com/citations?user=T2ZJ6xYAAAAJ&amp;hl=en" target="_blank" rel="noopener">Google Scholar</a> · <a href="https://www.linkedin.com/in/prince-osei-aboagye/" target="_blank" rel="noopener">LinkedIn</a> · <a href="https://x.com/kp_aboagye" target="_blank" rel="noopener">X</a> · <a href="/feed.xml" target="_blank" rel="noopener">RSS</a></span>
+    <span class="footer-links"><a href="mailto:prince@cs.utah.edu">Email</a> · <a href="https://github.com/poaboagye" target="_blank" rel="noopener">GitHub</a> · <a href="https://scholar.google.com/citations?user=T2ZJ6xYAAAAJ&amp;hl=en" target="_blank" rel="noopener">Google Scholar</a> · <a href="https://www.linkedin.com/in/prince-osei-aboagye/" target="_blank" rel="noopener">LinkedIn</a> · <a href="https://x.com/kp_aboagye" target="_blank" rel="noopener">X</a> · <a href="/feed.xml">RSS</a></span>
   </div>
 </footer>
 <script src="/js/site.js" defer></script>

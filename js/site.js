@@ -7,13 +7,14 @@
     b.querySelector('.tt-icon').textContent = dark ? '☀' : '☾';
     b.querySelector('.tt-label').textContent = dark ? 'Day' : 'Night';
   }
-  // Links that scripts add after the page loads (the visitor globe) open in a new tab too, like every other link
-  // outside the top menu; the build already marks the page's own links.
+  // Links that scripts add after the page loads (the visitor globe) follow the build's tab rule: another website or
+  // a PDF opens in a new tab, a page of this site stays in this tab. The build already marks the page's own links.
   document.addEventListener('click', function (e) {
     var a = e.target.closest ? e.target.closest('a[href]') : null;
     if (!a || a.target || a.closest('.topbar')) return;
     var h = a.getAttribute('href') || '';
     if (h.charAt(0) === '#' || h.indexOf('mailto:') === 0) return;
+    if (a.origin === location.origin && !/\.pdf$/i.test(a.pathname)) return;
     a.target = '_blank';
     a.rel = (a.rel ? a.rel + ' ' : '') + 'noopener';
   });

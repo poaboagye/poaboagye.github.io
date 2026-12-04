@@ -44,8 +44,8 @@ document.documentElement.setAttribute('data-theme',t)})();
 <div class="wrap doc">
   <div class="doc-grid">
     <aside class="doc-nav" aria-label="Guide pages"><div class="doc-nav-inner">
-      <a class="doc-nav-head" href="/guide/" target="_blank" rel="noopener">// Guide</a>
-      <ol><li><a href="/guide/setup/" target="_blank" rel="noopener">Setup</a></li><li><a href="/guide/data/" target="_blank" rel="noopener">Data</a></li><li><a href="/guide/pretraining/" target="_blank" rel="noopener">Pretraining</a></li><li><a href="/guide/sft/" aria-current="page" target="_blank" rel="noopener">Supervised fine-tuning</a></li><li><a href="/guide/rl/" target="_blank" rel="noopener">Reinforcement learning with GSPO</a></li><li><a href="/guide/evaluation/" target="_blank" rel="noopener">Evaluation</a></li><li><a href="/guide/serving/" target="_blank" rel="noopener">Serving</a></li><li><a href="/guide/control-run/" target="_blank" rel="noopener">The control run</a></li><li><a href="/guide/distillation-and-4bit/" target="_blank" rel="noopener">Distillation and 4-bit training</a></li><li><a href="/guide/converting-checkpoints/" target="_blank" rel="noopener">Converting checkpoints</a></li><li><a href="/guide/monitoring/" target="_blank" rel="noopener">Monitoring</a></li><li><a href="/guide/checkpoints/" target="_blank" rel="noopener">Checkpoints</a></li><li><a href="/guide/testing/" target="_blank" rel="noopener">Testing the pipeline</a></li><li><a href="/guide/troubleshooting/" target="_blank" rel="noopener">Troubleshooting</a></li></ol>
+      <a class="doc-nav-head" href="/guide/">// Guide</a>
+      <ol><li><a href="/guide/setup/">Setup</a></li><li><a href="/guide/data/">Data</a></li><li><a href="/guide/pretraining/">Pretraining</a></li><li><a href="/guide/sft/" aria-current="page">Supervised fine-tuning</a></li><li><a href="/guide/rl/">Reinforcement learning with GSPO</a></li><li><a href="/guide/evaluation/">Evaluation</a></li><li><a href="/guide/serving/">Serving</a></li><li><a href="/guide/control-run/">The control run</a></li><li><a href="/guide/distillation-and-4bit/">Distillation and 4-bit training</a></li><li><a href="/guide/converting-checkpoints/">Converting checkpoints</a></li><li><a href="/guide/monitoring/">Monitoring</a></li><li><a href="/guide/checkpoints/">Checkpoints</a></li><li><a href="/guide/testing/">Testing the pipeline</a></li><li><a href="/guide/troubleshooting/">Troubleshooting</a></li></ol>
     </div></aside>
     <article class="article doc-article">
       <div class="post-kicker"><span class="sq" aria-hidden="true"></span>Guide</div>
@@ -55,7 +55,7 @@ document.documentElement.setAttribute('data-theme',t)})();
         <a href="#what-you-will-do">What you will do</a><a href="#hardware-and-time">Hardware and time</a><a href="#the-settings">The settings</a><a href="#steps">Steps</a><a href="#what-to-expect">What to expect</a><a href="#check-that-it-worked">Check that it worked</a><a href="#common-problems">Common problems</a><a href="#read-more">Read more</a></nav>
       <section class="sec"><div class="kicker">// § 01</div><h2 id="what-you-will-do">What you will do<a aria-hidden="true" class="anchor" href="#what-you-will-do">#</a></h2>
 <ul>
-<li>Fine-tune the pretrained model on the packed SFT set from <a href="/guide/data/" target="_blank" rel="noopener">the data guide</a>: 55,083 GSM8K-style word
+<li>Fine-tune the pretrained model on the packed SFT set from <a href="/guide/data/">the data guide</a>: 55,083 GSM8K-style word
 problems with worked answers.</li>
 <li>Save weights at about each epoch, and keep the save with the lowest validation loss.</li>
 <li>Measure format compliance at each saved epoch, the hold-out perplexity, and the after-SFT evaluation.</li>
@@ -124,7 +124,7 @@ lines, and <span class="math-inline">\(B\)</span> the rows per step.</p>
 Unpacked, 3 epochs would have been about 2,530 steps.</p>
 </section><section class="sec"><div class="kicker">// § 04</div><h2 id="steps">Steps<a aria-hidden="true" class="anchor" href="#steps">#</a></h2>
 <h3 id="1-train">1. Train<a aria-hidden="true" class="anchor" href="#1-train">#</a></h3>
-<p>From the shell you set up for <a href="/guide/pretraining/" target="_blank" rel="noopener">pretraining</a> (<code>env.sh</code> sourced, <code>MAIN_ROUTER=qb</code> exported):</p>
+<p>From the shell you set up for <a href="/guide/pretraining/">pretraining</a> (<code>env.sh</code> sourced, <code>MAIN_ROUTER=qb</code> exported):</p>
 <pre class="code" data-lang="bash"><code><span class="nv">EXTRA_ARGS</span><span class="o">=</span><span class="s2">"--moe-routing-trace-path /workspace/runs/sft/trace --moe-routing-trace-max-training-iters 5 \</span>
 <span class="s2">  --moe-routing-trace-capture-logits"</span><span class="w"> </span><span class="nv">PRETRAIN_CKPT</span><span class="o">=</span>/workspace/ckpt/pretrain<span class="w"> </span><span class="nv">CKPT_DIR</span><span class="o">=</span>/workspace/ckpt/sft<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>run<span class="w"> </span>sft<span class="w"> </span>bash<span class="w"> </span><span class="nv">$M</span>/sft.sh
@@ -163,7 +163,7 @@ I fixed this rule before seeing the data, and it kept step 175 of the six-epoch 
 python<span class="w"> </span>-I<span class="w"> </span>code/scripts/eval_budget.py<span class="w"> </span>--name<span class="w"> </span>eval_sft<span class="w"> </span>--ckpt<span class="w"> </span>/workspace/ckpt/sft<span class="w"> </span><span class="se">\</span>
 <span class="w">    </span>--config<span class="w"> </span>code/rl/heldout_eval_env.yaml<span class="w"> </span>--budget-min<span class="w"> </span><span class="m">15</span>
 </code></pre>
-<p><a href="/guide/evaluation/" target="_blank" rel="noopener">The evaluation guide</a> explains what <code>eval_budget.py</code> runs within its limit.</p>
+<p><a href="/guide/evaluation/">The evaluation guide</a> explains what <code>eval_budget.py</code> runs within its limit.</p>
 <h3 id="6-the-sft-rl-gate">6. The SFT → RL gate<a aria-hidden="true" class="anchor" href="#6-the-sft-rl-gate">#</a></h3>
 <p>RL learns only from groups of answers to one problem that are neither all right nor all wrong. The gate checks there
 are enough of them before you use GPU time on RL:</p>
@@ -330,7 +330,7 @@ tier, a FAIL.
 The answers show why. The model writes the format exactly but copies the question’s first number: “What is 96 + 83?”
 gets <code>&lt;answer&gt;96&lt;/answer&gt;</code>.
 More epochs gave a better fit, not the RL signal. The fix that worked was the medium tier with 32 answers per problem,
-on <a href="/guide/rl/" target="_blank" rel="noopener">the RL page</a>.</p>
+on <a href="/guide/rl/">the RL page</a>.</p>
 </section><section class="sec"><div class="kicker">// § 06</div><h2 id="check-that-it-worked">Check that it worked<a aria-hidden="true" class="anchor" href="#check-that-it-worked">#</a></h2>
 <ul>
 <li>
@@ -389,14 +389,14 @@ gate’s 200 answers.</p>
 <tr>
 <td>the gate’s group signal fails</td>
 <td>the model writes the format but rarely the right number</td>
-<td>a harder-but-learnable tier and more answers per problem (<a href="/guide/rl/" target="_blank" rel="noopener">RL</a>)</td>
+<td>a harder-but-learnable tier and more answers per problem (<a href="/guide/rl/">RL</a>)</td>
 </tr>
 </tbody>
 </table></div>
-<p>More are in <a href="/guide/troubleshooting/" target="_blank" rel="noopener">the troubleshooting table</a>.</p>
+<p>More are in <a href="/guide/troubleshooting/">the troubleshooting table</a>.</p>
 </section><section class="sec"><div class="kicker">// § 08</div><h2 id="read-more">Read more<a aria-hidden="true" class="anchor" href="#read-more">#</a></h2>
 <ul>
-<li><a href="/blog/07-sft/" target="_blank" rel="noopener">Part 7: supervised fine-tuning</a> explains why SFT taught the format and not the arithmetic.</li>
+<li><a href="/blog/07-sft/">Part 7: supervised fine-tuning</a> explains why SFT taught the format and not the arithmetic.</li>
 <li>Code: <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/megatron/sft.sh" rel="noopener" target="_blank">code/scripts/megatron/sft.sh</a>,
 <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/megatron/sft_common.sh" rel="noopener" target="_blank">code/scripts/megatron/sft_common.sh</a>,
 <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/megatron/eval.sh" rel="noopener" target="_blank">code/scripts/megatron/eval.sh</a>,
@@ -413,7 +413,7 @@ gate’s 200 answers.</p>
 <footer class="footer">
   <div class="wrap footer-in">
     <span>© 2026 Prince Osei Aboagye</span>
-    <span class="footer-links"><a href="mailto:prince@cs.utah.edu">Email</a> · <a href="https://github.com/poaboagye" target="_blank" rel="noopener">GitHub</a> · <a href="https://scholar.google.com/citations?user=T2ZJ6xYAAAAJ&amp;hl=en" target="_blank" rel="noopener">Google Scholar</a> · <a href="https://www.linkedin.com/in/prince-osei-aboagye/" target="_blank" rel="noopener">LinkedIn</a> · <a href="https://x.com/kp_aboagye" target="_blank" rel="noopener">X</a> · <a href="/feed.xml" target="_blank" rel="noopener">RSS</a></span>
+    <span class="footer-links"><a href="mailto:prince@cs.utah.edu">Email</a> · <a href="https://github.com/poaboagye" target="_blank" rel="noopener">GitHub</a> · <a href="https://scholar.google.com/citations?user=T2ZJ6xYAAAAJ&amp;hl=en" target="_blank" rel="noopener">Google Scholar</a> · <a href="https://www.linkedin.com/in/prince-osei-aboagye/" target="_blank" rel="noopener">LinkedIn</a> · <a href="https://x.com/kp_aboagye" target="_blank" rel="noopener">X</a> · <a href="/feed.xml">RSS</a></span>
   </div>
 </footer>
 <script src="/js/site.js" defer></script>

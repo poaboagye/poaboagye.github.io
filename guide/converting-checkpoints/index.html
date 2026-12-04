@@ -44,8 +44,8 @@ document.documentElement.setAttribute('data-theme',t)})();
 <div class="wrap doc">
   <div class="doc-grid">
     <aside class="doc-nav" aria-label="Guide pages"><div class="doc-nav-inner">
-      <a class="doc-nav-head" href="/guide/" target="_blank" rel="noopener">// Guide</a>
-      <ol><li><a href="/guide/setup/" target="_blank" rel="noopener">Setup</a></li><li><a href="/guide/data/" target="_blank" rel="noopener">Data</a></li><li><a href="/guide/pretraining/" target="_blank" rel="noopener">Pretraining</a></li><li><a href="/guide/sft/" target="_blank" rel="noopener">Supervised fine-tuning</a></li><li><a href="/guide/rl/" target="_blank" rel="noopener">Reinforcement learning with GSPO</a></li><li><a href="/guide/evaluation/" target="_blank" rel="noopener">Evaluation</a></li><li><a href="/guide/serving/" target="_blank" rel="noopener">Serving</a></li><li><a href="/guide/control-run/" target="_blank" rel="noopener">The control run</a></li><li><a href="/guide/distillation-and-4bit/" target="_blank" rel="noopener">Distillation and 4-bit training</a></li><li><a href="/guide/converting-checkpoints/" aria-current="page" target="_blank" rel="noopener">Converting checkpoints</a></li><li><a href="/guide/monitoring/" target="_blank" rel="noopener">Monitoring</a></li><li><a href="/guide/checkpoints/" target="_blank" rel="noopener">Checkpoints</a></li><li><a href="/guide/testing/" target="_blank" rel="noopener">Testing the pipeline</a></li><li><a href="/guide/troubleshooting/" target="_blank" rel="noopener">Troubleshooting</a></li></ol>
+      <a class="doc-nav-head" href="/guide/">// Guide</a>
+      <ol><li><a href="/guide/setup/">Setup</a></li><li><a href="/guide/data/">Data</a></li><li><a href="/guide/pretraining/">Pretraining</a></li><li><a href="/guide/sft/">Supervised fine-tuning</a></li><li><a href="/guide/rl/">Reinforcement learning with GSPO</a></li><li><a href="/guide/evaluation/">Evaluation</a></li><li><a href="/guide/serving/">Serving</a></li><li><a href="/guide/control-run/">The control run</a></li><li><a href="/guide/distillation-and-4bit/">Distillation and 4-bit training</a></li><li><a href="/guide/converting-checkpoints/" aria-current="page">Converting checkpoints</a></li><li><a href="/guide/monitoring/">Monitoring</a></li><li><a href="/guide/checkpoints/">Checkpoints</a></li><li><a href="/guide/testing/">Testing the pipeline</a></li><li><a href="/guide/troubleshooting/">Troubleshooting</a></li></ol>
     </div></aside>
     <article class="article doc-article">
       <div class="post-kicker"><span class="sq" aria-hidden="true"></span>Guide</div>
@@ -177,7 +177,7 @@ Ours: 198 tensors replaced, which is 2 plus 7 per layer over 28 layers. It kept 
 <code>_extra_state</code> entries, and the embedding’s first 151,680 of 151,936 rows.
 The strict key and shape check passed on the first try.</p>
 <h3 id="4-check-the-converted-model">4. Check the converted model<a aria-hidden="true" class="anchor" href="#4-check-the-converted-model">#</a></h3>
-<p>First evaluate the converted base model, as stage C6 of <a href="/guide/control-run/" target="_blank" rel="noopener">the control run</a> does. That gives a
+<p>First evaluate the converted base model, as stage C6 of <a href="/guide/control-run/">the control run</a> does. That gives a
 score to compare with the published one, and the sampled tokens with Megatron’s log-probabilities. Then the gate:</p>
 <pre class="code" data-lang="bash"><code>python<span class="w"> </span>code/scripts/qwen_logprob_parity.py<span class="w"> </span><span class="s2">"</span><span class="nv">$QWEN_HF_DIR</span><span class="s2">"</span><span class="w"> </span><span class="s2">"</span><span class="nv">$TOKENIZER_DIR</span><span class="s2">"</span><span class="w"> </span>/workspace/runs/control_base/rollouts.jsonl<span class="w"> </span><span class="se">\</span>
 <span class="w">    </span>/workspace/runs/control_base/rollout_logprobs.jsonl<span class="w"> </span>--n<span class="w"> </span><span class="m">64</span><span class="w"> </span>--out<span class="w"> </span>/workspace/runs/control_base/logprob_parity.json
@@ -236,7 +236,7 @@ and RoPE base 500,000. Its router picks the top 8 on the logits plus a quantile 
 weights scaled by 2.5, and its SwiGLU is clamped. Neither vLLM nor SGLang loads it as is.</li>
 </ul>
 <p>Inside Megatron, one conversion does exist and we used it: the weights-only copy, which turns a full checkpoint into
-the bf16 weights alone. <a href="/guide/checkpoints/" target="_blank" rel="noopener">The checkpoints guide</a> shows it.</p>
+the bf16 weights alone. <a href="/guide/checkpoints/">The checkpoints guide</a> shows it.</p>
 </section><section class="sec"><div class="kicker">// § 08</div><h2 id="common-problems">Common problems<a aria-hidden="true" class="anchor" href="#common-problems">#</a></h2>
 <div class="table-wrap"><table>
 <thead>
@@ -281,7 +281,7 @@ Megatron reads the fused QKV as Hugging Face’s heads, and that its SwiGLU on t
 <p>The log-prob check has 5 tests, the tokenizer copy 6, and the greedy-text report 4.</p>
 </section><section class="sec"><div class="kicker">// § 10</div><h2 id="read-more">Read more<a aria-hidden="true" class="anchor" href="#read-more">#</a></h2>
 <ul>
-<li><a href="/blog/14-control-run/" target="_blank" rel="noopener">Part 14: the control run</a> explains why the conversion had to be exact.</li>
+<li><a href="/blog/14-control-run/">Part 14: the control run</a> explains why the conversion had to be exact.</li>
 <li>Code: <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/megatron/convert_qwen2_hf.py" rel="noopener" target="_blank">code/scripts/megatron/convert_qwen2_hf.py</a>,
 <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/megatron/qwen_skeleton.sh" rel="noopener" target="_blank">code/scripts/megatron/qwen_skeleton.sh</a>,
 <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/make_qwen_tokenizer.py" rel="noopener" target="_blank">code/scripts/make_qwen_tokenizer.py</a>,
@@ -297,7 +297,7 @@ Megatron reads the fused QKV as Hugging Face’s heads, and that its SwiGLU on t
 <footer class="footer">
   <div class="wrap footer-in">
     <span>© 2026 Prince Osei Aboagye</span>
-    <span class="footer-links"><a href="mailto:prince@cs.utah.edu">Email</a> · <a href="https://github.com/poaboagye" target="_blank" rel="noopener">GitHub</a> · <a href="https://scholar.google.com/citations?user=T2ZJ6xYAAAAJ&amp;hl=en" target="_blank" rel="noopener">Google Scholar</a> · <a href="https://www.linkedin.com/in/prince-osei-aboagye/" target="_blank" rel="noopener">LinkedIn</a> · <a href="https://x.com/kp_aboagye" target="_blank" rel="noopener">X</a> · <a href="/feed.xml" target="_blank" rel="noopener">RSS</a></span>
+    <span class="footer-links"><a href="mailto:prince@cs.utah.edu">Email</a> · <a href="https://github.com/poaboagye" target="_blank" rel="noopener">GitHub</a> · <a href="https://scholar.google.com/citations?user=T2ZJ6xYAAAAJ&amp;hl=en" target="_blank" rel="noopener">Google Scholar</a> · <a href="https://www.linkedin.com/in/prince-osei-aboagye/" target="_blank" rel="noopener">LinkedIn</a> · <a href="https://x.com/kp_aboagye" target="_blank" rel="noopener">X</a> · <a href="/feed.xml">RSS</a></span>
   </div>
 </footer>
 <script src="/js/site.js" defer></script>
