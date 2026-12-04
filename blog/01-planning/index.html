@@ -71,7 +71,7 @@ The work climbed from a laptop RTX 3060 (6 GB) to one H100 and then to 8×H100, 
 <p>The pipeline has three training stages:</p>
 <ul>
 <li><strong>pretraining:</strong> next-token prediction on web text, here FineWeb-Edu;</li>
-<li><strong>supervised fine-tuning (SFT):</strong> training on worked question–answer pairs, to teach the answer format;</li>
+<li><strong>supervised fine-tuning (SFT):</strong> next-token training on questions paired with fully worked solutions, with the loss restricted to the solution tokens, to teach the answer format;</li>
 <li><strong>reinforcement learning (RL):</strong> sampling answers, grading them, and making the good ones more likely, here with GSPO (<a href="/blog/09-rl-grpo-gspo/">Part 9</a>).</li>
 </ul>
 <p>Evaluation, a serving test, distillation and 4-bit training sit around them. The plan ranked every stage before the run. Pretraining, a router study, SFT and GSPO could not be cut; 4-bit training would go first, then distillation.  On the 8×H100 run both were cut, as the order said (<a href="/blog/12-distillation-and-4bit/">Part 12</a>).</p>
