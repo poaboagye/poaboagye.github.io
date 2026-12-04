@@ -67,7 +67,7 @@ The work climbed from a laptop RTX 3060 (6 GB) to one H100 and then to 8×H100, 
 </ul>
 </section><section class="sec"><div class="kicker">// § 02</div><h2 id="the-goal-and-the-scope">The goal and the scope<a aria-hidden="true" class="anchor" href="#the-goal-and-the-scope">#</a></h2>
 <p>One question runs through this series. Can one engineer, starting on a laptop, train a DeepSeek-V4-style mixture of experts end to end, and know which results to trust? A run that finishes but cannot be trusted teaches little.</p>
-<p>A <em>mixture of experts</em> (MoE) is a transformer whose feed-forward layers are split into many small networks, the <em>experts</em>. A <em>router</em> sends each token to a few of them. The model therefore stores far more parameters than it uses for any one token. <a href="/blog/02-the-model/">Part 2</a> explains it from scratch.</p>
+<p>A <em>mixture of experts</em> (MoE) is a transformer in which the feed-forward blocks are replaced by many smaller feed-forward networks, the <em>experts</em>, and a learned <em>router</em> sends each token to only a few of them. The total parameter count therefore grows with the number of experts, while the compute per token grows only with the few that are active. <a href="/blog/02-the-model/">Part 2</a> explains it from scratch.</p>
 <p>The pipeline has three training stages:</p>
 <ul>
 <li><strong>pretraining:</strong> next-token prediction on web text, here FineWeb-Edu;</li>
