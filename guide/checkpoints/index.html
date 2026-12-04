@@ -44,8 +44,8 @@ document.documentElement.setAttribute('data-theme',t)})();
 <div class="wrap doc">
   <div class="doc-grid">
     <aside class="doc-nav" aria-label="Guide pages"><div class="doc-nav-inner">
-      <a class="doc-nav-head" href="/guide/">// Guide</a>
-      <ol><li><a href="/guide/setup/">Setup</a></li><li><a href="/guide/data/">Data</a></li><li><a href="/guide/pretraining/">Pretraining</a></li><li><a href="/guide/sft/">Supervised fine-tuning</a></li><li><a href="/guide/rl/">Reinforcement learning with GSPO</a></li><li><a href="/guide/evaluation/">Evaluation</a></li><li><a href="/guide/serving/">Serving</a></li><li><a href="/guide/control-run/">The control run</a></li><li><a href="/guide/distillation-and-4bit/">Distillation and 4-bit training</a></li><li><a href="/guide/converting-checkpoints/">Converting checkpoints</a></li><li><a href="/guide/monitoring/">Monitoring</a></li><li><a href="/guide/checkpoints/" aria-current="page">Checkpoints</a></li><li><a href="/guide/testing/">Testing the pipeline</a></li><li><a href="/guide/troubleshooting/">Troubleshooting</a></li></ol>
+      <a class="doc-nav-head" href="/guide/" target="_blank" rel="noopener">// Guide</a>
+      <ol><li><a href="/guide/setup/" target="_blank" rel="noopener">Setup</a></li><li><a href="/guide/data/" target="_blank" rel="noopener">Data</a></li><li><a href="/guide/pretraining/" target="_blank" rel="noopener">Pretraining</a></li><li><a href="/guide/sft/" target="_blank" rel="noopener">Supervised fine-tuning</a></li><li><a href="/guide/rl/" target="_blank" rel="noopener">Reinforcement learning with GSPO</a></li><li><a href="/guide/evaluation/" target="_blank" rel="noopener">Evaluation</a></li><li><a href="/guide/serving/" target="_blank" rel="noopener">Serving</a></li><li><a href="/guide/control-run/" target="_blank" rel="noopener">The control run</a></li><li><a href="/guide/distillation-and-4bit/" target="_blank" rel="noopener">Distillation and 4-bit training</a></li><li><a href="/guide/converting-checkpoints/" target="_blank" rel="noopener">Converting checkpoints</a></li><li><a href="/guide/monitoring/" target="_blank" rel="noopener">Monitoring</a></li><li><a href="/guide/checkpoints/" aria-current="page" target="_blank" rel="noopener">Checkpoints</a></li><li><a href="/guide/testing/" target="_blank" rel="noopener">Testing the pipeline</a></li><li><a href="/guide/troubleshooting/" target="_blank" rel="noopener">Troubleshooting</a></li></ol>
     </div></aside>
     <article class="article doc-article">
       <div class="post-kicker"><span class="sq" aria-hidden="true"></span>Guide</div>
@@ -117,7 +117,7 @@ moments.</p>
 The measured sizes: 96.1 GB for the full pretraining checkpoint in 23 files, and 13,743,073,344 bytes for its
 weights-only copy.
 Treat the formula as a rule of thumb that matched our sizes, and plan the disk with it, as in
-<a href="/guide/setup/">the setup guide</a>.</p>
+<a href="/guide/setup/" target="_blank" rel="noopener">the setup guide</a>.</p>
 <h3 id="how-often-to-save">How often to save<a aria-hidden="true" class="anchor" href="#how-often-to-save">#</a></h3>
 <div class="math-display">\[t_{\text{lost}} \le I \times t_{\text{step}}\]</div>
 <p>where <span class="math-inline">\(I\)</span> is the save interval in steps and <span class="math-inline">\(t_{\text{step}}\)</span> the time of one step.</p>
@@ -175,7 +175,7 @@ its fp32 main weights are not kept.
 written in 100 s.
 On the shrunk rehearsal model, the copy was 165 MB against the full checkpoint’s 1,000 MB.</p>
 <p>Before you delete old full checkpoints, save what lives only in them: the router’s bias at each save, and the expert
-counts. <a href="/guide/pretraining/">The pretraining guide</a> has the two commands.</p>
+counts. <a href="/guide/pretraining/" target="_blank" rel="noopener">The pretraining guide</a> has the two commands.</p>
 </section><section class="sec"><div class="kicker">// § 06</div><h2 id="check-a-copy-by-checksum">Check a copy by checksum<a aria-hidden="true" class="anchor" href="#check-a-copy-by-checksum">#</a></h2>
 <p>Write the SHA-256 of every file you keep, on the machine that made them:</p>
 <pre class="code" data-lang="bash"><code>find<span class="w"> </span>/workspace/weights<span class="w"> </span>/workspace/ckpt/sft<span class="w"> </span>-type<span class="w"> </span>f<span class="w"> </span>-exec<span class="w"> </span>sha256sum<span class="w"> </span><span class="o">{}</span><span class="w"> </span>+<span class="w"> </span>&gt;<span class="w"> </span>/workspace/runs/weights_sha256.txt
@@ -279,7 +279,7 @@ On the laptop, with fp32 weights and a fixed evaluation seed, a saved model repr
 </table></div>
 </section><section class="sec"><div class="kicker">// § 09</div><h2 id="read-more">Read more<a aria-hidden="true" class="anchor" href="#read-more">#</a></h2>
 <ul>
-<li><a href="/blog/05-numerics-and-reproducibility/">Part 5: numerics and reproducibility</a> explains the fp16, bf16 and fp32
+<li><a href="/blog/05-numerics-and-reproducibility/" target="_blank" rel="noopener">Part 5: numerics and reproducibility</a> explains the fp16, bf16 and fp32
 traps behind these rules.</li>
 <li>Code: <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/megatron/common.sh" rel="noopener" target="_blank">code/scripts/megatron/common.sh</a>,
 <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/megatron/gspo.sh" rel="noopener" target="_blank">code/scripts/megatron/gspo.sh</a>,
@@ -296,7 +296,7 @@ traps behind these rules.</li>
 <footer class="footer">
   <div class="wrap footer-in">
     <span>© 2026 Prince Osei Aboagye</span>
-    <span class="footer-links"><a href="mailto:prince@cs.utah.edu">Email</a> · <a href="https://github.com/poaboagye">GitHub</a> · <a href="https://scholar.google.com/citations?user=T2ZJ6xYAAAAJ&amp;hl=en">Google Scholar</a> · <a href="https://www.linkedin.com/in/prince-osei-aboagye/">LinkedIn</a> · <a href="https://x.com/kp_aboagye">X</a> · <a href="/feed.xml">RSS</a></span>
+    <span class="footer-links"><a href="mailto:prince@cs.utah.edu">Email</a> · <a href="https://github.com/poaboagye" target="_blank" rel="noopener">GitHub</a> · <a href="https://scholar.google.com/citations?user=T2ZJ6xYAAAAJ&amp;hl=en" target="_blank" rel="noopener">Google Scholar</a> · <a href="https://www.linkedin.com/in/prince-osei-aboagye/" target="_blank" rel="noopener">LinkedIn</a> · <a href="https://x.com/kp_aboagye" target="_blank" rel="noopener">X</a> · <a href="/feed.xml" target="_blank" rel="noopener">RSS</a></span>
   </div>
 </footer>
 <script src="/js/site.js" defer></script>

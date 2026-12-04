@@ -44,8 +44,8 @@ document.documentElement.setAttribute('data-theme',t)})();
 <div class="wrap doc">
   <div class="doc-grid">
     <aside class="doc-nav" aria-label="Guide pages"><div class="doc-nav-inner">
-      <a class="doc-nav-head" href="/guide/">// Guide</a>
-      <ol><li><a href="/guide/setup/" aria-current="page">Setup</a></li><li><a href="/guide/data/">Data</a></li><li><a href="/guide/pretraining/">Pretraining</a></li><li><a href="/guide/sft/">Supervised fine-tuning</a></li><li><a href="/guide/rl/">Reinforcement learning with GSPO</a></li><li><a href="/guide/evaluation/">Evaluation</a></li><li><a href="/guide/serving/">Serving</a></li><li><a href="/guide/control-run/">The control run</a></li><li><a href="/guide/distillation-and-4bit/">Distillation and 4-bit training</a></li><li><a href="/guide/converting-checkpoints/">Converting checkpoints</a></li><li><a href="/guide/monitoring/">Monitoring</a></li><li><a href="/guide/checkpoints/">Checkpoints</a></li><li><a href="/guide/testing/">Testing the pipeline</a></li><li><a href="/guide/troubleshooting/">Troubleshooting</a></li></ol>
+      <a class="doc-nav-head" href="/guide/" target="_blank" rel="noopener">// Guide</a>
+      <ol><li><a href="/guide/setup/" aria-current="page" target="_blank" rel="noopener">Setup</a></li><li><a href="/guide/data/" target="_blank" rel="noopener">Data</a></li><li><a href="/guide/pretraining/" target="_blank" rel="noopener">Pretraining</a></li><li><a href="/guide/sft/" target="_blank" rel="noopener">Supervised fine-tuning</a></li><li><a href="/guide/rl/" target="_blank" rel="noopener">Reinforcement learning with GSPO</a></li><li><a href="/guide/evaluation/" target="_blank" rel="noopener">Evaluation</a></li><li><a href="/guide/serving/" target="_blank" rel="noopener">Serving</a></li><li><a href="/guide/control-run/" target="_blank" rel="noopener">The control run</a></li><li><a href="/guide/distillation-and-4bit/" target="_blank" rel="noopener">Distillation and 4-bit training</a></li><li><a href="/guide/converting-checkpoints/" target="_blank" rel="noopener">Converting checkpoints</a></li><li><a href="/guide/monitoring/" target="_blank" rel="noopener">Monitoring</a></li><li><a href="/guide/checkpoints/" target="_blank" rel="noopener">Checkpoints</a></li><li><a href="/guide/testing/" target="_blank" rel="noopener">Testing the pipeline</a></li><li><a href="/guide/troubleshooting/" target="_blank" rel="noopener">Troubleshooting</a></li></ol>
     </div></aside>
     <article class="article doc-article">
       <div class="post-kicker"><span class="sq" aria-hidden="true"></span>Guide</div>
@@ -94,12 +94,12 @@ will need to adapt.</p>
 <p>The shrunk models on one H100 only test the plumbing. Their speeds and losses say nothing about the full model.</p>
 <p><strong>Which guide pages need which level:</strong></p>
 <ul>
-<li>laptop: <a href="/guide/data/">data</a>, <a href="/guide/testing/">testing</a>, the Phase 0 parts of <a href="/guide/rl/">RL</a> and
-<a href="/guide/distillation-and-4bit/">distillation</a>;</li>
-<li>one H100: the <a href="/guide/control-run/">control run</a>, <a href="/guide/converting-checkpoints/">converting checkpoints</a>, and a
+<li>laptop: <a href="/guide/data/" target="_blank" rel="noopener">data</a>, <a href="/guide/testing/" target="_blank" rel="noopener">testing</a>, the Phase 0 parts of <a href="/guide/rl/" target="_blank" rel="noopener">RL</a> and
+<a href="/guide/distillation-and-4bit/" target="_blank" rel="noopener">distillation</a>;</li>
+<li>one H100: the <a href="/guide/control-run/" target="_blank" rel="noopener">control run</a>, <a href="/guide/converting-checkpoints/" target="_blank" rel="noopener">converting checkpoints</a>, and a
 rehearsal of every stage;</li>
-<li>8×H100: <a href="/guide/pretraining/">pretraining</a>, <a href="/guide/sft/">SFT</a>, <a href="/guide/rl/">RL</a>, <a href="/guide/evaluation/">evaluation</a>
-and <a href="/guide/serving/">serving</a> of the full model.</li>
+<li>8×H100: <a href="/guide/pretraining/" target="_blank" rel="noopener">pretraining</a>, <a href="/guide/sft/" target="_blank" rel="noopener">SFT</a>, <a href="/guide/rl/" target="_blank" rel="noopener">RL</a>, <a href="/guide/evaluation/" target="_blank" rel="noopener">evaluation</a>
+and <a href="/guide/serving/" target="_blank" rel="noopener">serving</a> of the full model.</li>
 </ul>
 </section><section class="sec"><div class="kicker">// § 03</div><h2 id="level-1-the-laptop">Level 1: the laptop<a aria-hidden="true" class="anchor" href="#level-1-the-laptop">#</a></h2>
 <h3 id="what-you-need">What you need<a aria-hidden="true" class="anchor" href="#what-you-need">#</a></h3>
@@ -140,7 +140,7 @@ and stops if one differs.</p>
 </li>
 </ol>
 <p><strong>Check that it worked:</strong> the last lines read <code>all 22 inputs match</code> and <code>== done</code>.</p>
-<p>Then run the unit tests, as the <a href="/guide/testing/">testing guide</a> shows.</p>
+<p>Then run the unit tests, as the <a href="/guide/testing/" target="_blank" rel="noopener">testing guide</a> shows.</p>
 </section><section class="sec"><div class="kicker">// § 04</div><h2 id="levels-2-and-3-an-h100-machine">Levels 2 and 3: an H100 machine<a aria-hidden="true" class="anchor" href="#levels-2-and-3-an-h100-machine">#</a></h2>
 <h3 id="what-the-machine-needs">What the machine needs<a aria-hidden="true" class="anchor" href="#what-the-machine-needs">#</a></h3>
 <ul>
@@ -196,7 +196,7 @@ wandb<span class="w"> </span>login<span class="w">                        </span
 <p>No key or token ever goes into a file of the repository. Type both at their prompts.</p>
 <p>To run without W&amp;B, set <code>export WANDB_MODE=offline</code>, as the control run did.</p>
 <h3 id="step-3-run-the-setup-script">Step 3: run the setup script<a aria-hidden="true" class="anchor" href="#step-3-run-the-setup-script">#</a></h3>
-<p>The data lives in a private Hugging Face dataset, which you build yourself (see <a href="/guide/data/">the data guide</a>).
+<p>The data lives in a private Hugging Face dataset, which you build yourself (see <a href="/guide/data/" target="_blank" rel="noopener">the data guide</a>).
 Point <code>HF_DATASET</code> at your copy:</p>
 <pre class="code" data-lang="bash"><code><span class="nv">HF_DATASET</span><span class="o">=</span>&lt;your-hf-user&gt;/mini-deepseek-v4-data<span class="w"> </span><span class="nv">HF_DATASET_REV</span><span class="o">=</span>&lt;your-dataset-commit&gt;<span class="w"> </span><span class="nv">WORKDIR</span><span class="o">=</span>/workspace<span class="w"> </span><span class="se">\</span>
 <span class="w">    </span><span class="nv">EXPECT_GPUS</span><span class="o">=</span><span class="m">8</span><span class="w"> </span><span class="nv">MIN_FREE_GB</span><span class="o">=</span><span class="m">1000</span><span class="w"> </span>bash<span class="w"> </span>code/scripts/pod_setup.sh<span class="w">      </span><span class="c1"># rehearsal: EXPECT_GPUS=1 MIN_FREE_GB=60</span>
@@ -316,7 +316,7 @@ stops the run and its children and returns 124.
 It exists because a crashed RL run can hang instead of exiting: one rehearsal run sat for 24 minutes at 0% GPU,
 holding 25.9 GB.
 For a step that is quiet for longer, such as hashing large checkpoints, use <code>STALL_MIN=30 run ...</code>.</p>
-<p>The monitor loop, which checks every alarm threshold every 2 minutes, is on <a href="/guide/monitoring/">the monitoring page</a>.</p>
+<p>The monitor loop, which checks every alarm threshold every 2 minutes, is on <a href="/guide/monitoring/" target="_blank" rel="noopener">the monitoring page</a>.</p>
 <h3 id="step-5-health-checks-on-the-8-gpu-node">Step 5: health checks on the 8-GPU node<a aria-hidden="true" class="anchor" href="#step-5-health-checks-on-the-8-gpu-node">#</a></h3>
 <p>Run both before any training. They take about 5 minutes.</p>
 <p><strong>GPU health.</strong> DCGM is not in the image, so <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/gpu_health_check.py" rel="noopener" target="_blank">code/scripts/gpu_health_check.py</a>
@@ -440,11 +440,11 @@ Our network volume also refused a folder named <code>aux</code>, a reserved Wind
 </tr>
 </tbody>
 </table></div>
-<p>Every other problem I met is in <a href="/guide/troubleshooting/">the troubleshooting table</a>.</p>
+<p>Every other problem I met is in <a href="/guide/troubleshooting/" target="_blank" rel="noopener">the troubleshooting table</a>.</p>
 </section><section class="sec"><div class="kicker">// § 08</div><h2 id="read-more">Read more<a aria-hidden="true" class="anchor" href="#read-more">#</a></h2>
 <ul>
-<li><a href="/blog/04-training-system/">Part 4: the training system</a> explains the parallel layout this setup serves.</li>
-<li><a href="/blog/05-numerics-and-reproducibility/">Part 5: numerics and reproducibility</a> explains why everything is pinned.</li>
+<li><a href="/blog/04-training-system/" target="_blank" rel="noopener">Part 4: the training system</a> explains the parallel layout this setup serves.</li>
+<li><a href="/blog/05-numerics-and-reproducibility/" target="_blank" rel="noopener">Part 5: numerics and reproducibility</a> explains why everything is pinned.</li>
 <li>Code: <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/pod_setup.sh" rel="noopener" target="_blank">code/scripts/pod_setup.sh</a>,
 <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/day1_setup.sh" rel="noopener" target="_blank">code/scripts/day1_setup.sh</a>,
 <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/gpu_health_check.py" rel="noopener" target="_blank">code/scripts/gpu_health_check.py</a>,
@@ -461,7 +461,7 @@ Our network volume also refused a folder named <code>aux</code>, a reserved Wind
 <footer class="footer">
   <div class="wrap footer-in">
     <span>© 2026 Prince Osei Aboagye</span>
-    <span class="footer-links"><a href="mailto:prince@cs.utah.edu">Email</a> · <a href="https://github.com/poaboagye">GitHub</a> · <a href="https://scholar.google.com/citations?user=T2ZJ6xYAAAAJ&amp;hl=en">Google Scholar</a> · <a href="https://www.linkedin.com/in/prince-osei-aboagye/">LinkedIn</a> · <a href="https://x.com/kp_aboagye">X</a> · <a href="/feed.xml">RSS</a></span>
+    <span class="footer-links"><a href="mailto:prince@cs.utah.edu">Email</a> · <a href="https://github.com/poaboagye" target="_blank" rel="noopener">GitHub</a> · <a href="https://scholar.google.com/citations?user=T2ZJ6xYAAAAJ&amp;hl=en" target="_blank" rel="noopener">Google Scholar</a> · <a href="https://www.linkedin.com/in/prince-osei-aboagye/" target="_blank" rel="noopener">LinkedIn</a> · <a href="https://x.com/kp_aboagye" target="_blank" rel="noopener">X</a> · <a href="/feed.xml" target="_blank" rel="noopener">RSS</a></span>
   </div>
 </footer>
 <script src="/js/site.js" defer></script>

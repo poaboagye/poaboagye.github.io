@@ -44,8 +44,8 @@ document.documentElement.setAttribute('data-theme',t)})();
 <div class="wrap doc">
   <div class="doc-grid">
     <aside class="doc-nav" aria-label="Guide pages"><div class="doc-nav-inner">
-      <a class="doc-nav-head" href="/guide/">// Guide</a>
-      <ol><li><a href="/guide/setup/">Setup</a></li><li><a href="/guide/data/">Data</a></li><li><a href="/guide/pretraining/" aria-current="page">Pretraining</a></li><li><a href="/guide/sft/">Supervised fine-tuning</a></li><li><a href="/guide/rl/">Reinforcement learning with GSPO</a></li><li><a href="/guide/evaluation/">Evaluation</a></li><li><a href="/guide/serving/">Serving</a></li><li><a href="/guide/control-run/">The control run</a></li><li><a href="/guide/distillation-and-4bit/">Distillation and 4-bit training</a></li><li><a href="/guide/converting-checkpoints/">Converting checkpoints</a></li><li><a href="/guide/monitoring/">Monitoring</a></li><li><a href="/guide/checkpoints/">Checkpoints</a></li><li><a href="/guide/testing/">Testing the pipeline</a></li><li><a href="/guide/troubleshooting/">Troubleshooting</a></li></ol>
+      <a class="doc-nav-head" href="/guide/" target="_blank" rel="noopener">// Guide</a>
+      <ol><li><a href="/guide/setup/" target="_blank" rel="noopener">Setup</a></li><li><a href="/guide/data/" target="_blank" rel="noopener">Data</a></li><li><a href="/guide/pretraining/" aria-current="page" target="_blank" rel="noopener">Pretraining</a></li><li><a href="/guide/sft/" target="_blank" rel="noopener">Supervised fine-tuning</a></li><li><a href="/guide/rl/" target="_blank" rel="noopener">Reinforcement learning with GSPO</a></li><li><a href="/guide/evaluation/" target="_blank" rel="noopener">Evaluation</a></li><li><a href="/guide/serving/" target="_blank" rel="noopener">Serving</a></li><li><a href="/guide/control-run/" target="_blank" rel="noopener">The control run</a></li><li><a href="/guide/distillation-and-4bit/" target="_blank" rel="noopener">Distillation and 4-bit training</a></li><li><a href="/guide/converting-checkpoints/" target="_blank" rel="noopener">Converting checkpoints</a></li><li><a href="/guide/monitoring/" target="_blank" rel="noopener">Monitoring</a></li><li><a href="/guide/checkpoints/" target="_blank" rel="noopener">Checkpoints</a></li><li><a href="/guide/testing/" target="_blank" rel="noopener">Testing the pipeline</a></li><li><a href="/guide/troubleshooting/" target="_blank" rel="noopener">Troubleshooting</a></li></ol>
     </div></aside>
     <article class="article doc-article">
       <div class="post-kicker"><span class="sq" aria-hidden="true"></span>Guide</div>
@@ -64,7 +64,7 @@ quantile balancing.</li>
 </ul>
 <p>Two terms first. In an MoE layer, a small network called the <strong>router</strong> sends each token to 8 of 64 expert networks.
 <strong>MaxVio</strong> measures how unevenly the experts are loaded: 0 is perfectly even, and 7 means every token went to the same
-8 experts. <a href="/guide/monitoring/">The monitoring guide</a> defines it exactly.</p>
+8 experts. <a href="/guide/monitoring/" target="_blank" rel="noopener">The monitoring guide</a> defines it exactly.</p>
 </section><section class="sec"><div class="kicker">// § 02</div><h2 id="hardware-and-time">Hardware and time<a aria-hidden="true" class="anchor" href="#hardware-and-time">#</a></h2>
 <p>The full model needs 8×H100 SXM. Our main run took 14,715 s, or 4.09 h, for all 1,240 steps.</p>
 <p>Each 40-step study arm took 651 s (forced-even routing) to 949 s (a collapsed router); I sized the main run after
@@ -112,7 +112,7 @@ the Hugging Face MoE handbook’s tested launch script, with V4’s router flags
 and a routed scaling of 2.5.
 The default in <code>common.sh</code> is still <code>v4</code>, the sign-rule router that collapsed.
 On our node <code>/workspace/env.sh</code> exported <code>MAIN_ROUTER=qb</code> for every later stage. Export it yourself before every
-launch, or add it to <code>env.sh</code> as <a href="/guide/setup/">the setup guide</a> shows, because SFT, evaluation, serving and RL must
+launch, or add it to <code>env.sh</code> as <a href="/guide/setup/" target="_blank" rel="noopener">the setup guide</a> shows, because SFT, evaluation, serving and RL must
 route the same way as the weights were trained.</p>
 </section><section class="sec"><div class="kicker">// § 04</div><h2 id="size-it-before-you-launch">Size it before you launch<a aria-hidden="true" class="anchor" href="#size-it-before-you-launch">#</a></h2>
 <h3 id="parameters">Parameters<a aria-hidden="true" class="anchor" href="#parameters">#</a></h3>
@@ -158,7 +158,7 @@ started all 1,240 steps and re-sized at step 200.
 There the remaining 964 steps at 11.05 s, five saves and the evaluations came to about 3.0 h, which fit the cap.</p>
 </section><section class="sec"><div class="kicker">// § 05</div><h2 id="steps">Steps<a aria-hidden="true" class="anchor" href="#steps">#</a></h2>
 <h3 id="0-before-you-start">0. Before you start<a aria-hidden="true" class="anchor" href="#0-before-you-start">#</a></h3>
-<p>Finish <a href="/guide/setup/">the setup</a>, so <code>env.sh</code>, the <code>run</code> helper, <code>M</code> and <code>RW</code> exist. Then, in the shell you launch
+<p>Finish <a href="/guide/setup/" target="_blank" rel="noopener">the setup</a>, so <code>env.sh</code>, the <code>run</code> helper, <code>M</code> and <code>RW</code> exist. Then, in the shell you launch
 from:</p>
 <pre class="code" data-lang="bash"><code><span class="nb">source</span><span class="w"> </span>/workspace/env.sh
 <span class="nb">unset</span><span class="w"> </span>NPROC<span class="w"> </span>EXTRA_ARGS
@@ -294,7 +294,7 @@ python<span class="w"> </span><span class="nv">$GIST_DIR</span>/router_watch.py<
 </code></pre>
 <p>The rule for pretraining: investigate MaxVio above 2.
 The in-run check I set before the main run: MaxVio at most 2 by step 200, the second count.</p>
-<p><a href="/guide/monitoring/">The monitoring guide</a> lists every other alarm.</p>
+<p><a href="/guide/monitoring/" target="_blank" rel="noopener">The monitoring guide</a> lists every other alarm.</p>
 <h3 id="4-after-it-ends">4. After it ends<a aria-hidden="true" class="anchor" href="#4-after-it-ends">#</a></h3>
 <p>The checks fixed before the run, from its log:</p>
 <pre class="code" data-lang="bash"><code>python3<span class="w"> </span>code/scripts/pretrain_checks.py<span class="w"> </span>/workspace/runs/pretrain.log
@@ -311,7 +311,7 @@ the expert counts.</p>
 <span class="w">    </span>&gt;<span class="w"> </span>/workspace/runs/pretrain/router_bias.jsonl
 cp<span class="w"> </span>-r<span class="w"> </span>/workspace/ckpt/pretrain/tokens_per_expert<span class="w"> </span>/workspace/runs/pretrain/
 </code></pre>
-<p>Then keep the last checkpoint and delete the older ones. <a href="/guide/checkpoints/">The checkpoints guide</a> shows how to make
+<p>Then keep the last checkpoint and delete the older ones. <a href="/guide/checkpoints/" target="_blank" rel="noopener">The checkpoints guide</a> shows how to make
 a weights-only copy and check it.</p>
 <p><strong>The base model’s hold-out perplexity</strong> (the baseline for measuring forgetting later), and the rogue-expert check:</p>
 <pre class="code" data-lang="bash"><code><span class="nv">LM_EVAL_CKPT</span><span class="o">=</span>/workspace/ckpt/pretrain<span class="w"> </span>run<span class="w"> </span>lm_pretrain<span class="w"> </span>bash<span class="w"> </span><span class="nv">$M</span>/lm_eval.sh
@@ -395,7 +395,7 @@ Megatron’s own FLOP count gives 19.7%.
 The handbook measured 13–15% for its MoE on H100.</p>
 <p><strong>The base model answers nothing.</strong> Scored before SFT, it gets 0 on every test set and loops to the length limit.
 That is expected: pretraining teaches neither the answer format nor when to stop.
-<a href="/guide/evaluation/">The evaluation guide</a> runs that measurement.</p>
+<a href="/guide/evaluation/" target="_blank" rel="noopener">The evaluation guide</a> runs that measurement.</p>
 </section><section class="sec"><div class="kicker">// § 07</div><h2 id="check-that-it-worked">Check that it worked<a aria-hidden="true" class="anchor" href="#check-that-it-worked">#</a></h2>
 <ul>
 <li>
@@ -442,7 +442,7 @@ Unset <code>NPROC</code> and <code>EXTRA_ARGS</code> before the real run.</p>
 <tr>
 <td>step time 3× too long, GPUs at 0%</td>
 <td>data files on network storage</td>
-<td>stage the data in <code>/dev/shm</code> (<a href="/guide/setup/">setup</a>)</td>
+<td>stage the data in <code>/dev/shm</code> (<a href="/guide/setup/" target="_blank" rel="noopener">setup</a>)</td>
 </tr>
 <tr>
 <td><code>ValueError: Path is not a file: .../latest_checkpointed_iteration.txt</code> after a save</td>
@@ -478,11 +478,11 @@ Unset <code>NPROC</code> and <code>EXTRA_ARGS</code> before the real run.</p>
 </table></div>
 <p>Two identical launches do not give identical losses: without deterministic mode, GPU reductions sum in varying order.
 Ours differed by up to about 0.3% by iteration 37.
-More problems, and where each was caught, are in <a href="/guide/troubleshooting/">the troubleshooting table</a>.</p>
+More problems, and where each was caught, are in <a href="/guide/troubleshooting/" target="_blank" rel="noopener">the troubleshooting table</a>.</p>
 </section><section class="sec"><div class="kicker">// § 10</div><h2 id="read-more">Read more<a aria-hidden="true" class="anchor" href="#read-more">#</a></h2>
 <ul>
-<li><a href="/blog/06-pretraining/">Part 6: pretraining, and the router that collapsed</a> tells the story of the router decision.</li>
-<li><a href="/blog/02-the-model/">Part 2: the model</a> and <a href="/blog/04-training-system/">Part 4: the training system</a> explain the
+<li><a href="/blog/06-pretraining/" target="_blank" rel="noopener">Part 6: pretraining, and the router that collapsed</a> tells the story of the router decision.</li>
+<li><a href="/blog/02-the-model/" target="_blank" rel="noopener">Part 2: the model</a> and <a href="/blog/04-training-system/" target="_blank" rel="noopener">Part 4: the training system</a> explain the
 architecture and the parallel layout.</li>
 <li>Code: <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/megatron/common.sh" rel="noopener" target="_blank">code/scripts/megatron/common.sh</a>,
 <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/megatron/moe_pretrain.sh" rel="noopener" target="_blank">code/scripts/megatron/moe_pretrain.sh</a>,
@@ -500,7 +500,7 @@ architecture and the parallel layout.</li>
 <footer class="footer">
   <div class="wrap footer-in">
     <span>© 2026 Prince Osei Aboagye</span>
-    <span class="footer-links"><a href="mailto:prince@cs.utah.edu">Email</a> · <a href="https://github.com/poaboagye">GitHub</a> · <a href="https://scholar.google.com/citations?user=T2ZJ6xYAAAAJ&amp;hl=en">Google Scholar</a> · <a href="https://www.linkedin.com/in/prince-osei-aboagye/">LinkedIn</a> · <a href="https://x.com/kp_aboagye">X</a> · <a href="/feed.xml">RSS</a></span>
+    <span class="footer-links"><a href="mailto:prince@cs.utah.edu">Email</a> · <a href="https://github.com/poaboagye" target="_blank" rel="noopener">GitHub</a> · <a href="https://scholar.google.com/citations?user=T2ZJ6xYAAAAJ&amp;hl=en" target="_blank" rel="noopener">Google Scholar</a> · <a href="https://www.linkedin.com/in/prince-osei-aboagye/" target="_blank" rel="noopener">LinkedIn</a> · <a href="https://x.com/kp_aboagye" target="_blank" rel="noopener">X</a> · <a href="/feed.xml" target="_blank" rel="noopener">RSS</a></span>
   </div>
 </footer>
 <script src="/js/site.js" defer></script>

@@ -44,8 +44,8 @@ document.documentElement.setAttribute('data-theme',t)})();
 <div class="wrap doc">
   <div class="doc-grid">
     <aside class="doc-nav" aria-label="Guide pages"><div class="doc-nav-inner">
-      <a class="doc-nav-head" href="/guide/">// Guide</a>
-      <ol><li><a href="/guide/setup/">Setup</a></li><li><a href="/guide/data/" aria-current="page">Data</a></li><li><a href="/guide/pretraining/">Pretraining</a></li><li><a href="/guide/sft/">Supervised fine-tuning</a></li><li><a href="/guide/rl/">Reinforcement learning with GSPO</a></li><li><a href="/guide/evaluation/">Evaluation</a></li><li><a href="/guide/serving/">Serving</a></li><li><a href="/guide/control-run/">The control run</a></li><li><a href="/guide/distillation-and-4bit/">Distillation and 4-bit training</a></li><li><a href="/guide/converting-checkpoints/">Converting checkpoints</a></li><li><a href="/guide/monitoring/">Monitoring</a></li><li><a href="/guide/checkpoints/">Checkpoints</a></li><li><a href="/guide/testing/">Testing the pipeline</a></li><li><a href="/guide/troubleshooting/">Troubleshooting</a></li></ol>
+      <a class="doc-nav-head" href="/guide/" target="_blank" rel="noopener">// Guide</a>
+      <ol><li><a href="/guide/setup/" target="_blank" rel="noopener">Setup</a></li><li><a href="/guide/data/" aria-current="page" target="_blank" rel="noopener">Data</a></li><li><a href="/guide/pretraining/" target="_blank" rel="noopener">Pretraining</a></li><li><a href="/guide/sft/" target="_blank" rel="noopener">Supervised fine-tuning</a></li><li><a href="/guide/rl/" target="_blank" rel="noopener">Reinforcement learning with GSPO</a></li><li><a href="/guide/evaluation/" target="_blank" rel="noopener">Evaluation</a></li><li><a href="/guide/serving/" target="_blank" rel="noopener">Serving</a></li><li><a href="/guide/control-run/" target="_blank" rel="noopener">The control run</a></li><li><a href="/guide/distillation-and-4bit/" target="_blank" rel="noopener">Distillation and 4-bit training</a></li><li><a href="/guide/converting-checkpoints/" target="_blank" rel="noopener">Converting checkpoints</a></li><li><a href="/guide/monitoring/" target="_blank" rel="noopener">Monitoring</a></li><li><a href="/guide/checkpoints/" target="_blank" rel="noopener">Checkpoints</a></li><li><a href="/guide/testing/" target="_blank" rel="noopener">Testing the pipeline</a></li><li><a href="/guide/troubleshooting/" target="_blank" rel="noopener">Troubleshooting</a></li></ol>
     </div></aside>
     <article class="article doc-article">
       <div class="post-kicker"><span class="sq" aria-hidden="true"></span>Guide</div>
@@ -59,7 +59,7 @@ document.documentElement.setAttribute('data-theme',t)})();
 <li>Turn a sample of FineWeb-Edu into Megatron’s binary format: 2.6 billion training tokens.</li>
 <li>Build the supervised fine-tuning (SFT) set from OpenMathInstruct-2, then pack it into 4,096-token lines.</li>
 <li>Check that the RL prompt is exactly the SFT user turn.</li>
-<li>Stage everything, with SHA-256 sums, in one folder that <a href="/guide/setup/">the setup script</a> downloads and checks.</li>
+<li>Stage everything, with SHA-256 sums, in one folder that <a href="/guide/setup/" target="_blank" rel="noopener">the setup script</a> downloads and checks.</li>
 </ul>
 <p>Decontamination comes up at every step. It means removing training text that overlaps the test questions, so a test
 score measures the model and not its memory.</p>
@@ -69,7 +69,7 @@ training tokens per second.
 The SFT build took 851.6 s.
 The downloads were 10.76 GB for FineWeb-Edu, 9 min 03 s on our connection, and 7.58 GB for the SFT source, 8 minutes.</p>
 </section><section class="sec"><div class="kicker">// § 03</div><h2 id="before-you-start">Before you start<a aria-hidden="true" class="anchor" href="#before-you-start">#</a></h2>
-<p>Run <a href="/guide/setup/">the laptop setup</a> first, so <code>.venv</code> and <code>data/curriculum</code> exist. The pretraining data script writes
+<p>Run <a href="/guide/setup/" target="_blank" rel="noopener">the laptop setup</a> first, so <code>.venv</code> and <code>data/curriculum</code> exist. The pretraining data script writes
 Megatron’s own file format, so it needs Megatron-LM at our commit in <code>code/third_party/Megatron-LM</code>.</p>
 <p>These are the setup script’s own clone and patch lines, with that folder as the target:</p>
 <pre class="code" data-lang="bash"><code><span class="nv">MEGATRON_PATH</span><span class="o">=</span>code/third_party/Megatron-LM
@@ -312,7 +312,7 @@ compares them token by token:</p>
 <p>Expect <code>RL prompt != SFT user turn: 0 | RL prompts starting with BOS: 0</code>. On our data all 23,226 prompts matched.</p>
 <p>The GPU machine’s setup runs the same check again, because its tokenizer packages differ.</p>
 </section><section class="sec"><div class="kicker">// § 09</div><h2 id="step-6-stage-the-data-for-the-gpu-machine">Step 6: stage the data for the GPU machine<a aria-hidden="true" class="anchor" href="#step-6-stage-the-data-for-the-gpu-machine">#</a></h2>
-<p><a href="/guide/setup/">The setup script</a> downloads one dataset folder at a pinned revision and checks it with <code>sha256sum -c</code>
+<p><a href="/guide/setup/" target="_blank" rel="noopener">The setup script</a> downloads one dataset folder at a pinned revision and checks it with <code>sha256sum -c</code>
 before anything runs.
 Lay out your copy the way it expects:</p>
 <pre class="code" data-lang="text"><code>SHA256SUMS                  # sha256sum -c format: every file below except sft/megatron/ and the tokenizer
@@ -385,11 +385,11 @@ Set <code>HF_DATASET_REV</code> to the commit of your upload, so every machine r
 </tr>
 </tbody>
 </table></div>
-<p>The full list, with the fixes and where each was found, is in <a href="/guide/troubleshooting/">the troubleshooting table</a>.</p>
+<p>The full list, with the fixes and where each was found, is in <a href="/guide/troubleshooting/" target="_blank" rel="noopener">the troubleshooting table</a>.</p>
 </section><section class="sec"><div class="kicker">// § 12</div><h2 id="read-more">Read more<a aria-hidden="true" class="anchor" href="#read-more">#</a></h2>
 <ul>
-<li><a href="/blog/03-data-and-tokenizer/">Part 3: data and the tokenizer</a> tells the story of these builds and the traps.</li>
-<li><a href="/blog/08-rewards-and-graders/">Part 8: rewards and graders</a> covers the answer checker these test sets feed.</li>
+<li><a href="/blog/03-data-and-tokenizer/" target="_blank" rel="noopener">Part 3: data and the tokenizer</a> tells the story of these builds and the traps.</li>
+<li><a href="/blog/08-rewards-and-graders/" target="_blank" rel="noopener">Part 8: rewards and graders</a> covers the answer checker these test sets feed.</li>
 <li>Code: <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/build_curriculum.py" rel="noopener" target="_blank">code/scripts/build_curriculum.py</a>,
 <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/prepare_pretrain_data.py" rel="noopener" target="_blank">code/scripts/prepare_pretrain_data.py</a>,
 <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/download_openmathinstruct2.sh" rel="noopener" target="_blank">code/scripts/download_openmathinstruct2.sh</a>,
@@ -407,7 +407,7 @@ Set <code>HF_DATASET_REV</code> to the commit of your upload, so every machine r
 <footer class="footer">
   <div class="wrap footer-in">
     <span>© 2026 Prince Osei Aboagye</span>
-    <span class="footer-links"><a href="mailto:prince@cs.utah.edu">Email</a> · <a href="https://github.com/poaboagye">GitHub</a> · <a href="https://scholar.google.com/citations?user=T2ZJ6xYAAAAJ&amp;hl=en">Google Scholar</a> · <a href="https://www.linkedin.com/in/prince-osei-aboagye/">LinkedIn</a> · <a href="https://x.com/kp_aboagye">X</a> · <a href="/feed.xml">RSS</a></span>
+    <span class="footer-links"><a href="mailto:prince@cs.utah.edu">Email</a> · <a href="https://github.com/poaboagye" target="_blank" rel="noopener">GitHub</a> · <a href="https://scholar.google.com/citations?user=T2ZJ6xYAAAAJ&amp;hl=en" target="_blank" rel="noopener">Google Scholar</a> · <a href="https://www.linkedin.com/in/prince-osei-aboagye/" target="_blank" rel="noopener">LinkedIn</a> · <a href="https://x.com/kp_aboagye" target="_blank" rel="noopener">X</a> · <a href="/feed.xml" target="_blank" rel="noopener">RSS</a></span>
   </div>
 </footer>
 <script src="/js/site.js" defer></script>

@@ -44,8 +44,8 @@ document.documentElement.setAttribute('data-theme',t)})();
 <div class="wrap doc">
   <div class="doc-grid">
     <aside class="doc-nav" aria-label="Guide pages"><div class="doc-nav-inner">
-      <a class="doc-nav-head" href="/guide/">// Guide</a>
-      <ol><li><a href="/guide/setup/">Setup</a></li><li><a href="/guide/data/">Data</a></li><li><a href="/guide/pretraining/">Pretraining</a></li><li><a href="/guide/sft/">Supervised fine-tuning</a></li><li><a href="/guide/rl/">Reinforcement learning with GSPO</a></li><li><a href="/guide/evaluation/" aria-current="page">Evaluation</a></li><li><a href="/guide/serving/">Serving</a></li><li><a href="/guide/control-run/">The control run</a></li><li><a href="/guide/distillation-and-4bit/">Distillation and 4-bit training</a></li><li><a href="/guide/converting-checkpoints/">Converting checkpoints</a></li><li><a href="/guide/monitoring/">Monitoring</a></li><li><a href="/guide/checkpoints/">Checkpoints</a></li><li><a href="/guide/testing/">Testing the pipeline</a></li><li><a href="/guide/troubleshooting/">Troubleshooting</a></li></ol>
+      <a class="doc-nav-head" href="/guide/" target="_blank" rel="noopener">// Guide</a>
+      <ol><li><a href="/guide/setup/" target="_blank" rel="noopener">Setup</a></li><li><a href="/guide/data/" target="_blank" rel="noopener">Data</a></li><li><a href="/guide/pretraining/" target="_blank" rel="noopener">Pretraining</a></li><li><a href="/guide/sft/" target="_blank" rel="noopener">Supervised fine-tuning</a></li><li><a href="/guide/rl/" target="_blank" rel="noopener">Reinforcement learning with GSPO</a></li><li><a href="/guide/evaluation/" aria-current="page" target="_blank" rel="noopener">Evaluation</a></li><li><a href="/guide/serving/" target="_blank" rel="noopener">Serving</a></li><li><a href="/guide/control-run/" target="_blank" rel="noopener">The control run</a></li><li><a href="/guide/distillation-and-4bit/" target="_blank" rel="noopener">Distillation and 4-bit training</a></li><li><a href="/guide/converting-checkpoints/" target="_blank" rel="noopener">Converting checkpoints</a></li><li><a href="/guide/monitoring/" target="_blank" rel="noopener">Monitoring</a></li><li><a href="/guide/checkpoints/" target="_blank" rel="noopener">Checkpoints</a></li><li><a href="/guide/testing/" target="_blank" rel="noopener">Testing the pipeline</a></li><li><a href="/guide/troubleshooting/" target="_blank" rel="noopener">Troubleshooting</a></li></ol>
     </div></aside>
     <article class="article doc-article">
       <div class="post-kicker"><span class="sq" aria-hidden="true"></span>Guide</div>
@@ -142,7 +142,7 @@ Expect the before-SFT pass to overrun its limit: the base model runs every answe
 yourself. It needs <code>EVAL_CKPT</code>, <code>EVAL_CONFIG</code> and <code>EVAL_PROMPTS</code>: 200 is the subset, and 5000 means every set in
 full.
 <code>EVAL_CKPT_STEP</code> picks a saved step other than the latest.
-This is the per-epoch format check from <a href="/guide/sft/">the SFT guide</a>:</p>
+This is the per-epoch format check from <a href="/guide/sft/" target="_blank" rel="noopener">the SFT guide</a>:</p>
 <pre class="code" data-lang="bash"><code><span class="k">for</span><span class="w"> </span>e<span class="w"> </span><span class="k">in</span><span class="w"> </span><span class="m">35</span><span class="w"> </span><span class="m">70</span><span class="w"> </span><span class="m">104</span><span class="p">;</span><span class="w"> </span><span class="k">do</span>
 <span class="w">  </span><span class="nv">EVAL_CKPT</span><span class="o">=</span>/workspace/ckpt/sft<span class="w"> </span><span class="nv">EVAL_CKPT_STEP</span><span class="o">=</span><span class="nv">$e</span><span class="w"> </span><span class="nv">EVAL_CONFIG</span><span class="o">=</span>code/rl/dev_eval_env.yaml<span class="w"> </span><span class="nv">EVAL_PROMPTS</span><span class="o">=</span><span class="m">100</span><span class="w"> </span><span class="se">\</span>
 <span class="w">      </span>run<span class="w"> </span>sft_epoch_<span class="nv">$e</span><span class="w"> </span>bash<span class="w"> </span><span class="nv">$M</span>/eval.sh
@@ -213,7 +213,7 @@ free: Megatron validates once more after its last update, which wrote a third bl
 <p><strong>Our base model, before SFT:</strong> 0.000 on every set, and no answer format. Its median answer ran 1,474–1,528 tokens, to
 the sequence stop.
 The answers are on-topic English that falls into repetition loops.
-After SFT and after GSPO, see the tables in <a href="/guide/sft/">the SFT guide</a> and <a href="/guide/rl/">the RL guide</a>.</p>
+After SFT and after GSPO, see the tables in <a href="/guide/sft/" target="_blank" rel="noopener">the SFT guide</a> and <a href="/guide/rl/" target="_blank" rel="noopener">the RL guide</a>.</p>
 <p><strong>The control run, MATH-500:</strong></p>
 <div class="table-wrap"><table>
 <thead>
@@ -312,13 +312,13 @@ After SFT and after GSPO, see the tables in <a href="/guide/sft/">the SFT guide<
 <tr>
 <td>a 4-bit checkpoint hangs</td>
 <td>ModelOpt’s attention cannot run in the dynamic engine</td>
-<td><code>eval.sh</code> refuses <code>EVAL_MODELOPT=1</code>; see <a href="/guide/distillation-and-4bit/">4-bit</a></td>
+<td><code>eval.sh</code> refuses <code>EVAL_MODELOPT=1</code>; see <a href="/guide/distillation-and-4bit/" target="_blank" rel="noopener">4-bit</a></td>
 </tr>
 </tbody>
 </table></div>
 </section><section class="sec"><div class="kicker">// § 08</div><h2 id="read-more">Read more<a aria-hidden="true" class="anchor" href="#read-more">#</a></h2>
 <ul>
-<li><a href="/blog/13-evaluation/">Part 13: evaluation</a> explains greedy, pass@k and avg@k, noise floors and paired tests.</li>
+<li><a href="/blog/13-evaluation/" target="_blank" rel="noopener">Part 13: evaluation</a> explains greedy, pass@k and avg@k, noise floors and paired tests.</li>
 <li>Code: <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/megatron/eval.sh" rel="noopener" target="_blank">code/scripts/megatron/eval.sh</a>,
 <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/eval_budget.py" rel="noopener" target="_blank">code/scripts/eval_budget.py</a>,
 <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/megatron/lm_eval.sh" rel="noopener" target="_blank">code/scripts/megatron/lm_eval.sh</a>,
@@ -334,7 +334,7 @@ After SFT and after GSPO, see the tables in <a href="/guide/sft/">the SFT guide<
 <footer class="footer">
   <div class="wrap footer-in">
     <span>© 2026 Prince Osei Aboagye</span>
-    <span class="footer-links"><a href="mailto:prince@cs.utah.edu">Email</a> · <a href="https://github.com/poaboagye">GitHub</a> · <a href="https://scholar.google.com/citations?user=T2ZJ6xYAAAAJ&amp;hl=en">Google Scholar</a> · <a href="https://www.linkedin.com/in/prince-osei-aboagye/">LinkedIn</a> · <a href="https://x.com/kp_aboagye">X</a> · <a href="/feed.xml">RSS</a></span>
+    <span class="footer-links"><a href="mailto:prince@cs.utah.edu">Email</a> · <a href="https://github.com/poaboagye" target="_blank" rel="noopener">GitHub</a> · <a href="https://scholar.google.com/citations?user=T2ZJ6xYAAAAJ&amp;hl=en" target="_blank" rel="noopener">Google Scholar</a> · <a href="https://www.linkedin.com/in/prince-osei-aboagye/" target="_blank" rel="noopener">LinkedIn</a> · <a href="https://x.com/kp_aboagye" target="_blank" rel="noopener">X</a> · <a href="/feed.xml" target="_blank" rel="noopener">RSS</a></span>
   </div>
 </footer>
 <script src="/js/site.js" defer></script>
