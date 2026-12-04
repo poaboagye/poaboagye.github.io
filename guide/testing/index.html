@@ -155,7 +155,9 @@ its draws, and its recorded log-probability was checked at every step.</p>
 </li>
 <li>
 <p><strong>Against mutated answers.</strong> The answer checker was audited with deliberately wrong variants of every gold answer.
-It rejected 0 of 20,528 gold answers, and accepted no wrong or degenerate answer.</p>
+It rejected none of the 23,226 gold answers and accepted no junk answer and no wrong numeric answer. On LaTeX
+answers, 35 wrong answers passed on 28 of 2,698 problems (6 of them real holes), so all 28 were kept out of
+training and scoring.</p>
 </li>
 </ul>
 <p>Two rules came out of the mistakes. Never assert a value against itself, and make every check able to fail.</p>

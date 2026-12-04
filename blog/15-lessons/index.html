@@ -87,7 +87,7 @@ So the next step is a stronger base, pretrained with math in the mix, before any
 <li>About 11% of NVIDIA’s new GSM8K-style questions, 7,997 of 73,643, had no exact answer. At least half of the teacher’s own solutions had to round.</li>
 <li>NVIDIA’s decontamination kept copies of test questions with new numbers: 2 of 10 sampled overlaps were template copies of GSM8K test questions.</li>
 <li>Unit tests passed while two of my filters were wrong. Each was found only by reading real samples.</li>
-<li>My answer checker rejected 0 of 20,528 correct gold answers and accepted 0 wrong ones, but 6 of 2,698 LaTeX problems had real holes.</li>
+<li>My answer checker rejected 0 of 20,528 correct numeric gold answers and accepted 0 wrong numeric ones, but on LaTeX answers it accepted 35 wrong ones on 28 of 2,698 problems, 6 of them real holes.</li>
 </ul>
 <h3 id="stage-3-one-h100-with-shrunk-models-the-rehearsal">Stage 3: one H100 with shrunk models (the rehearsal)<a aria-hidden="true" class="anchor" href="#stage-3-one-h100-with-shrunk-models-the-rehearsal">#</a></h3>
 <p><strong>What it was for:</strong> running every stage of the real pipeline, Megatron and all, with a 2-layer model of hidden size 512.  The question was only “does it run and record its metrics?”</p>
