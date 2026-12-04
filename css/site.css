@@ -373,3 +373,13 @@ html[data-theme="light"] body.post-bg-tm   { --bg: #ffffff; --bg-2: #f4f3f0; --p
 /* Visitor globe (MapMyVisitors), home page only: the label left like the other sections, the globe centred. */
 .visitor-map { width: 300px; max-width: 100%; margin: 8px auto 0; }   /* the widget sizes the globe to this box */
 .visitor-map canvas, .visitor-map img, .visitor-map iframe { max-width: 100%; height: auto; }
+
+/* Numbered display equations: KaTeX pins the number to the column's right edge, so an equation wider than the
+   column ran under its own number. Lay the line out as [spacer][equation][number]: an equation that fits stays
+   centred with its number at the right edge, and a wider one scrolls sideways (.math-display) with its number at
+   the end instead of on top of it. Equations without a number are untouched. The .math-display prefix outranks
+   KaTeX's own rule, which loads after this file. */
+.math-display .katex-display > .katex > .katex-html:has(> .tag) { display: flex; align-items: baseline; }
+.math-display .katex-display > .katex > .katex-html:has(> .tag)::before { content: ""; flex: 1 1 0; }
+.math-display .katex-display > .katex > .katex-html:has(> .tag) > .base { flex: none; }
+.math-display .katex-display > .katex > .katex-html > .tag { position: static; flex: 1 1 0; text-align: right; padding-left: 1em; white-space: nowrap; }
