@@ -509,12 +509,12 @@ The sturdier alternative is to run the grader in a separate process.</p>
 <p><strong>Lessons.</strong> A watchdog must report silence, not only the lines it expects. Mine matched only some log lines, so I found the hang 14 minutes late. And untimed third-party reward code can hang an RL run that drives generation on the same thread.</p>
 </section><section class="sec run"><div class="kicker">// § 07</div><h2 id="run-it-yourself">Run it yourself<a aria-hidden="true" class="anchor" href="#run-it-yourself">#</a></h2>
 <p><strong>Hardware and time.</strong> Everything here runs on a laptop CPU: the audit took 128 s, and the tests take seconds.</p>
-<p><strong>1. Build the problems and audit the checker</strong> (from <code>MyModel/code</code>):</p>
+<p><strong>1. Build the problems and audit the checker</strong> (from <code>code/</code>):</p>
 <pre class="code" data-lang="bash"><code>python3<span class="w"> </span>scripts/build_curriculum.py<span class="w">          </span><span class="c1"># writes ../data/curriculum/*.jsonl, at pinned dataset revisions</span>
 python3<span class="w"> </span>scripts/audit_checker.py<span class="w"> </span>--curriculum<span class="w"> </span>../data/curriculum<span class="w"> </span>--out<span class="w"> </span>../logs/checker_audit
 python<span class="w"> </span>-m<span class="w"> </span>unittest<span class="w"> </span>tests.test_checker_audit<span class="w"> </span>tests.test_rewards_and_curriculum<span class="w"> </span>-v
 </code></pre>
-<p><strong>2. Score one answer yourself</strong> (Python, from <code>MyModel/code</code>):</p>
+<p><strong>2. Score one answer yourself</strong> (Python, from <code>code/</code>):</p>
 <pre class="code" data-lang="python"><code><span class="kn">from</span> <span class="nn">fractions</span> <span class="kn">import</span> <span class="n">Fraction</span>
 <span class="kn">from</span> <span class="nn">rl.rewards</span> <span class="kn">import</span> <span class="n">score_response</span>
 

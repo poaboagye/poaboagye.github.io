@@ -179,7 +179,7 @@ Please reason step by step, and put your final answer within \boxed{}.&lt;|im_en
 <p>Megatron-LM at my pinned commit cannot load Qwen’s Hugging Face checkpoint, so I wrote a converter. One iteration of Megatron’s <code>pretrain_gpt.py</code> at Qwen’s shape saves a skeleton checkpoint; a PyTorch script then swaps in each mapped tensor.  It replaced 198 tensors, and the strict check of every key and shape passed the first time.</p>
 <p>My first check compared greedy answers with Hugging Face’s and failed: 11 of 20 agreed on their first 200 characters, against the 16 I required.  But the splits came at near-ties, like “To solve the problem” against “To solve the given problem”, which a wrong mapping does not produce.  So I replaced it with a better-calibrated check, its thresholds fixed before its data.</p>
 <p>The new check compares log-probabilities, the logs of the probabilities each model gives each token. Megatron scores the tokens it sampled; Hugging Face scores the same tokens in the same context. It passes when the mean absolute difference, <span class="math-inline">\(\frac{1}{T}\sum_{t=1}^{T} \lvert \log p^{\text{Meg}}_t - \log p^{\text{HF}}_t \rvert\)</span>, is at most 0.05 nats per token.  Here <span class="math-inline">\(T\)</span> is the number of tokens, <span class="math-inline">\(p^{\text{Meg}}_t\)</span> and <span class="math-inline">\(p^{\text{HF}}_t\)</span> are the two models’ probabilities of token <span class="math-inline">\(t\)</span>, and nats are natural-log units.</p>
-<p>Over 63,278 tokens, the mean difference was 0.034 nats, and 0.92% of tokens differed by more than 0.5, inside the 1% limit.  That is bf16 rounding (bf16 is the model’s 16-bit number format), so the conversion is right.  The base model’s score confirms it: 21.8% avg@8 on MATH-500, where PocketRL reports 21.9%.  A mistake anywhere in the conversion, tokenizer, prompt, grader or sampling would have shown here.</p>
+<p>Over 63,278 tokens, the mean difference was 0.034 nats, and 0.92% of tokens differed by more than 0.5, inside the 1% limit.  Part of that came from the check itself: it re-tokenized each answer’s text, and a few answers came back as different tokens.  A later re-test that scores the engine’s own token ids gave 0.009 nats and 0.007% of tokens over 0.5, which is bf16 rounding (bf16 is the model’s 16-bit number format), so the conversion is right.  The base model’s score confirms it: 21.8% avg@8 on MATH-500, where PocketRL reports 21.9%.  A mistake anywhere in the conversion, tokenizer, prompt, grader or sampling would have shown here.</p>
 </section><section class="sec"><div class="kicker">// § 05</div><h2 id="what-happened">What happened<a aria-hidden="true" class="anchor" href="#what-happened">#</a></h2>
 <h3 id="update-50-the-pass-bar">Update 50: the pass bar<a aria-hidden="true" class="anchor" href="#update-50-the-pass-bar">#</a></h3>
 <p>At update 50, the run’s own evaluation put MATH-500 avg@8 at 41.42%, up from 21.77%.  So <span class="math-inline">\(\Delta_{50} = 41.42 - 21.77 = 19.65\)</span> points, above the 11.5-point bar: by the rule, my pipeline works.  Dense gained ~23 points by then, so mine reached about 85% of theirs.</p>
@@ -522,7 +522,7 @@ Please reason step by step, and put your final answer within \boxed{}.&lt;|im_en
 <tr>
 <td>C7</td>
 <td>the log-probability check</td>
-<td>~3 min (estimate)</td>
+<td>about 1 min</td>
 </tr>
 <tr>
 <td>C8</td>

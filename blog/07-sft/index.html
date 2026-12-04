@@ -539,7 +539,7 @@ GSPO afterwards added no more: 22.76.</p>
 <li>SFT: one 8×H100 node. Three epochs took 651 s and six took 988 s. Each format check took 452–471 s, and the after-SFT evaluation 1,147 s.</li>
 </ul>
 <p><strong>1. Build the SFT data (laptop).</strong> This needs the RL curriculum and the Llama 3.2 tokenizer from <a href="/guide/data/">the data guide</a>.</p>
-<pre class="code" data-lang="bash"><code><span class="c1"># from MyModel/</span>
+<pre class="code" data-lang="bash"><code><span class="c1"># from the repository root</span>
 bash<span class="w"> </span>code/scripts/download_openmathinstruct2.sh<span class="w">          </span><span class="c1"># 32 files, each checked against its SHA-256</span>
 <span class="nb">cd</span><span class="w"> </span>code
 python3<span class="w"> </span>scripts/prepare_sft_data.py<span class="w"> </span><span class="se">\</span>

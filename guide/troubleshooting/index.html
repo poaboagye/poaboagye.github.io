@@ -82,6 +82,12 @@ one-GPU rehearsal cannot reach anything that needs several GPUs. And network sto
 </thead>
 <tbody>
 <tr>
+<td>every new shell takes about 1.4 s in NVIDIA’s container, and tests that time short commands fail</td>
+<td>the image’s <code>BASH_ENV</code> makes each non-interactive bash run <code>nvidia-smi</code> first; <code>env.sh</code> carries it into your shell</td>
+<td>expected and harmless for real runs; our timing tests unset <code>BASH_ENV</code> themselves</td>
+<td>one H100</td>
+</tr>
+<tr>
 <td>pip refuses to install; the newest torch is far newer than MiniMind’s pinned libraries</td>
 <td>the OS manages the system Python, and MiniMind pins older packages</td>
 <td>a Python 3.12 venv with torch 2.11.0 for CUDA 13.0, later a full lock file</td>
@@ -996,7 +1002,7 @@ one-GPU rehearsal cannot reach anything that needs several GPUs. And network sto
 <tr>
 <td>the parity check skips 9 answers</td>
 <td>their re-tokenized text did not line up with the engine’s ids</td>
-<td>open: compare the engine’s own ids</td>
+<td>fixed: the agent saves the engine’s own ids and the check uses them; a re-test skipped none</td>
 <td>control run</td>
 </tr>
 <tr>

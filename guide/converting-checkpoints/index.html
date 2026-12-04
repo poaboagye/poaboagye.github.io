@@ -211,8 +211,9 @@ Nine of the pairs agreed for 300–1,363 characters, odd repetitions included, w
 </ul>
 <p>The same weights evaluated twice gave identical greedy texts for only 198 of 500 problems, so the greedy-text failure
 fits ordinary bf16 noise.
-Nine answers were skipped because their re-tokenized text did not line up with the engine’s token ids. The check
-should compare the engine’s own ids; that improvement is open.</p>
+Nine answers were skipped because their re-tokenized text did not line up with the engine’s token ids. The agent now
+saves the engine’s own prompt and answer ids next to its log-probs, and the check uses them. A re-test from a fresh
+clone skipped no answer and gave 0.009 nats per token, with 0.007% of tokens over 0.5.</p>
 </section><section class="sec"><div class="kicker">// § 06</div><h2 id="check-that-it-worked">Check that it worked<a aria-hidden="true" class="anchor" href="#check-that-it-worked">#</a></h2>
 <ul>
 <li><code>conversion.json</code> shows every tensor replaced, and the embedding rows kept.</li>

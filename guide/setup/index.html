@@ -177,17 +177,18 @@ data, and <span class="math-inline">\(S_{\text{outputs}}\)</span> the logs, trac
 started one. Our platform passed my public key into the container as <code>$PUBLIC_KEY</code>; adapt that part to yours.</p>
 <pre class="code" data-lang="bash"><code>bash<span class="w"> </span>-c<span class="w"> </span><span class="s1">'apt update; DEBIAN_FRONTEND=noninteractive apt-get install openssh-server rsync -y; mkdir -p ~/.ssh; cd ~/.ssh; chmod 700 ~/.ssh; echo "$PUBLIC_KEY" &gt;&gt; authorized_keys; chmod 600 authorized_keys; service ssh start; sleep infinity'</span>
 </code></pre>
-<h3 id="step-1-copy-the-repository">Step 1: copy the repository<a aria-hidden="true" class="anchor" href="#step-1-copy-the-repository">#</a></h3>
-<p>From the folder that holds the repository (here called <code>MyModel/</code>), copy it without the local data, virtual
-environment and third-party clones:</p>
+<h3 id="step-1-get-the-repository">Step 1: get the repository<a aria-hidden="true" class="anchor" href="#step-1-get-the-repository">#</a></h3>
+<p>On the machine, clone it into the volume:</p>
+<pre class="code" data-lang="bash"><code>git<span class="w"> </span>clone<span class="w"> </span>https://github.com/poaboagye/mini-deepseek-v4-public.git<span class="w"> </span>/workspace/mini-deepseek-v4-public
+</code></pre>
+<p>Or copy a local checkout from your own computer, without its data, virtual environment and third-party clones:</p>
 <pre class="code" data-lang="bash"><code>rsync<span class="w"> </span>-az<span class="w"> </span>--no-owner<span class="w"> </span>--no-group<span class="w"> </span>-e<span class="w"> </span><span class="s2">"ssh -p &lt;port&gt; -i ~/.ssh/id_ed25519"</span><span class="w"> </span><span class="se">\</span>
 <span class="w">    </span>--exclude<span class="w"> </span>/data<span class="w"> </span>--exclude<span class="w"> </span>/.venv<span class="w"> </span>--exclude<span class="w"> </span>/code/third_party<span class="w"> </span>--exclude<span class="w"> </span>__pycache__<span class="w"> </span><span class="se">\</span>
-<span class="w">    </span>MyModel/<span class="w"> </span>root@&lt;host&gt;:/workspace/MyModel/
+<span class="w">    </span>mini-deepseek-v4-public/<span class="w"> </span>root@&lt;host&gt;:/workspace/mini-deepseek-v4-public/
 </code></pre>
 <p><code>--no-owner --no-group</code> is there because our network volume refused <code>chown</code>, and rsync then exits with code 23.</p>
-<p>A <code>git clone</code> of the repository works as well.</p>
 <h3 id="step-2-log-in-by-hand">Step 2: log in by hand<a aria-hidden="true" class="anchor" href="#step-2-log-in-by-hand">#</a></h3>
-<pre class="code" data-lang="bash"><code><span class="nb">cd</span><span class="w"> </span>/workspace/MyModel
+<pre class="code" data-lang="bash"><code><span class="nb">cd</span><span class="w"> </span>/workspace/mini-deepseek-v4-public
 python<span class="w"> </span>-c<span class="w"> </span><span class="s2">"import wandb, huggingface_hub"</span><span class="w"> </span><span class="m">2</span>&gt;/dev/null<span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nv">PIP_BREAK_SYSTEM_PACKAGES</span><span class="o">=</span><span class="m">1</span><span class="w"> </span>python<span class="w"> </span>-m<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span>-q<span class="w"> </span>wandb<span class="w"> </span>huggingface_hub
 hf<span class="w"> </span>auth<span class="w"> </span>login<span class="w">                      </span><span class="c1"># a READ token for your private dataset</span>
 wandb<span class="w"> </span>login<span class="w">                        </span><span class="c1"># the key, typed here only</span>
@@ -205,6 +206,8 @@ mkdir<span class="w"> </span>-p<span class="w"> </span>/workspace/runs<span clas
 <p>For the control run on one H100, the script takes no dataset, because the model and data are public:</p>
 <pre class="code" data-lang="bash"><code><span class="nv">CONTROL_ONLY</span><span class="o">=</span><span class="m">1</span><span class="w"> </span><span class="nv">EXPECT_GPUS</span><span class="o">=</span><span class="m">1</span><span class="w"> </span><span class="nv">MIN_FREE_GB</span><span class="o">=</span><span class="m">80</span><span class="w"> </span><span class="nv">WORKDIR</span><span class="o">=</span>/workspace<span class="w"> </span>bash<span class="w"> </span>code/scripts/pod_setup.sh
 </code></pre>
+<p>Expect the setup to take a while on a network volume: in a test from a fresh clone it took about 19 minutes, most of
+it writing Megatron-LM’s checkout. It ends with <code>== ready</code>.</p>
 <p><a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/pod_setup.sh" rel="noopener" target="_blank">code/scripts/pod_setup.sh</a> runs these steps in order and stops at the first
 failure:</p>
 <div class="table-wrap"><table>

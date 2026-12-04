@@ -123,7 +123,7 @@ From our base reading of 21.8%, it meant at least 33.3% to pass and at most 27.5
 </section><section class="sec"><div class="kicker">// § 05</div><h2 id="steps">Steps<a aria-hidden="true" class="anchor" href="#steps">#</a></h2>
 <h3 id="c1-setup">C1. Setup<a aria-hidden="true" class="anchor" href="#c1-setup">#</a></h3>
 <p>Copy the repository as in <a href="/guide/setup/">the setup guide</a>, then on the machine:</p>
-<pre class="code" data-lang="bash"><code><span class="nb">cd</span><span class="w"> </span>/workspace/MyModel
+<pre class="code" data-lang="bash"><code><span class="nb">cd</span><span class="w"> </span>/workspace/mini-deepseek-v4-public
 <span class="nv">CONTROL_ONLY</span><span class="o">=</span><span class="m">1</span><span class="w"> </span><span class="nv">EXPECT_GPUS</span><span class="o">=</span><span class="m">1</span><span class="w"> </span><span class="nv">MIN_FREE_GB</span><span class="o">=</span><span class="m">80</span><span class="w"> </span><span class="nv">WORKDIR</span><span class="o">=</span>/workspace<span class="w"> </span>bash<span class="w"> </span>code/scripts/pod_setup.sh<span class="w">   </span><span class="c1"># 80: a 100 GB volume can show a little under 100 free</span>
 <span class="nb">source</span><span class="w"> </span>/workspace/env.sh<span class="w">            </span><span class="c1"># MODEL_FAMILY=qwen2p5_math_1p5b and the control's folders</span>
 <span class="nb">export</span><span class="w"> </span><span class="nv">WANDB_MODE</span><span class="o">=</span>offline<span class="w">           </span><span class="c1"># no key on this machine; the runs' W&amp;B files can be synced later</span>
@@ -190,6 +190,8 @@ more than 0.5. A FAIL stops the run.</p>
 <p><span class="math-inline">\(100 \times 16 \times 8 = 12{,}800\)</span>, hence <code>GSPO_SAMPLES=12800</code>. The in-run evaluation of MATH-500 comes at updates 50
 and 100, each with a checkpoint.
 With one update per step the ratio is 1 by construction, so the paper’s narrow clip only guards numerical noise.</p>
+<p>For a quick test, use at least 6 updates (<code>GSPO_SAMPLES=768</code>): the learning rate warms up over 5, and <code>gspo.sh</code>
+stops a shorter run before it starts.</p>
 <ul>
 <li>
 <p><strong>Timing:</strong> after update 5, read the time per update from the log. Ours ran about 68–70 s per update.</p>
@@ -262,7 +264,9 @@ SHA-256 matched; the conversion replaced 198 tensors and passed its strict key a
 <p>A tenth of a point from their base reading: a mistake anywhere in the chain would have shown here.</p>
 <p>The first curriculum batch had 8.0 distinct texts per group of 8, and 93.8% of groups were mixed.</p>
 <p><strong>C7:</strong> PASS on 63,278 tokens of 64 answers: a mean absolute difference of 0.034 nats per token, and 0.92% of tokens
-over 0.5.</p>
+over 0.5.
+With today’s code, which saves the engine’s own token ids, expect much smaller numbers: a re-test from a fresh clone
+gave 0.009 nats per token and 0.007% of tokens over 0.5 on 67,804 tokens, with no answer skipped.</p>
 <p><strong>C8, training</strong> (16 problems × 8 answers per update, in blocks of 10 updates):</p>
 <div class="table-wrap"><table>
 <thead>
