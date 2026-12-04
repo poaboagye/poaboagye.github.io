@@ -252,9 +252,9 @@ The work climbed from a laptop RTX 3060 (6 GB) to one H100 and then to 8×H100, 
 <p>A first fix, a bias updating ten times faster, was already running. I wrote the next rule at 17:00 UTC, before its step-20 to step-40 counts, and numbered its middle branch at 17:03:</p>
 <div class="math-display">\[\text{main-run router} =
 \begin{cases}
-\text{V4, bias rate } 10^{-2} &amp; \text{if } \overline{M}_{40} \le 2,\\[2pt]
-\text{V4, bias rate } 10^{-2}\text{, re-checked at step 200} &amp; \text{if } \overline{M}_{40} \le 5.5 \text{ and } n_{&lt;7} \ge 8,\\[2pt]
-\text{test V4's scores with quantile balancing} &amp; \text{otherwise.}
+\text{V4, bias rate } 10^{-2} &amp; \text{if } \overline{M}_{40} \le 2,\\[8pt]
+\begin{aligned}&amp;\text{V4, bias rate } 10^{-2}\text{,}\\[-2pt] &amp;\text{re-checked at step 200}\end{aligned} &amp; \begin{aligned}&amp;\text{if } \overline{M}_{40} \le 5.5\\[-2pt] &amp;\text{and } n_{&lt;7} \ge 8,\end{aligned}\\[14pt]
+\begin{aligned}&amp;\text{test V4's scores with}\\[-2pt] &amp;\text{quantile balancing}\end{aligned} &amp; \text{otherwise.}
 \end{cases} \tag{4}\]</div>
 <p>where <span class="math-inline">\(\overline{M}_{40}\)</span> is the MaxVio at step 40, averaged over the 16 layers, and <span class="math-inline">\(n_{&lt;7}\)</span> the number of layers below 7.0.  In words: keep V4’s router if the faster bias clearly works, and otherwise test one alternative named in advance.</p>
 <p>The faster bias read 7.000 at step 40, so the third branch applied.  The quantile-balancing run reached 5.186, with 15 of 16 layers below 7.0 and its loss within 0.2 of the auxiliary-loss run’s.  Its own reading, also written first, called that clearly falling, so it became the main run’s router.  At step 200 its MaxVio was 0.44, far inside the re-check’s limit of 2 (<a href="/blog/06-pretraining/" target="_blank" rel="noopener">Part 6</a>).</p>
