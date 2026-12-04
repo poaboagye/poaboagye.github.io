@@ -370,7 +370,6 @@ html[data-theme="light"] body.post-bg-tm   { --bg: #ffffff; --bg-2: #f4f3f0; --p
 /* Table links to other posts ("Part 10") never break across lines, so a "Read" column fits them on one line. */
 .table-wrap td a[href^="/blog/"] { white-space: nowrap; }
 
-/* Visitor globe (MapMyVisitors), home page only: small and centred. */
-.visitors { text-align: center; }
-.visitor-map { width: 300px; max-width: 100%; margin: 8px auto 0; }   /* the widget sizes the globe to this box */
+/* Visitor globe (MapMyVisitors), home page only: small, aligned left like the other sections. */
+.visitor-map { width: 300px; max-width: 100%; margin: 8px 0 0; }   /* the widget sizes the globe to this box */
 .visitor-map canvas, .visitor-map img, .visitor-map iframe { max-width: 100%; height: auto; }
