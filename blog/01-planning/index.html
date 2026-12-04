@@ -126,7 +126,7 @@ The work climbed from a laptop RTX 3060 (6 GB) to one H100 and then to 8×H100, 
 <li><strong>It has reference numbers.</strong> The handbook measured 149 TFLOP/s per GPU with perfectly even routing, and 125 with its tested router.</li>
 <li><strong>It has a clean control.</strong> Eight experts, each 1,024 wide, equal one dense layer 8,192 wide, so a dense twin does the same work per token.</li>
 </ul>
-<p>Two of DeepSeek V4’s changes went on top, both as Megatron flags rather than code: V4’s router scores and a clamp on each expert’s activation. A third V4 feature, normalizing queries and keys, was already in the handbook’s script.  <a href="/blog/02-the-model/">Part 2</a> gives the architecture and its parameter arithmetic.</p>
+<p>On top of this configuration I enabled two features from DeepSeek V4, both through existing Megatron-LM options rather than new code: V4’s square-root-softplus router scores and a clamp on each expert’s SwiGLU activation. A third V4 feature, normalization of queries and keys, was already part of the handbook’s configuration.  <a href="/blog/02-the-model/">Part 2</a> gives the architecture and its parameter arithmetic.</p>
 <h3 id="how-many-tokens">How many tokens?<a aria-hidden="true" class="anchor" href="#how-many-tokens">#</a></h3>
 <p>I prepared 2.60B tokens of FineWeb-Edu: 634,880 sequences of 4,096 tokens, or 1,240 steps of 512 sequences.  That is few for this model. A rule of thumb from the Chinchilla study [3] sets the compute-optimal amount of data at about 20 tokens per parameter:</p>
 <div class="math-display">\[D_{\text{opt}} \approx 20\,N \tag{1}\]</div>
