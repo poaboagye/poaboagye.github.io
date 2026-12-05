@@ -409,7 +409,7 @@ python<span class="w"> </span>-I<span class="w"> </span>code/scripts/megatron/ch
 <p>To put your own run under the guard, make this the first command of a run script in <code>code/scripts/</code>:</p>
 <pre class="code" data-lang="bash"><code><span class="nb">source</span><span class="w"> </span><span class="s2">"</span><span class="k">$(</span>dirname<span class="w"> </span><span class="s2">"</span><span class="nv">$0</span><span class="s2">"</span><span class="k">)</span><span class="s2">/run_guard.sh"</span><span class="w"> </span><span class="s2">"</span><span class="nv">$@</span><span class="s2">"</span>
 </code></pre>
-<p><strong>What to expect.</strong> The tests and the flag checks should report no failures; at the rehearsal, every launch script passed in both modes.  A guarded run refuses to start while <code>code/</code> has uncommitted changes. It records the commit it ran from, so a plan committed earlier provably came first.</p>
+<p><strong>What to expect.</strong> The tests and the flag checks should report no failures. At the rehearsal, every launch script passed in both modes.  A guarded run refuses to start while <code>code/</code> has uncommitted changes. It records the commit it ran from, so you can show that a plan committed earlier came first.</p>
 <p><strong>The files:</strong></p>
 <ul>
 <li><a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/run_guard.sh" rel="noopener" target="_blank">code/scripts/run_guard.sh</a>: the run rules;</li>
