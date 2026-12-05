@@ -124,7 +124,7 @@ The work climbed from a laptop RTX 3060 (6 GB) to one H100 and then to 8×H100, 
 <ul>
 <li><strong>It fits.</strong> The handbook had trained this exact shape on 8×H100.</li>
 <li><strong>It also came with measured numbers to check against.</strong> The handbook measured 149 TFLOP/s per GPU with perfectly even routing, and 125 with its tested router.</li>
-<li><strong>It has a clean control.</strong> Eight experts, each 1,024 wide, equal one dense layer 8,192 wide, so a dense twin does the same work per token.</li>
+<li><strong>It had a clean control built in.</strong> Eight experts, each 1,024 wide, equal one dense layer 8,192 wide, so a dense twin does the same work per token.</li>
 </ul>
 <p>On top of this configuration I enabled two features from DeepSeek V4, both through existing Megatron-LM flags rather than new code: V4’s square-root-softplus router scores and a clamp on each expert’s SwiGLU activation. A third V4 feature, normalization of queries and keys (QK normalization), was already part of the handbook’s configuration.  <a href="/blog/02-the-model/">Part 2</a> gives the architecture and its parameter arithmetic.</p>
 <h3 id="how-many-tokens">How many tokens?<a aria-hidden="true" class="anchor" href="#how-many-tokens">#</a></h3>
