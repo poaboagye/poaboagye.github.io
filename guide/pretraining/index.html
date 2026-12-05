@@ -136,8 +136,7 @@ on one GPU only.</p>
 <p>where <span class="math-inline">\(P_{\text{local}}\)</span> is the parameters on one GPU, <span class="math-inline">\(P_{\text{opt}}\)</span> the parameters whose optimizer state that GPU
 owns, 2 bytes the bf16 weight, 4 bytes the fp32 gradient, and 12 bytes the fp32 master weight and Adam’s two moments.</p>
 <p>In words: before any activation, each GPU stores its weights, their gradients, and its share of the optimizer state.</p>
-<p>Here <span class="math-inline">\(P_{\text{local}} \approx 0.42\text{B} + 0.81\text{B} = 1.22\text{B}\)</span> and $P_{\text{opt}} \approx 0.42\text{B}/8 +
-0.81\text{B} \approx 0.86\text{B}$, so about 7.3 GB plus 10.3 GB.
+<p>Here <span class="math-inline">\(P_{\text{local}} \approx 0.42\text{B} + 0.81\text{B} = 1.22\text{B}\)</span> and <span class="math-inline">\(P_{\text{opt}} \approx 0.42\text{B}/8 + 0.81\text{B} \approx 0.86\text{B}\)</span>, so about 7.3 GB plus 10.3 GB.
 The metrics reference’s own estimate is about 18 GB per GPU.
 Activations take the rest: the MoE study arms peaked at 58.8 GiB allocated with full recomputation, inside an 80 GB
 H100.
@@ -389,8 +388,7 @@ norm was 3.47× its layer’s median, against a threshold of 10×.</p>
 <p>where <span class="math-inline">\(6\,P_{\text{active}}\)</span> is the training FLOPs per token (forward and backward), <span class="math-inline">\(B\,L\)</span> the tokens per step,
 <span class="math-inline">\(n_{\text{GPU}}\)</span> the number of GPUs, <span class="math-inline">\(F_{\text{peak}}\)</span> one GPU’s peak bf16 FLOP/s, and <span class="math-inline">\(t_{\text{step}}\)</span> the step time.</p>
 <p>In words: the share of the GPUs’ peak that went into the model’s own arithmetic.</p>
-<p>$6 \times 1.22 \times 10^9 \times 512 \times 4{,}096 ,/, (8 \times 989 \times 10^{12} \times 10.93,\text{s}) \approx
-17.7%$, as our report gives.
+<p><span class="math-inline">\(6 \times 1.22 \times 10^9 \times 512 \times 4{,}096 \,/\, (8 \times 989 \times 10^{12} \times 10.93\,\text{s}) \approx 17.7\%\)</span>, as our report gives.
 Megatron’s own FLOP count gives 19.7%.
 The handbook measured 13–15% for its MoE on H100.</p>
 <p><strong>The base model answers nothing.</strong> Scored before SFT, it gets 0 on every test set and loops to the length limit.
