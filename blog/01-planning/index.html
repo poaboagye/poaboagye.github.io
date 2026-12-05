@@ -55,9 +55,9 @@ document.documentElement.setAttribute('data-theme',t)})();
     </div></aside>
     <article class="article">
       <section class="sec tldr"><h2 id="tldr">TL;DR<a aria-hidden="true" class="anchor" href="#tldr">#</a></h2>
-<p>I set out to train a DeepSeek-V4-style mixture of experts from pretraining to RL, and to know which results to trust. Its shape came from a configuration already trained on the same hardware: 6.86B parameters in total, 1.22B active per token.
-The work climbed from a laptop RTX 3060 (6 GB) to one H100 and then to 8×H100, with a written gate at each step.</p>
-<p>I wrote three decision rules before seeing the data they would judge: one for the laptop’s held-out test, one for the router of the 8×H100 run, and the control run’s pass bar, a MATH-500 gain of at least 11.5 points at update 50.</p>
+<p>I set out to train a DeepSeek-V4-style mixture of experts from pretraining to RL, and to know which results to trust. The model’s shape came from a configuration already trained on the same hardware: 6.86B parameters in total, 1.22B active per token.
+The work climbed from a laptop RTX 3060 (6 GB) to one H100 and then to 8×H100, with a written check at each step.</p>
+<p>I wrote three decision rules before seeing the data they would judge: one covered the laptop’s held-out test and one the router of the 8×H100 run. The third was the control run’s pass bar: a MATH-500 gain of at least 11.5 points at update 50.</p>
 </section><section class="sec learn"><div class="kicker">// § 01</div><h2 id="what-youll-learn">What you’ll learn<a aria-hidden="true" class="anchor" href="#what-youll-learn">#</a></h2>
 <ul>
 <li>How to scope a training project around fixed hardware, and why I copied a tested model shape.</li>
