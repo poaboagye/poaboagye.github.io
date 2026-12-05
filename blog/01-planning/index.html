@@ -122,8 +122,8 @@ The work climbed from a laptop RTX 3060 (6 GB) to one H100 and then to 8×H100, 
 <p>The configuration came from Hugging Face’s <em>Ultimate MoE Training Handbook</em> [1]. Its second chapter trains a small MoE on one node of eight 80 GB GPUs, with a launch script the authors had run.  The model has 16 layers, a hidden size of 2,048, and 64 experts per layer with 8 chosen per token.  It holds 6.86B parameters, 1.22B of them active per token.</p>
 <p>Copying it bought three things:</p>
 <ul>
-<li><strong>It fits.</strong> The handbook had trained this exact shape on 8×H100.</li>
-<li><strong>It also came with measured numbers to check against.</strong> The handbook measured 149 TFLOP/s per GPU with perfectly even routing, and 125 with its tested router.</li>
+<li><strong>It was known to fit.</strong> The handbook had trained this exact shape on 8×H100.</li>
+<li><strong>It also came with measured numbers to check against.</strong> The handbook got 149 TFLOP/s per GPU with perfectly even routing, and 125 with its tested router.</li>
 <li><strong>It had a clean control built in.</strong> Eight experts, each 1,024 wide, equal one dense layer 8,192 wide, so a dense twin does the same work per token.</li>
 </ul>
 <p>On top of this configuration I enabled two features from DeepSeek V4, both through existing Megatron-LM flags rather than new code: V4’s square-root-softplus router scores and a clamp on each expert’s SwiGLU activation. A third V4 feature, normalization of queries and keys (QK normalization), was already part of the handbook’s configuration.  <a href="/blog/02-the-model/">Part 2</a> gives the architecture and its parameter arithmetic.</p>
