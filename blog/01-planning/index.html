@@ -176,7 +176,7 @@ The work climbed from a laptop RTX 3060 (6 GB) to one H100 and then to 8×H100, 
 <p>Two safeguards backed up the time estimate. Before the run, I capped pretraining at 5.96 hours and set Megatron’s own time limit to save a checkpoint and stop the job 15 minutes after that cap.  Neither safeguard came into play: pretraining finished in 4.09 hours, at step 1,240.</p>
 <p>One proposed change failed a check against Megatron’s source code. The draft wanted the first layer dense, as DeepSeek-V3 does with its first three layers.  The flag it used for this, <code>--first-k-dense-replace</code>, doesn’t exist in Megatron. The change would also have shrunk the model to about 6.51B parameters and moved it off the handbook’s tested shape, so every layer stayed MoE.</p>
 </section><section class="sec"><div class="kicker">// § 04</div><h2 id="the-plan-documents-and-how-they-changed">The plan documents, and how they changed<a aria-hidden="true" class="anchor" href="#the-plan-documents-and-how-they-changed">#</a></h2>
-<p>The plan was a chain of dated revisions, each saying what changed and why.</p>
+<p>The plan didn’t stay fixed. It went through a series of dated documents, each recording what changed and why:</p>
 <div class="table-wrap"><table>
 <thead>
 <tr>
