@@ -309,7 +309,7 @@ The work climbed from a laptop RTX 3060 (6 GB) to one H100 and then to 8×H100, 
 </tbody>
 </table></div>
 <h3 id="step-1-the-laptop">Step 1: the laptop<a aria-hidden="true" class="anchor" href="#step-1-the-laptop">#</a></h3>
-<p>The laptop could not run the real model, but it could run the RL loop on a small one. That is where the hardest bug was. GSPO weighs each answer by how much more likely the trained weights make it than the weights that sampled it [4]:</p>
+<p>The laptop couldn’t run the real model, but it could run the RL loop on a small one, and that’s where I found the hardest bug. GSPO weighs each answer by how much more likely the trained weights make it than the weights that sampled it [4]:</p>
 <div class="math-display">\[s_i(\theta) = \left(\frac{\pi_\theta(y_i \mid x)}{\pi_{\theta_{\text{old}}}(y_i \mid x)}\right)^{1/|y_i|}, \qquad s_i(\theta_{\text{old}}) = 1 \tag{6}\]</div>
 <p>where <span class="math-inline">\(\pi_\theta(y_i \mid x)\)</span> is the probability that weights <span class="math-inline">\(\theta\)</span> give answer <span class="math-inline">\(y_i\)</span> to prompt <span class="math-inline">\(x\)</span>. <span class="math-inline">\(|y_i|\)</span> is the answer’s length in tokens, and <span class="math-inline">\(\theta_{\text{old}}\)</span> are the weights that sampled it. In words: before the first update both weight sets are the same, so the ratio must be exactly 1.</p>
 <p>It was not. The same weights scored 8 answers differently on their own than inside a batch of 32, by 0.028 nats per token on average.  A nat is a log-probability unit with base <span class="math-inline">\(e\)</span>; the audit notes that this measurement also counted positions after each answer ended.</p>
