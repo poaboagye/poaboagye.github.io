@@ -136,7 +136,7 @@ The work climbed from a laptop RTX 3060 (6 GB) to one H100 and then to 8×H100, 
 <p>Before the run, I wrote down the metric numbers I expected, so each could be checked against the measurement afterwards. The table below puts them side by side. One of them is MFU, <em>model FLOPs utilization</em>, the share of the GPUs’ peak arithmetic that the model’s own math uses:</p>
 <div class="math-display">\[\mathrm{MFU} = \frac{6\,N_{\text{active}}\,B_{\text{tok}}}{n_{\text{GPU}}\,F_{\text{peak}}\,t_{\text{step}}} \tag{2}\]</div>
 <p>where <span class="math-inline">\(N_{\text{active}} = 1.22\text{B}\)</span> is the number of parameters each token uses, and <span class="math-inline">\(6N_{\text{active}}\)</span> estimates training FLOPs per token: <span class="math-inline">\(2N_{\text{active}}\)</span> for the forward pass and <span class="math-inline">\(4N_{\text{active}}\)</span> for the backward. <span class="math-inline">\(B_{\text{tok}} = 512 \times 4{,}096 = 2{,}097{,}152\)</span> tokens per step, <span class="math-inline">\(n_{\text{GPU}} = 8\)</span>, <span class="math-inline">\(F_{\text{peak}} = 989.5\)</span> TFLOP/s (an H100’s bf16 peak), and <span class="math-inline">\(t_{\text{step}}\)</span> is the step time.  In words: the share of the hardware’s arithmetic spent on useful model math, leaving out attention’s own FLOPs.</p>
-<p>The measured median step of 10.93 s gives 17.7%.</p>
+<p>With the measured median step time of 10.93 s, MFU comes to 17.7%.</p>
 <div class="table-wrap"><table>
 <thead>
 <tr>
