@@ -373,7 +373,7 @@ The work climbed from a laptop RTX 3060 (6 GB) to one H100 and then to 8×H100, 
 <p><s><strong>Confirmed: GSPO raises held-out accuracy</strong></s> <strong>GSPO raised final-answer accuracy (test fixed in advance, passed)</strong> …</p>
 <p><em>2026-11-24, audit: the grader reads only the final number, so this says “the model gets the final answer right more often”, not “it got better at arithmetic”.</em></p>
 </blockquote>
-<p>The run rules are enforced in code. A guard script at the top of every laptop run script blocks sleep, refuses a busy GPU, and refuses uncommitted code or notebook changes.  It also takes start and end times from the clock. Each rule answers a lapse that the audit below found.</p>
+<p>The run rules are enforced in code. A guard script at the top of every laptop run script blocks sleep, refuses a busy GPU, and refuses uncommitted code or notebook changes.  It also records the start and end times itself. Each of these rules answers a lapse that the audit below found.</p>
 </section><section class="sec"><div class="kicker">// § 08</div><h2 id="what-an-audit-of-my-own-notes-found">What an audit of my own notes found<a aria-hidden="true" class="anchor" href="#what-an-audit-of-my-own-notes-found">#</a></h2>
 <p>On 24 November I found a claim in the notebook that its data did not support.  Before more runs could build on it, the notebook was frozen at one commit and audited. Every entry was checked against the logs, the code at each commit and the system journal.  About 90 findings came back, each re-checked against the logs before it was corrected beside the original text.</p>
 <p>Nine findings changed a conclusion.  Four of them:</p>
