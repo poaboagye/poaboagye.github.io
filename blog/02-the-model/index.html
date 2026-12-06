@@ -468,7 +468,7 @@ document.documentElement.setAttribute('data-theme',t)})();
 <li><strong>One run on few tokens.</strong> The model saw 2.6B tokens, about a tenth of the compute-optimal amount for its active size (<a href="/blog/01-planning/">Part 1</a>).</li>
 </ul>
 </section><section class="sec run"><div class="kicker">// § 14</div><h2 id="run-it-yourself">Run it yourself<a aria-hidden="true" class="anchor" href="#run-it-yourself">#</a></h2>
-<p><strong>Hardware and time.</strong> Training needs one node of 8×H100 (80 GB, NVLink); the main pretraining run took 4.09 h for 1,240 steps.  The dry run and the flag check below need only a CPU.</p>
+<p><strong>Hardware and time.</strong> Training needs one node of 8×H100 (80 GB, NVLink). The main pretraining run took 4.09 h for 1,240 steps.  The dry run and the flag check below need only a CPU.</p>
 <pre class="code" data-lang="bash"><code><span class="c1"># 1. Print the exact arguments of the main run, one per line, without launching.</span>
 <span class="c1">#    The paths can be placeholders for a dry run.</span>
 <span class="nv">DRY_RUN</span><span class="o">=</span><span class="m">1</span><span class="w"> </span><span class="nv">MAIN_ROUTER</span><span class="o">=</span>qb<span class="w"> </span><span class="nv">MEGATRON_PATH</span><span class="o">=</span>/path/to/Megatron-LM<span class="w"> </span><span class="nv">TOKENIZER_DIR</span><span class="o">=</span>/path/to/tokenizer<span class="w"> </span><span class="se">\</span>
