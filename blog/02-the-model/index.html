@@ -62,7 +62,7 @@ document.documentElement.setAttribute('data-theme',t)})();
 <li>What a mixture of experts is: experts, the router, top-k selection, load balance, and total against active parameters.</li>
 <li>What DeepSeek V4 changed, and which of its changes suit a 6.86B model trained on 4,096-token sequences.</li>
 <li>How to count an MoE’s parameters by hand, and check the count against the training log.</li>
-<li>How grouped-query attention sets the KV cache’s size, and how the model maps onto Megatron-LM flags.</li>
+<li>How grouped-query attention sets the size of the KV cache, and how the model maps onto Megatron-LM flags.</li>
 </ul>
 </section><section class="sec"><div class="kicker">// § 02</div><h2 id="a-transformer-layer-briefly">A transformer layer, briefly<a aria-hidden="true" class="anchor" href="#a-transformer-layer-briefly">#</a></h2>
 <p>A decoder-only transformer turns each token into a vector of size <span class="math-inline">\(d\)</span>, the <em>hidden state</em>; in my model <span class="math-inline">\(d = 2{,}048\)</span>.  Each of its 16 layers updates that vector twice, first with attention and then with a feed-forward network.  Each update is added back to the vector (a <em>residual connection</em>), after an RMSNorm rescales the layer’s input.</p>
