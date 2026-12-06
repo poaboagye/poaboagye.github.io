@@ -263,8 +263,8 @@ document.documentElement.setAttribute('data-theme',t)})();
 </tr>
 </tbody>
 </table></div>
-<p>Megatron-LM at my commit has switches for several of these: MLA, MTP, mHC, DSA, and an attention variant named for DeepSeek V4.  So leaving them out was a choice, not a gap. The rule was to start from a shape already trained on this hardware, and add only changes that leave it intact.  Most of the rest pays off only at long context, as the KV-cache numbers below show.</p>
-<p>Three more of V4’s features went too. Muon would have taken about 14% of the run and needs tuning.  Hash-routed first layers and a shared expert would each have left the tested shape.</p>
+<p>Megatron-LM at my commit has switches for several of these: MLA, MTP, mHC, DSA, and an attention variant named for DeepSeek V4.  So I could have turned them on. I didn’t, because the rule was to start from a shape already trained on this hardware and add only changes that leave it intact.  Most of the rest only pays off at long context anyway, as the KV-cache numbers below show.</p>
+<p>Three more V4 features stayed out too. Muon would have taken about 14% of the run and needs its own tuning.  Hash-routed first layers and a shared expert would each have moved the model off the tested shape.</p>
 </section><section class="sec"><div class="kicker">// § 09</div><h2 id="my-architecture-exactly">My architecture, exactly<a aria-hidden="true" class="anchor" href="#my-architecture-exactly">#</a></h2>
 <div class="table-wrap"><table>
 <thead>
