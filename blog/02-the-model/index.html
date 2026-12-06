@@ -56,7 +56,7 @@ document.documentElement.setAttribute('data-theme',t)})();
     <article class="article">
       <section class="sec tldr"><h2 id="tldr">TL;DR<a aria-hidden="true" class="anchor" href="#tldr">#</a></h2>
 <p>My model is a 16-layer transformer in which every feed-forward layer is a mixture of 64 experts, with 8 chosen per token.  It has 6.86B parameters in total, but each token uses only 1.22B of them. Megatron’s own parameter count, printed when training starts, matches my hand count.</p>
-<p>From DeepSeek V4 I kept the router’s square-root-softplus scores, RMSNorm on queries and keys, and a clamp inside each expert. I left out the rest of DeepSeek’s recent machinery: MLA, mHC, CSA/HCA, DSA, multi-token prediction, Engram and the FP4 KV cache.  The whole model is a set of Megatron-LM flags in one shared file.</p>
+<p>It has three features from DeepSeek V4. I added the router’s square-root-softplus scores and a clamp in each expert, while the tested shape already had RMSNorm on queries and keys.  I left out the rest of DeepSeek’s recent machinery: MLA, mHC, CSA/HCA, DSA, multi-token prediction, Engram and the FP4 KV cache.  The whole model is a set of Megatron-LM flags in one shared file.</p>
 </section><section class="sec learn"><div class="kicker">// § 01</div><h2 id="what-youll-learn">What you’ll learn<a aria-hidden="true" class="anchor" href="#what-youll-learn">#</a></h2>
 <ul>
 <li>What a mixture of experts is: experts, the router, top-k selection, load balance, and total against active parameters.</li>
@@ -91,23 +91,23 @@ document.documentElement.setAttribute('data-theme',t)})();
 <p>Training compute per token follows the active count, at about <span class="math-inline">\(6N_{\text{active}}\)</span> FLOPs.  Capacity, the room to store what the model learns, follows the total. My model stores 6.86B parameters but computes like a 1.22B dense model, so it stores 5.6 times what each token uses.</p>
 <p>Equal active parameters don’t make the two models equally fast, because an MoE adds two overheads. Each token has to be sent to the GPUs that hold its experts, and its result sent back. Each narrow expert also runs small matrix multiplies, which use the GPU less efficiently.  Even with the routing forced to be perfectly even, each training step of my MoE took 1.875 times as long as the dense model’s. That is 0.533 times the dense model’s throughput (<a href="/blog/04-training-system/">Part 4</a>).</p>
 </section><section class="sec"><div class="kicker">// § 05</div><h2 id="load-balance">Load balance<a aria-hidden="true" class="anchor" href="#load-balance">#</a></h2>
-<p>A router left alone tends to favour a few experts. Their GPUs then do most of the work while the others wait, and unused experts waste their parameters. The standard measure is MaxVio:</p>
+<p>A router left alone tends to favour a few experts. Their GPUs then do most of the work while the others wait, and unused experts waste their parameters. The standard measure of this imbalance is MaxVio:</p>
 <div class="math-display">\[\mathrm{MaxVio} = \frac{\max_i c_i}{\bar{c}} - 1, \qquad \bar{c} = \frac{1}{E}\sum_{i=1}^{E} c_i \tag{5}\]</div>
 <p>where <span class="math-inline">\(c_i\)</span> is the number of tokens routed to expert <span class="math-inline">\(i\)</span> in one layer over a batch.  In words: how much busier the busiest expert is than the average one, where 0 means perfectly even.</p>
 <p>Suppose every one of <span class="math-inline">\(T\)</span> tokens picks the same 8 experts.  Each of those gets <span class="math-inline">\(T\)</span> tokens while the mean is <span class="math-inline">\(kT/E\)</span>, so MaxVio reaches its ceiling, <span class="math-inline">\(E/k - 1 = 7\)</span>.  In my router study, both the V4 run and the auxiliary-loss run hit exactly 7.0, in every layer (<a href="/blog/06-pretraining/">Part 6</a>).</p>
-<p>That router study tested three ways to keep the load balanced. The first adds an <strong>auxiliary loss</strong>, as Switch Transformers did [3]:</p>
+<p>That router study tested three ways to keep the load balanced. The first adds an <em>auxiliary loss</em>, as Switch Transformers did [3]:</p>
 <div class="math-display">\[\mathcal{L}_{\text{aux}} = \alpha\, E \sum_{i=1}^{E} f_i\, P_i, \qquad f_i = \frac{1}{kT}\sum_{x} \mathbf{1}\big[i \in \mathcal{T}(x)\big], \qquad P_i = \frac{1}{T}\sum_{x} p_i(x) \tag{6}\]</div>
 <p>where <span class="math-inline">\(f_i\)</span> is the share of all token-to-expert assignments that went to expert <span class="math-inline">\(i\)</span>. <span class="math-inline">\(p_i(x)\)</span> is the router’s probability for <span class="math-inline">\(i\)</span> on token <span class="math-inline">\(x\)</span>, <span class="math-inline">\(P_i\)</span> its mean over the batch, and <span class="math-inline">\(\alpha\)</span> the loss weight.  In words: an expert that already receives many tokens is pushed to receive less probability.</p>
 <p>The tested script, the launch script I copied from Hugging Face’s MoE handbook, uses <span class="math-inline">\(\alpha = 10^{-3}\)</span>.</p>
-<p>The second is a <strong>bias</strong> that only changes which experts are chosen, DeepSeek-V3’s “auxiliary-loss-free” balancing [4]:</p>
+<p>The second is a <em>bias</em> that changes only which experts are chosen. This is DeepSeek-V3’s “auxiliary-loss-free” balancing [4]:</p>
 <div class="math-display">\[\mathcal{T}(x) = \operatorname{TopK}_i\big(s_i(x) + b_i,\; k\big), \qquad b_i \leftarrow b_i + u\,\operatorname{sign}(\bar{c} - c_i) \tag{7}\]</div>
 <p>where <span class="math-inline">\(s_i(x)\)</span> is expert <span class="math-inline">\(i\)</span>’s score, <span class="math-inline">\(b_i\)</span> its bias, and <span class="math-inline">\(u\)</span> the update rate, <span class="math-inline">\(10^{-3}\)</span> in both V3 and V4.  In words: after each step, under-loaded experts’ biases rise by <span class="math-inline">\(u\)</span> and over-loaded ones’ fall by <span class="math-inline">\(u\)</span>, and the gate weights ignore the bias.</p>
 <p>In V3’s ablation, the bias-balanced model scored higher on most benchmarks, for example 27.1 → 29.6 on GSM8K in its small model.  A further test in the same report traced that gain to balancing over the whole batch rather than to dropping the loss.</p>
-<p>The third, <strong>quantile balancing</strong>, also keeps one bias per expert. Rather than step it by a fixed rate, it solves for the bias that gives each expert its even share, <span class="math-inline">\(kT/E\)</span> tokens.  My main run used it; <a href="/blog/06-pretraining/">Part 6</a> explains why.</p>
+<p>The third, <em>quantile balancing</em>, also keeps one bias per expert. Instead of stepping it by a fixed rate, it solves for the bias that gives each expert its even share, <span class="math-inline">\(kT/E\)</span> tokens.  My main run used it, and <a href="/blog/06-pretraining/">Part 6</a> explains why.</p>
 </section><section class="sec"><div class="kicker">// § 06</div><h2 id="deepseek-v4-in-brief">DeepSeek V4 in brief<a aria-hidden="true" class="anchor" href="#deepseek-v4-in-brief">#</a></h2>
-<p>DeepSeek V4 is a pair of MoE models with a one-million-token context [5].  V4-Pro has 1.6T parameters, 49B of them active; V4-Flash has 284B, with 13B active.</p>
+<p>DeepSeek V4 is a pair of MoE models with a one-million-token context [5].  V4-Pro has 1.6T parameters, 49B of them active, and V4-Flash has 284B, with 13B active.</p>
 <p>Its report lists three upgrades over V3. They are a hybrid of two compressed attentions (CSA and HCA), manifold-constrained hyper-connections (mHC) in place of plain residuals, and the Muon optimizer.  It keeps DeepSeekMoE and multi-token prediction.</p>
-<p>Its changes to the MoE itself are small and precise:</p>
+<p>Its changes to the MoE layer itself are small:</p>
 <ul>
 <li>the router’s score changes from a sigmoid to the square root of a softplus;</li>
 <li>balancing stays bias-based, with a slight sequence-wise balance loss added;</li>
@@ -463,8 +463,8 @@ document.documentElement.setAttribute('data-theme',t)})();
 <p>The older build documents also spelled the score function <code>sqrt_softplus</code>, which Megatron’s parser rejects, and listed a flag that unties the embeddings.  That is why <code>check_flags.py</code> runs every launch script through Megatron’s own parser and config checks on a CPU, before any GPU is used.</p>
 </section><section class="sec"><div class="kicker">// § 13</div><h2 id="what-this-design-does-not-show">What this design does not show<a aria-hidden="true" class="anchor" href="#what-this-design-does-not-show">#</a></h2>
 <ul>
-<li><strong>It is V4-style, not V4.</strong> Beyond the router scores, QK norm and clamp, it is a standard GQA MoE, close to Qwen3-MoE’s layout.  Nothing here tests mHC, CSA/HCA or MTP.</li>
-<li><strong>No ablations.</strong> I never trained without the clamp or the QK norm, so I cannot say what each one did.</li>
+<li><strong>It is only V4-style.</strong> Apart from the router scores, QK norm and clamp, it is a standard GQA MoE, close to Qwen3-MoE’s layout.  Nothing here tests mHC, CSA/HCA or MTP.</li>
+<li><strong>No ablations.</strong> I never trained without the clamp or the QK norm, so I can’t say what each one did.</li>
 <li><strong>One run on few tokens.</strong> The model saw 2.6B tokens, about a tenth of the compute-optimal amount for its active size (<a href="/blog/01-planning/">Part 1</a>).</li>
 </ul>
 </section><section class="sec run"><div class="kicker">// § 14</div><h2 id="run-it-yourself">Run it yourself<a aria-hidden="true" class="anchor" href="#run-it-yourself">#</a></h2>
