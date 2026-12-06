@@ -87,7 +87,7 @@ The base model still scored 0 on every math test and looped to the length limit.
 <p>In words: each step reads about 2.1M tokens, and 1,240 steps read the 2.6B prepared tokens about once.</p>
 <p>In Megatron’s units the run is 634,880 samples.  The study runs below are shorter: 120 steps (252M tokens) for the dense baseline and 40 steps (about 84M tokens) for each MoE variant.</p>
 <h3 id="the-learning-rate-schedule">The learning-rate schedule<a aria-hidden="true" class="anchor" href="#the-learning-rate-schedule">#</a></h3>
-<p>The step size follows the warmup-stable-decay (WSD) schedule of the tested recipe I built on:</p>
+<p>The step size follows the warmup-stable-decay (WSD) schedule of the launch script in Hugging Face’s MoE handbook, which I built on:</p>
 <div class="math-display">\[\eta(n) = \begin{cases} \eta_{\max} \, n / n_w &amp; n &lt; n_w \\ \eta_{\max} &amp; n_w \le n &lt; N - n_d \\ \eta_{\max} \, (N - n) / n_d &amp; n \ge N - n_d \end{cases} \tag{4}\]</div>
 <p>where <span class="math-inline">\(n\)</span> is the number of samples consumed and <span class="math-inline">\(\eta_{\max} = 5 \times 10^{-4}\)</span> the peak. The warmup lasts <span class="math-inline">\(n_w = 2{,}000\)</span> samples, the run <span class="math-inline">\(N = 634{,}880\)</span>, and the decay <span class="math-inline">\(n_d = 126{,}976\)</span>, the last 20%.</p>
 <p>In words: a very short ramp, a long flat stretch at the peak, then a straight line down to zero.</p>

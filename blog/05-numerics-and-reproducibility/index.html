@@ -361,7 +361,7 @@ document.documentElement.setAttribute('data-theme',t)})();
 <li>the fused cross-entropy loss and tensor-parallel communication overlap both off;</li>
 <li>PyTorch’s deterministic algorithms on.</li>
 </ul>
-<p>Our launch, copied from the tested script, sets <code>NVTE_ALLOW_NONDETERMINISTIC_ALGO=1</code> and turns the fused cross-entropy on.  So a same-seed re-run of an H100 stage is a close replica, not an exact control.</p>
+<p>Our launch script, copied from the one in Hugging Face’s MoE handbook, sets <code>NVTE_ALLOW_NONDETERMINISTIC_ALGO=1</code> and turns the fused cross-entropy on.  So a same-seed re-run of an H100 stage is a close replica, not an exact control.</p>
 <h3 id="seeds">Seeds<a aria-hidden="true" class="anchor" href="#seeds">#</a></h3>
 <p>A seed fixes the random numbers a run uses: the starting weights, the data order and the sampling.  The Megatron scripts use seed 1234 throughout.  Repeating a run with new seeds measures training luck, which a confidence interval over test problems cannot.  On the laptop, the headline GSPO result held in 3 of 3 seeds.</p>
 <p>Seeds can also pair runs. When two arms share each seed’s starting weights and data order, one arm winning all 3 pairs happens by chance with probability <span class="math-inline">\((1/2)^3 = 1/8\)</span>.  I had first written 1 in 20, and an external review caught it.  A same-seed re-run of a deterministic pipeline is not a replication either; a result needs a new training seed.</p>
