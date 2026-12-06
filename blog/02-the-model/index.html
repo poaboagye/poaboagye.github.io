@@ -181,7 +181,7 @@ document.documentElement.setAttribute('data-theme',t)})();
 </tbody>
 </table></div>
 </section><section class="sec"><div class="kicker">// § 07</div><h2 id="what-i-kept-from-v4">What I kept from V4<a aria-hidden="true" class="anchor" href="#what-i-kept-from-v4">#</a></h2>
-<p>Megatron-LM at my pinned commit has V4’s score function, QK normalization and SwiGLU clamp as flags.  Each goes on top of the tested shape without changing it, so I kept all three.</p>
+<p>Megatron-LM at my pinned commit has V4’s score function and SwiGLU clamp as flags.  My model’s base is a configuration that Hugging Face’s MoE handbook had already trained on 8×H100, which I call the tested shape (<a href="/blog/01-planning/">Part 1</a>).  It already used V4’s third change, QK normalization (<code>--qk-layernorm</code>).  The two flags go on top of it without changing it, so the model has all three.</p>
 <h3 id="1-square-root-softplus-scores">1. Square-root-softplus scores<a aria-hidden="true" class="anchor" href="#1-square-root-softplus-scores">#</a></h3>
 <p>V4 scores each expert with:</p>
 <div class="math-display">\[s_i(x) = \sqrt{\operatorname{softplus}(z_i)} = \sqrt{\ln\big(1 + e^{z_i}\big)} \tag{8}\]</div>
