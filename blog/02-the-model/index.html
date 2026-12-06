@@ -506,10 +506,10 @@ Total number of active parameters in billions: 1.22
 <p>The <a href="/guide/setup/">setup guide</a> prepares the node, and the <a href="/guide/pretraining/">pretraining guide</a> gives every step of the run. The <a href="/reference/configs-and-flags/">configs and flags reference</a> lists each flag, and the <a href="/reference/results/">results page</a> every number.</p>
 </section><section class="sec takeaways"><div class="kicker">// § 15</div><h2 id="what-to-take-away">What to take away<a aria-hidden="true" class="anchor" href="#what-to-take-away">#</a></h2>
 <ul>
-<li>An MoE stores <span class="math-inline">\(E\)</span> experts but runs <span class="math-inline">\(k\)</span>: total parameters set capacity, active parameters set compute.</li>
-<li>Count the parameters by hand with Eq. 14, then check them against the framework’s log; here they agree exactly.</li>
-<li>V4’s MoE changes are small: a new score function, bias balancing and a clamp, plus QK norm in attention. Each is one flag in Megatron.</li>
-<li>Most of V4’s other machinery targets million-token contexts; at 4,096 tokens, GQA’s 16 KiB per token is enough.</li>
+<li>An MoE stores <span class="math-inline">\(E\)</span> experts but runs only <span class="math-inline">\(k\)</span> of them per token, so total parameters set its capacity and active parameters set its compute.</li>
+<li>Count the parameters by hand with Eq. 14, then check the count against the framework’s log. Here they agree exactly.</li>
+<li>V4’s MoE changes are small: a new score function, bias balancing and a clamp, plus QK norm in attention. Each one is a single Megatron flag.</li>
+<li>Most of V4’s other machinery is built for million-token contexts. At 4,096 tokens, GQA’s 16 KiB per token is enough.</li>
 <li>Keep the model’s flags in one shared file, and check every flag against the framework’s parser before a GPU is involved.</li>
 </ul>
 </section><section class="sec references"><h2 id="references">References<a aria-hidden="true" class="anchor" href="#references">#</a></h2>
