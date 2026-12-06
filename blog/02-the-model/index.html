@@ -55,7 +55,7 @@ document.documentElement.setAttribute('data-theme',t)})();
     </div></aside>
     <article class="article">
       <section class="sec tldr"><h2 id="tldr">TL;DR<a aria-hidden="true" class="anchor" href="#tldr">#</a></h2>
-<p>My model is a 16-layer transformer in which every feed-forward layer is a mixture of 64 experts, with 8 chosen per token.  It has 6.86B parameters in total and 1.22B active per token, and Megatron’s start-up log agrees with my hand count: to the last parameter for the per-GPU count, which equals the active count, and to two decimals for the totals.</p>
+<p>My model is a 16-layer transformer in which every feed-forward layer is a mixture of 64 experts, with 8 chosen per token.  It has 6.86B parameters in total, but each token uses only 1.22B of them. Megatron’s own parameter count, printed when training starts, matches my hand count.</p>
 <p>From DeepSeek V4 I kept the router’s square-root-softplus scores, RMSNorm on queries and keys, and a clamp inside each expert. I left out the rest of DeepSeek’s recent machinery: MLA, mHC, CSA/HCA, DSA, multi-token prediction, Engram and the FP4 KV cache.  The whole model is a set of Megatron-LM flags in one shared file.</p>
 </section><section class="sec learn"><div class="kicker">// § 01</div><h2 id="what-youll-learn">What you’ll learn<a aria-hidden="true" class="anchor" href="#what-youll-learn">#</a></h2>
 <ul>
