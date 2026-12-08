@@ -202,7 +202,7 @@ Pretraining used 2,600,591,645 tokens of FineWeb-Edu, after dropping the 1,141 d
 <li>NuminaMath’s <code>orca_math</code> contains MultiArith and MAWPS test questions word for word, according to a search I didn’t re-check.</li>
 <li>Turning my own RL datasets into SFT examples would use up RL and test questions.</li>
 </ul>
-<p>I chose the <code>augmented_gsm8k</code> part of OpenMathInstruct-2 (Toshniwal et al., 2024) [5, 6]. Its questions are new, and its teacher is open-weight (Llama-3.1-405B-Instruct). Each question also carries the teacher’s own vote count, a confidence signal the others lack.</p>
+<p>I chose the <code>augmented_gsm8k</code> part of OpenMathInstruct-2 (Toshniwal et al., 2024) [5, 6]. Its questions are new, synthesized from GSM8K’s training questions, and the <em>teacher</em> model that solved them, Llama-3.1-405B-Instruct, has open weights. Each question also carries a vote count, the number of the teacher’s sampled solutions that agree, a confidence signal which the other candidates lack.</p>
 <h3 id="what-the-sources-say">What the sources say<a aria-hidden="true" class="anchor" href="#what-the-sources-say">#</a></h3>
 <ul>
 <li><strong>The labels are votes.</strong> The paper says “we instead use majority voting among the 32 generations as a proxy for the ground-truth answer” [5]. The card: “For augmented problems, it is the majority-voting answer.” [6]</li>
