@@ -445,9 +445,9 @@ Pretraining used 2,600,591,645 tokens of FineWeb-Edu, after dropping the 1,141 d
 <p>The datasets also overlap each other. MultiArith is part of MAWPS, and SVAMP is built from ASDiv problems.</p>
 <h3 id="later-changes">Later changes<a aria-hidden="true" class="anchor" href="#later-changes">#</a></h3>
 <ul>
-<li><strong>28 problems with a fooled checker.</strong> An audit of the answer checker (<a href="/blog/08-rewards-and-graders/">Part 8</a>) found 28 LaTeX problems where it accepted an altered answer, 6 of them real holes. The 9 in the hard tier are dropped from training; the 19 in MATH test are left out of its score.</li>
-<li><strong>A dev split.</strong> A fixed 2% of every tier, chosen by hash, is never trained on and serves the in-run checks.</li>
-<li><strong>The controller.</strong> Every 50 RL steps the mean solve rate moves the mix: above 0.8, half a tier harder; below 0.1, half a tier easier.</li>
+<li><strong>28 problems with a fooled checker.</strong> An audit of the answer checker (<a href="/blog/08-rewards-and-graders/">Part 8</a>) found 28 LaTeX problems where it accepted an altered answer, 6 of them real holes. The 9 in the hard tier are dropped from training, and the 19 in MATH test are left out of its score.</li>
+<li><strong>A dev split.</strong> A fixed 2% of every tier, chosen by hash, is never trained on and serves the checks made during a run.</li>
+<li><strong>The controller.</strong> Every 50 RL steps, it checks the mean <em>solve rate</em>, the share of sampled answers that are right. Above 0.8 it moves the mix half a tier harder, and below 0.1 half a tier easier.</li>
 </ul>
 <p>In the main run, RL trained on the medium tier (<a href="/blog/09-rl-grpo-gspo/">Part 9</a>).</p>
 </section><section class="sec"><div class="kicker">// § 06</div><h2 id="the-data-checks-before-the-gpu-run">The data checks before the GPU run<a aria-hidden="true" class="anchor" href="#the-data-checks-before-the-gpu-run">#</a></h2>
