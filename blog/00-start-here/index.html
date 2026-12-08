@@ -62,11 +62,11 @@ Reinforcement learning with GSPO then raised held-out pass@8 only from 10.5% to 
 So my RL pipeline works, and my model’s weak base explains its small gain.</p>
 </section><section class="sec learn"><div class="kicker">// § 01</div><h2 id="what-youll-learn">What you’ll learn<a aria-hidden="true" class="anchor" href="#what-youll-learn">#</a></h2>
 <ul>
-<li>What I built: the model, the training system and the pipeline, in one picture.</li>
-<li>What every stage measured: its key number, how noisy that number is, and the part that explains it.</li>
-<li>Which parts to read first, whether you care about RL, about systems, or are new to both.</li>
-<li>What the jargon means, with the formula wherever there is one.</li>
-<li>What hardware each level of the project needs, from a 6 GB laptop GPU to 8×H100.</li>
+<li><strong>What I built:</strong> the model, the training system and the pipeline, in one picture.</li>
+<li><strong>What every stage measured:</strong> its key number, how noisy that number is, and the part that explains it.</li>
+<li><strong>Which parts to read first</strong>, whether you care about RL, about systems, or are new to both.</li>
+<li><strong>What the jargon means</strong>, with the formula wherever there is one.</li>
+<li><strong>What hardware each level of the project needs</strong>, from a 6 GB laptop GPU to 8×H100.</li>
 </ul>
 </section><section class="sec"><div class="kicker">// § 02</div><h2 id="the-promise-of-the-series">The promise of the series<a aria-hidden="true" class="anchor" href="#the-promise-of-the-series">#</a></h2>
 <blockquote>
@@ -419,9 +419,9 @@ So my RL pipeline works, and my model’s weak base explains its small gain.</p>
 </section><section class="sec run"><div class="kicker">// § 09</div><h2 id="run-it-yourself">Run it yourself<a aria-hidden="true" class="anchor" href="#run-it-yourself">#</a></h2>
 <p><strong>Hardware and time.</strong> See the three levels above:</p>
 <ul>
-<li>a 6 GB laptop GPU for the tests and the small-model RL experiments;</li>
-<li>one H100 for the rehearsal and the control run;</li>
-<li>8×H100 for the full model.</li>
+<li><strong>a 6 GB laptop GPU</strong> for the tests and the small-model RL experiments;</li>
+<li><strong>one H100</strong> for the rehearsal and the control run;</li>
+<li><strong>8×H100</strong> for the full model.</li>
 </ul>
 <p>Both H100 levels use the container <code>nvcr.io/nvidia/pytorch:26.08-py3</code> and Megatron-LM at commit d6316eb45 with my patch.</p>
 <p><strong>Before any GPU.</strong> Check every launch script against Megatron’s own parser, cross-flag checks and model config, on the CPU:</p>
@@ -460,11 +460,11 @@ python3<span class="w"> </span>code/scripts/analyze_control.py<span class="w"> <
 <p><strong>Code.</strong> <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/megatron/gspo.sh" rel="noopener" target="_blank">code/scripts/megatron/gspo.sh</a>, <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/rl/rewards.py" rel="noopener" target="_blank">code/rl/rewards.py</a>, <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/analyze_control.py" rel="noopener" target="_blank">code/scripts/analyze_control.py</a> and <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/patches/megatron-d6316eb45.patch" rel="noopener" target="_blank">code/patches/megatron-d6316eb45.patch</a>. The <a href="/guide/">Guide</a> has every command in order.</p>
 </section><section class="sec takeaways"><div class="kicker">// § 10</div><h2 id="what-to-take-away">What to take away<a aria-hidden="true" class="anchor" href="#what-to-take-away">#</a></h2>
 <ul>
-<li>I built a 6.86B-parameter DeepSeek-V4-style mixture of experts and took it from scratch through pretraining, SFT and GSPO on 8×H100.</li>
-<li>RL gained little on my model, 2.7 points of pass@8, and a control run showed why. The same code took a strong base from 21.8% to 54.0% on MATH-500.</li>
-<li>RL sharpens what a model can already do some of the time. A base that almost never finds the answer gives it nothing to sharpen.</li>
-<li>Read every number next to its noise yardstick: the same weights, evaluated twice, gave identical greedy text on only 198 of 500 problems.</li>
-<li>Small hardware first: a laptop, then one H100, then 8×H100, each stage catching failures before the next.</li>
+<li><strong>I built a 6.86B-parameter DeepSeek-V4-style mixture of experts</strong> and took it from scratch through pretraining, SFT and GSPO on 8×H100.</li>
+<li><strong>RL gained little on my model</strong>, 2.7 points of pass@8, and a control run showed why. The same code took a strong base from 21.8% to 54.0% on MATH-500.</li>
+<li><strong>RL sharpens what a model can already do some of the time.</strong> A base that almost never finds the answer gives it nothing to sharpen.</li>
+<li><strong>Read every number next to its noise yardstick:</strong> the same weights, evaluated twice, gave identical greedy text on only 198 of 500 problems.</li>
+<li><strong>Small hardware first:</strong> a laptop, then one H100, then 8×H100, each stage catching failures before the next.</li>
 </ul>
 </section><section class="sec references"><h2 id="references">References<a aria-hidden="true" class="anchor" href="#references">#</a></h2>
 <ol>

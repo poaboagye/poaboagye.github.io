@@ -60,10 +60,10 @@ The work climbed from a laptop RTX 3060 (6 GB) to one H100 and then to 8×H100, 
 <p>I wrote three decision rules before seeing the data they would judge: one covered the laptop’s held-out test and one the router of the 8×H100 run. The third was the control run’s pass bar: a MATH-500 gain of at least 11.5 points at update 50.</p>
 </section><section class="sec learn"><div class="kicker">// § 01</div><h2 id="what-youll-learn">What you’ll learn<a aria-hidden="true" class="anchor" href="#what-youll-learn">#</a></h2>
 <ul>
-<li>How to scope a training project around fixed hardware, and why I copied a tested model shape.</li>
-<li>How to write a decision rule before the data, with three real rules, one of which blocked a result I wanted.</li>
-<li>What a laptop, one GPU and eight GPUs can each prove, and how I gated the move from one to the next.</li>
-<li>How to keep a lab notebook that survives an audit.</li>
+<li><strong>How to scope a training project around fixed hardware</strong>, and why I copied a tested model shape.</li>
+<li><strong>How to write a decision rule before the data</strong>, with three real rules, one of which blocked a result I wanted.</li>
+<li><strong>What a laptop, one GPU and eight GPUs can each prove</strong>, and how I gated the move from one to the next.</li>
+<li><strong>How to keep a lab notebook</strong> that survives an audit.</li>
 </ul>
 </section><section class="sec"><div class="kicker">// § 02</div><h2 id="the-goal-and-the-scope">The goal and the scope<a aria-hidden="true" class="anchor" href="#the-goal-and-the-scope">#</a></h2>
 <p>One question runs through this series. Can one engineer, starting on a laptop, train a DeepSeek-V4-style mixture of experts end to end, and know which results to trust? That second question drove most of the planning in this post. A run that finishes but cannot be trusted teaches little.</p>
@@ -78,10 +78,10 @@ The work climbed from a laptop RTX 3060 (6 GB) to one H100 and then to 8×H100, 
 <p>The hardware shaped the rest of the plan. It came in three tiers: a laptop with an RTX 3060 (6 GB), a single H100, and one node of eight H100s connected by NVLink.  The full 6.86B-parameter model ran only on the eight-GPU node, and the work before that run existed to catch problems first.  On the laptop I debugged the RL loop with a 64M-parameter model, and on one H100 I rehearsed every stage with shrunk models.</p>
 <p>A few working rules held for the whole project:</p>
 <ul>
-<li>measured numbers only, never a forecast stated as a result;</li>
-<li>the GPU run is the main work, and laptop work only makes it safe;</li>
-<li>every reported number is recomputed from the logs;</li>
-<li>if anything slips, the write-up moves, not the run’s quality.</li>
+<li><strong>measured numbers only</strong>, never a forecast stated as a result;</li>
+<li><strong>the GPU run is the main work</strong>, and laptop work only makes it safe;</li>
+<li><strong>every reported number</strong> is recomputed from the logs;</li>
+<li><strong>if anything slips, the write-up moves</strong>, not the run’s quality.</li>
 </ul>
 <p>The schedule gave each day one job and a gate, a check that had to pass by the end of the day:</p>
 <div class="table-wrap"><table>
@@ -354,9 +354,9 @@ The work climbed from a laptop RTX 3060 (6 GB) to one H100 and then to 8×H100, 
 <h3 id="step-3-eight-h100s">Step 3: eight H100s<a aria-hidden="true" class="anchor" href="#step-3-eight-h100s">#</a></h3>
 <p>On the real run, every stage had written checks, and three of them failed. Each failure changed the plan, with the reason written down:</p>
 <ul>
-<li>The router study found that the routers collapsed, and Rule 2 chose quantile balancing (<a href="/blog/06-pretraining/">Part 6</a>).</li>
-<li>The SFT → RL gate needed at least 30% of answer groups to hold both right and wrong answers.  GSPO learns nothing from a group that is all right or all wrong.  After 3 epochs of SFT it read 6.3%, and on a longer SFT run’s checkpoint 1.6%.  On the medium tier, with 32 answers per problem, it read 43.8% and passed. But two other first-step draws from the same weights read 31.3% and 12.5%, so one batch of 16 groups makes a noisy gate (<a href="/blog/07-sft/">Part 7</a>).</li>
-<li>The first-update check of Eq. 6 failed on 8 GPUs.  One GPU had given a ratio of exactly 1, but here the median <span class="math-inline">\(\lvert\log s_i\rvert\)</span> was 4.9e-3, with a 99th percentile of 0.034.  I set GSPO’s clip above that noise, at 2e-2 / 2.7e-2, and wrote down why (<a href="/blog/09-rl-grpo-gspo/">Part 9</a>).</li>
+<li><strong>The router study</strong> found that the routers collapsed, and Rule 2 chose quantile balancing (<a href="/blog/06-pretraining/">Part 6</a>).</li>
+<li><strong>The SFT → RL gate</strong> needed at least 30% of answer groups to hold both right and wrong answers.  GSPO learns nothing from a group that is all right or all wrong.  After 3 epochs of SFT it read 6.3%, and on a longer SFT run’s checkpoint 1.6%.  On the medium tier, with 32 answers per problem, it read 43.8% and passed. But two other first-step draws from the same weights read 31.3% and 12.5%, so one batch of 16 groups makes a noisy gate (<a href="/blog/07-sft/">Part 7</a>).</li>
+<li><strong>The first-update check of Eq. 6</strong> failed on 8 GPUs.  One GPU had given a ratio of exactly 1, but here the median <span class="math-inline">\(\lvert\log s_i\rvert\)</span> was 4.9e-3, with a 99th percentile of 0.034.  I set GSPO’s clip above that noise, at 2e-2 / 2.7e-2, and wrote down why (<a href="/blog/09-rl-grpo-gspo/">Part 9</a>).</li>
 </ul>
 <p>The other checks passed as written, with one correction. A pass I had recorded for the fp32 expert combine turned out to be wrong: at this Megatron commit, the combine is a bf16 sum.  The overlap test ran out of memory at its first step, at 78.8 of 79.2 GiB, and was skipped as planned.</p>
 </section><section class="sec"><div class="kicker">// § 07</div><h2 id="keeping-a-lab-notebook">Keeping a lab notebook<a aria-hidden="true" class="anchor" href="#keeping-a-lab-notebook">#</a></h2>
@@ -385,10 +385,10 @@ The work climbed from a laptop RTX 3060 (6 GB) to one H100 and then to 8×H100, 
 </ol>
 <p>Each lesson became a rule, and most became code:</p>
 <ul>
-<li>block sleep for the length of a run;</li>
-<li>commit predictions before the run, and take entry times from the logs;</li>
-<li>a check must be able to fail, so test it first with a broken input;</li>
-<li>name a metric after what it computes (“re-scoring gap”, “final-answer accuracy”).</li>
+<li><strong>block sleep</strong> for the length of a run;</li>
+<li><strong>commit predictions before the run</strong>, and take entry times from the logs;</li>
+<li><strong>a check must be able to fail</strong>, so test it first with a broken input;</li>
+<li><strong>name a metric after what it computes</strong> (“re-scoring gap”, “final-answer accuracy”).</li>
 </ul>
 <p>The checking didn’t stop there. An external review the same day caught a statistics error: with three paired seeds, “all three favour the teacher” happens by chance 1 time in 8, not 1 in 20.  A later check of the rehearsal day found 19 gaps and 6 contradictions, all fixed in place.</p>
 </section><section class="sec run"><div class="kicker">// § 09</div><h2 id="run-it-yourself">Run it yourself<a aria-hidden="true" class="anchor" href="#run-it-yourself">#</a></h2>
@@ -419,11 +419,11 @@ python<span class="w"> </span>-I<span class="w"> </span>code/scripts/megatron/ch
 <p>The <a href="/guide/setup/">setup guide</a> and the <a href="/guide/testing/">testing guide</a> go through them step by step. The <a href="/guide/monitoring/">monitoring guide</a> lists every tracked metric and what produces it, and the <a href="/reference/results/">results page</a> holds every number in this post.</p>
 </section><section class="sec takeaways"><div class="kicker">// § 10</div><h2 id="what-to-take-away">What to take away<a aria-hidden="true" class="anchor" href="#what-to-take-away">#</a></h2>
 <ul>
-<li>Copy a configuration already trained on your hardware, and add your changes on top as flags.</li>
-<li>Write each decision rule before you have its data, and measure what normal output looks like before you pick a threshold.</li>
-<li>Scale up in steps, and write down what each step must show and what it can’t.</li>
-<li>When a gate fails, treat it as a result: change the plan openly, with the reason, before the next data come in.</li>
-<li>Keep wrong text visible beside its correction, and audit your notes before you build on them.</li>
+<li><strong>Copy a configuration already trained on your hardware</strong>, and add your changes on top as flags.</li>
+<li><strong>Write each decision rule before you have its data</strong>, and measure what normal output looks like before you pick a threshold.</li>
+<li><strong>Scale up in steps</strong>, and write down what each step must show and what it can’t.</li>
+<li><strong>When a gate fails, treat it as a result:</strong> change the plan openly, with the reason, before the next data come in.</li>
+<li><strong>Keep wrong text visible beside its correction</strong>, and audit your notes before you build on them.</li>
 </ul>
 </section><section class="sec references"><h2 id="references">References<a aria-hidden="true" class="anchor" href="#references">#</a></h2>
 <ol>

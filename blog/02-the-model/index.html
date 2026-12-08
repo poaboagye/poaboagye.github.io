@@ -59,10 +59,10 @@ document.documentElement.setAttribute('data-theme',t)})();
 <p>It has three features from DeepSeek V4. I added the router’s square-root-softplus scores and a clamp in each expert, while the tested shape already had RMSNorm on queries and keys.  I left out the rest of DeepSeek’s recent machinery: MLA, mHC, CSA/HCA, DSA, multi-token prediction, Engram and the FP4 KV cache.  The whole model is a set of Megatron-LM flags in one shared file.</p>
 </section><section class="sec learn"><div class="kicker">// § 01</div><h2 id="what-youll-learn">What you’ll learn<a aria-hidden="true" class="anchor" href="#what-youll-learn">#</a></h2>
 <ul>
-<li>What a mixture of experts is: experts, the router, top-k selection, load balance, and total against active parameters.</li>
-<li>What DeepSeek V4 changed, and which of its changes suit a 6.86B model trained on 4,096-token sequences.</li>
-<li>How to count an MoE’s parameters by hand, and check the count against the training log.</li>
-<li>How grouped-query attention sets the size of the KV cache, and how the model maps onto Megatron-LM flags.</li>
+<li><strong>What a mixture of experts is:</strong> experts, the router, top-k selection, load balance, and total against active parameters.</li>
+<li><strong>What DeepSeek V4 changed</strong>, and which of its changes suit a 6.86B model trained on 4,096-token sequences.</li>
+<li><strong>How to count an MoE’s parameters by hand</strong>, and check the count against the training log.</li>
+<li><strong>How grouped-query attention sets the size of the KV cache</strong>, and how the model maps onto Megatron-LM flags.</li>
 </ul>
 </section><section class="sec"><div class="kicker">// § 02</div><h2 id="a-transformer-layer-briefly">A transformer layer, briefly<a aria-hidden="true" class="anchor" href="#a-transformer-layer-briefly">#</a></h2>
 <p>A decoder-only transformer turns each token into a vector of size <span class="math-inline">\(d\)</span>, the <em>hidden state</em>. In my model <span class="math-inline">\(d = 2{,}048\)</span>.  Each of its 16 layers updates that vector twice, first with attention and then with a feed-forward network.  Each sublayer reads a copy of the vector rescaled by RMSNorm and adds its output back to it, which is called a <em>residual connection</em>.</p>
@@ -109,10 +109,10 @@ document.documentElement.setAttribute('data-theme',t)})();
 <p>Its report lists three upgrades over V3. They are a hybrid of two compressed attentions (CSA and HCA), manifold-constrained hyper-connections (mHC) in place of plain residuals, and the Muon optimizer.  It keeps DeepSeekMoE and multi-token prediction.</p>
 <p>Its changes to the MoE layer itself are small:</p>
 <ul>
-<li>the router’s score changes from a sigmoid to the square root of a softplus;</li>
-<li>balancing stays bias-based, with a slight sequence-wise balance loss added;</li>
-<li>the first layers, dense in V3, become MoE layers routed by a hash of the token id;</li>
-<li>each expert’s SwiGLU is clamped, against loss spikes tied to outliers in the MoE layers.</li>
+<li><strong>the router’s score</strong> changes from a sigmoid to the square root of a softplus;</li>
+<li><strong>balancing</strong> stays bias-based, with a slight sequence-wise balance loss added;</li>
+<li><strong>the first layers</strong>, dense in V3, become MoE layers routed by a hash of the token id;</li>
+<li><strong>each expert’s SwiGLU</strong> is clamped, against loss spikes tied to outliers in the MoE layers.</li>
 </ul>
 <div class="table-wrap"><table>
 <thead>
@@ -506,11 +506,11 @@ Total number of active parameters in billions: 1.22
 <p>The <a href="/guide/setup/">setup guide</a> prepares the node, and the <a href="/guide/pretraining/">pretraining guide</a> gives every step of the run. The <a href="/reference/configs-and-flags/">configs and flags reference</a> lists each flag, and the <a href="/reference/results/">results page</a> every number.</p>
 </section><section class="sec takeaways"><div class="kicker">// § 15</div><h2 id="what-to-take-away">What to take away<a aria-hidden="true" class="anchor" href="#what-to-take-away">#</a></h2>
 <ul>
-<li>An MoE stores <span class="math-inline">\(E\)</span> experts but runs only <span class="math-inline">\(k\)</span> of them per token, so total parameters set its capacity and active parameters set its compute.</li>
-<li>Count the parameters by hand with Eq. 14, then check the count against the framework’s log. Here they agree exactly.</li>
-<li>V4’s MoE changes are small: a new score function, bias balancing and a clamp, plus QK norm in attention. Each one is a single Megatron flag.</li>
-<li>Most of V4’s other machinery is built for million-token contexts. At 4,096 tokens, GQA’s 16 KiB per token is enough.</li>
-<li>Keep the model’s flags in one shared file, and check every flag against the framework’s parser before a GPU is involved.</li>
+<li><strong>An MoE stores <span class="math-inline">\(E\)</span> experts but runs only <span class="math-inline">\(k\)</span> of them per token</strong>, so total parameters set its capacity and active parameters set its compute.</li>
+<li><strong>Count the parameters by hand with Eq. 14</strong>, then check the count against the framework’s log. Here they agree exactly.</li>
+<li><strong>V4’s MoE changes are small:</strong> a new score function, bias balancing and a clamp, plus QK norm in attention. Each one is a single Megatron flag.</li>
+<li><strong>Most of V4’s other machinery is built for million-token contexts.</strong> At 4,096 tokens, GQA’s 16 KiB per token is enough.</li>
+<li><strong>Keep the model’s flags in one shared file</strong>, and check every flag against the framework’s parser before a GPU is involved.</li>
 </ul>
 </section><section class="sec references"><h2 id="references">References<a aria-hidden="true" class="anchor" href="#references">#</a></h2>
 <ol>
