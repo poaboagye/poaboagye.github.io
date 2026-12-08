@@ -122,6 +122,7 @@ Pretraining used 2,600,591,645 tokens of FineWeb-Edu, after dropping the 1,141 d
 <h3 id="tests-then-a-pilot">Tests, then a pilot<a aria-hidden="true" class="anchor" href="#tests-then-a-pilot">#</a></h3>
 <p>Five unit tests came first. They cover the masking, the split, the stop at the token target and the 10-word rule, including that a 9-word match is not flagged.  One of them runs the whole script on a synthetic 300-document file and reads the output back with Megatron’s reader.</p>
 <p>The tests found two bugs in the parallel code. The worker pool couldn’t pickle (serialize) the script’s function. It also forked a process that was already running threads, which can deadlock, so it now starts its workers with <code>spawn</code>.</p>
+<p>Then came a pilot run, which stopped at 20M tokens:</p>
 <div class="table-wrap"><table>
 <thead>
 <tr>
