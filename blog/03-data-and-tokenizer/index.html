@@ -106,7 +106,7 @@ Pretraining used 2,600,591,645 tokens of FineWeb-Edu, after dropping the 1,141 d
 <li>Tokenize it with Llama 3.2, without special tokens, then append <code>&lt;|end_of_text|&gt;</code>.</li>
 <li>Write it to Megatron’s binary token file (<code>.bin</code>) and its index (<code>.idx</code>) with Megatron’s own builder.</li>
 </ol>
-<p>It stops at a token target. Its manifest records the SHA-256 of every input file, the tokenizer and the script itself.</p>
+<p>The script stops at a token target. Its manifest records the SHA-256 of every input file, of the tokenizer and of the script itself.</p>
 <h3 id="the-math-the-n-gram-overlap-test">The math: the n-gram overlap test<a aria-hidden="true" class="anchor" href="#the-math-the-n-gram-overlap-test">#</a></h3>
 <p>Step 2 is the decontamination rule, and the same rule cleans the RL curriculum below. Write a text <span class="math-inline">\(x\)</span> as its words: lower-cased runs of letters and digits. Its set of <span class="math-inline">\(n\)</span>-grams is</p>
 <div class="math-display">\[G_n(x) = \{\, (w_i, w_{i+1}, \dots, w_{i+n-1}) \;:\; 1 \le i \le |w| - n + 1 \,\} \tag{3}\]</div>
