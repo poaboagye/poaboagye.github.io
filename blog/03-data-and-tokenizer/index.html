@@ -195,7 +195,7 @@ Pretraining used 2,600,591,645 tokens of FineWeb-Edu, after dropping the 1,141 d
 <h3 id="what-it-had-to-teach">What it had to teach<a aria-hidden="true" class="anchor" href="#what-it-had-to-teach">#</a></h3>
 <p>Supervised fine-tuning (SFT) continues training on question–answer pairs, with the next-token loss counted on the answer tokens only. For a question <span class="math-inline">\(q\)</span> and an answer <span class="math-inline">\(a_1, \dots, a_K\)</span>, the loss is <span class="math-inline">\(-\sum_{j=1}^{K} \log p(a_j \mid q, a_{\lt j})\)</span>, where <span class="math-inline">\(a_{\lt j}\)</span> are the answer tokens before <span class="math-inline">\(a_j\)</span>. The only purpose of my SFT data was to teach the output format that the RL reward parses, a <code>&lt;think&gt;…&lt;/think&gt;</code> block followed by <code>&lt;answer&gt;X&lt;/answer&gt;</code>.  The RL checker requires an exact match on the final answer (<a href="/blog/08-rewards-and-graders/">Part 8</a>), so every SFT label had to be exactly correct.</p>
 <h3 id="the-choice">The choice<a aria-hidden="true" class="anchor" href="#the-choice">#</a></h3>
-<p>My plan named no dataset.  The obvious candidates each had a problem:</p>
+<p>My plan didn’t name an SFT dataset.  Each obvious candidate had a problem:</p>
 <ul>
 <li><strong>GSM8K train</strong> is already the hard tier of my RL curriculum.</li>
 <li><strong>MetaMathQA</strong> is rewritten from GSM8K and MATH training questions, so it repeats RL questions.</li>
@@ -224,21 +224,21 @@ Pretraining used 2,600,591,645 tokens of FineWeb-Edu, after dropping the 1,141 d
 <tr>
 <td>Labels</td>
 <td>keep a question only if at least 16 of the teacher’s 32 samples agreed</td>
-<td>a weak student needs clean labels more than hard questions</td>
+<td>a weak model needs clean labels more than hard questions</td>
 </tr>
 <tr>
 <td>Arithmetic</td>
-<td>every equation in the kept solution must be exactly true in fraction arithmetic; no rounding wording</td>
+<td>every equation in the kept solution must be exactly true in fraction arithmetic, with no rounding wording</td>
 <td>the checker compares exactly, so 66.67 for 200/3 would teach a wrong label</td>
 </tr>
 <tr>
 <td>LaTeX</td>
-<td>convert light LaTeX to text and replace <code>\boxed{X}</code> with X in place; drop the rest</td>
-<td>the answers are plain numbers; the LaTeX is in the working</td>
+<td>convert light LaTeX to text and replace <code>\boxed{X}</code> with X in place, and drop the rest</td>
+<td>the answers are plain numbers, and the LaTeX is in the working</td>
 </tr>
 <tr>
 <td>Overlap</td>
-<td>exact or 10-gram match with any test or RL question; a numbers-masked 10-gram rule; an embedding search against all six test sets</td>
+<td>exact or 10-gram match with any test or RL question, a numbers-masked 10-gram rule, and an embedding search against all six test sets</td>
 <td>changing the numbers defeats a plain 10-gram rule</td>
 </tr>
 <tr>
@@ -263,18 +263,18 @@ Pretraining used 2,600,591,645 tokens of FineWeb-Edu, after dropping the 1,141 d
 <p>In words: the closer the cosine is to 1, the more nearly the two questions point the same way in embedding space.</p>
 <p>A question is dropped if its cosine to the nearest test question reaches 0.90, or 0.80 when both share an answer. I fixed these thresholds before computing any similarity.</p>
 <h3 id="build-1-and-what-reading-the-drops-showed">Build 1, and what reading the drops showed<a aria-hidden="true" class="anchor" href="#build-1-and-what-reading-the-drops-showed">#</a></h3>
-<p>The question filters ran first. Of 73,643 questions (2,111,683 solutions), 68,644 had one numeric answer and at least 16 of 32 votes.  The overlap rules left 63,247, and the embedding search 63,224.  After the solution checks, build 1 kept 60,379 questions.</p>
+<p>The question filters ran first. Of 73,643 questions (2,111,683 solutions), 68,644 had a single numeric answer and at least 16 of 32 votes.  The overlap rules left 63,247, and the embedding search left 63,224.  After the solution checks, build 1 kept 60,379 questions.</p>
 <p>Of 1,895,559 solutions checked, 73.6% passed. LaTeX rejected 16.0%, rounding wording 6.7%, a false equation 2.1%, and an equation true only after rounding 1.5%.  The 16% LaTeX rate was far above what the 100-row sample suggested, so I treated it as suspect.  I then read a seeded random sample of every filter’s drops, one by one.</p>
 <h3 id="trap-1-two-filters-passed-their-unit-tests-and-were-wrong">Trap 1: two filters passed their unit tests and were wrong<a aria-hidden="true" class="anchor" href="#trap-1-two-filters-passed-their-unit-tests-and-were-wrong">#</a></h3>
 <ul>
-<li><strong>The LaTeX filter threw away money problems.</strong> 9 of 10 sampled rejects were good solutions.  The teacher marks money amounts with a lone <code>$</code> sign, on lines that also hold <code>$…$</code> math. My converter counted an odd number of <code>$</code> signs and rejected the whole solution.</li>
+<li><strong>The LaTeX filter threw away money problems.</strong> Of 10 sampled rejects, 9 were good solutions.  The teacher writes money with a lone <code>$</code> sign, on lines that also hold <code>$…$</code> math. My converter counted an odd number of <code>$</code> signs and rejected the whole solution.</li>
 <li><strong>The “false equation” filter caught no real slips.</strong> Of 10 sampled, 8 were machine floats (“2/3 * 7.5 = 0.6666666666666666 * 7.5 = 5”), which exact arithmetic can’t match. The other 2 had read a label or a coefficient as a number.</li>
 </ul>
 <p>Build 2 fixed both. A <code>$</code> pair now counts as math only if the text between the signs has a digit and no English word. The equation check now skips labels, and machine floats get their own rejection. LaTeX rejections fell from 303,597 to 7,481, and 593 money questions came back.</p>
 <p>It happened again in build 4, where a new rule stripped unit words to read the arithmetic “as a person would”. With it, 7 to 8 of 10 sampled “false equation” flags were wrong.  It read “gives x − 8 = 12” as “3 − 8 = 12”, and about 970 more questions lost every solution.  Build 5’s fix: that reading may flag a step as rounded but never as false.</p>
 <p>The unit tests passed throughout, because they tested the rules as I wrote them. Only real samples showed how the teacher actually writes.</p>
 <h3 id="trap-2-decontamination-that-keeps-changed-number-copies">Trap 2: decontamination that keeps changed-number copies<a aria-hidden="true" class="anchor" href="#trap-2-decontamination-that-keeps-changed-number-copies">#</a></h3>
-<p>Across all 73,643 questions, 78 shared a 10-word run with my test sets, 52 of them with GSM8K test.  Of 10 sampled, 2 were real copies of GSM8K test questions with new numbers. One test question begins “A plane travels 1200 miles in 3 hours. At the same rate…”; its copy, “A bus travels 280 miles in 4 hours. At the same rate…”.</p>
+<p>Across all 73,643 questions, 78 shared a 10-word run with my test sets, 52 of them with GSM8K test.  Of 10 sampled, 2 were real copies of GSM8K test questions with new numbers. One test question begins “A plane travels 1200 miles in 3 hours. At the same rate…”. Its copy begins “A bus travels 280 miles in 4 hours. At the same rate…”.</p>
 <p>NVIDIA’s judge explains why they passed. Its prompt, in the authors’ NeMo-Skills code [8], defines a duplicate this way:</p>
 <blockquote>
 <p>“If the two problems are very similar and if they produce the same answer, we consider them to be the same problem.”</p>
@@ -319,25 +319,25 @@ Pretraining used 2,600,591,645 tokens of FineWeb-Edu, after dropping the 1,141 d
 <tr>
 <td>2</td>
 <td>60,972</td>
-<td>currency-aware <code>$</code>; labels skipped; machine floats rejected</td>
+<td>currency-aware <code>$</code>, labels skipped, machine floats rejected</td>
 <td>8 of 10 “false equation” rejects now real</td>
 </tr>
 <tr>
 <td>3</td>
 <td>60,385</td>
-<td>the authors’ trim and 200-character minimum; the rounded-label rule</td>
+<td>the authors’ trim and 200-character minimum, and the rounded-label rule</td>
 <td>blind check: 4 of 50 labels not exact</td>
 </tr>
 <tr>
 <td>4</td>
 <td>59,420</td>
-<td>arithmetic read “as a person would”; mixed numbers rejected</td>
+<td>arithmetic read “as a person would”, and mixed numbers rejected</td>
 <td>7 to 8 of 10 “false equation” flags false</td>
 </tr>
 <tr>
 <td>5</td>
 <td><strong>55,083</strong></td>
-<td>rule (8); the unit-stripping reading may only flag rounding</td>
+<td>rule (8), and the unit-stripping reading may only flag rounding</td>
 <td>blind check: 0 of 50 wrong</td>
 </tr>
 </tbody>
@@ -350,7 +350,7 @@ Pretraining used 2,600,591,645 tokens of FineWeb-Edu, after dropping the 1,141 d
 <p>Before build 5 ran, I wrote down a stopping rule. A fresh blind check of 50 new questions would follow, and build 5 would be frozen unless it found a systematic bug. More than 2 label errors would not reopen the build, but they would be documented.</p>
 <p>All 50 agreed, so the label error rate lies between 0% and 7.1% with 95% confidence, against build 3’s 4 of 50.  I also read 10 kept responses in full, and all were complete, with exact arithmetic.  Two limits are known. Questions that need rounding are mostly excluded, and the label checks covered only 100 questions in all.</p>
 <h3 id="the-final-set-in-megatrons-format">The final set, in Megatron’s format<a aria-hidden="true" class="anchor" href="#the-final-set-in-megatrons-format">#</a></h3>
-<p>The frozen set has 55,083 questions: 53,970 for training and 1,113 for validation.  Its answers are 49,321 integers, 5,743 decimals and 19 fractions.  The responses average 107.5 tokens (median 100, maximum 441), 5.92M tokens in all.  The theater question above is one line of the final training file, exactly as stored.</p>
+<p>The frozen set has 55,083 questions, 53,970 for training and 1,113 for validation.  Its answers are 49,321 integers, 5,743 decimals and 19 fractions.  The responses average 107.5 tokens (median 100, maximum 441), 5.92M tokens in all.  The theater question above is one line of the final training file, exactly as stored.</p>
 <p><strong>The template.</strong> I used Megatron’s <code>identity</code> prompt format, which joins the messages’ text and adds nothing.  Megatron’s default format, <code>nemotron-h-aligned</code>, writes special markers from NVIDIA’s Nemotron models, which Llama 3.2’s vocabulary doesn’t have. The format named <code>default</code> needs a chat template, and my base tokenizer has none.</p>
 <p>Each example is a short conversation. Its question turn is the question plus a newline, and its response turn is <code>&lt;think&gt;…&lt;/think&gt;\n&lt;answer&gt;X&lt;/answer&gt;</code> followed by <code>&lt;|end_of_text|&gt;</code>. That token is the model’s only stop signal, and Megatron never adds it on its own.</p>
 <p>I checked the conversion on all 55,083 examples with the real tokenizer and Megatron’s own calls. Tokenizing the turns one by one always gave the same tokens as tokenizing the whole conversation, and no end token was missing or doubled.  Examples ran to a median of 154 tokens (99th percentile 305, maximum 548).</p>
@@ -390,7 +390,7 @@ Pretraining used 2,600,591,645 tokens of FineWeb-Edu, after dropping the 1,141 d
 </tr>
 </tbody>
 </table></div>
-<p>The line count sets the SFT run’s length:</p>
+<p>The line count sets the length of the SFT run:</p>
 <div class="math-display">\[\text{steps} = \frac{\text{epochs} \times \text{lines}}{\text{rows per step}} = \frac{3 \times 2{,}210}{64} \approx 104 \tag{11}\]</div>
 <p>where an <em>epoch</em> is one pass over the 2,210 training lines, and each step trains on 64 rows.</p>
 <p>In words: three epochs take 104 steps when packed, against about 2,530 unpacked.</p>
