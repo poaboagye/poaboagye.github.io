@@ -297,8 +297,8 @@ Pretraining used 2,600,591,645 tokens of FineWeb-Edu, after dropping the 1,141 d
 <p>In words: if the teacher itself had to round in at least half of its attempts, the question is unfit for exact-answer training.</p>
 <p>The rule dropped 7,997 of the 73,643 questions, about 11%.  For the dropped questions, the median rounding share was 0.92.  Of 12 sampled drops, 11 were ill-posed, and the other had an exact answer, 221/4 = 55.25 pounds.   The ill-posed ones included “a fifth of 48 CDs”, “25 herbs divided evenly among 6 planters” and “two-thirds of an 800-meter bridge”.</p>
 <h3 id="matching-the-authors-own-recipe">Matching the authors’ own recipe<a aria-hidden="true" class="anchor" href="#matching-the-authors-own-recipe">#</a></h3>
-<p>I also read the authors’ own preparation code, NeMo-Skills at commit <code>bcf059af55c2</code> [8]. Its SFT step drops contaminated questions, anything over 1,024 tokens and solutions under 200 characters. It also cuts each solution after its final <code>\boxed{}</code> line.  Builds 3 to 5 apply all four steps, plus my checks.</p>
-<p>I did not run their code as is: it writes <code>\boxed{}</code> answers, not my reward’s format, and skips my extra test sets.</p>
+<p>I also read the authors’ own preparation code, NeMo-Skills at commit <code>bcf059af55c2</code> [8]. Its SFT step drops contaminated questions, anything over 1,024 tokens and solutions under 200 characters. It also cuts each solution after its final <code>\boxed{}</code> line.  Builds 3 to 5 apply all four steps, plus my own checks.</p>
+<p>I didn’t run their code unchanged, because it writes answers as <code>\boxed{}</code> instead of my reward’s format and skips my extra test sets.</p>
 <h3 id="five-builds-and-when-to-stop">Five builds, and when to stop<a aria-hidden="true" class="anchor" href="#five-builds-and-when-to-stop">#</a></h3>
 <div class="table-wrap"><table>
 <thead>
