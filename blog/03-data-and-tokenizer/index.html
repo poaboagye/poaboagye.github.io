@@ -82,7 +82,7 @@ Pretraining used 2,600,591,645 tokens of FineWeb-Edu, after dropping the 1,141 d
 <li>The end-of-text token, <code>&lt;|end_of_text|&gt;</code>, with id 128001. I append it after every pretraining document and every SFT answer, so the model learns where a text stops.</li>
 <li>A rule that splits runs of digits into chunks of at most three before any BPE merge, so a long number always becomes several tokens.</li>
 </ul>
-<p>A large vocabulary is not free, because each id owns one vector of the hidden size:</p>
+<p>A large vocabulary takes many parameters, because each id has its own vector of the hidden size:</p>
 <div class="math-display">\[P_{\text{emb}} = V \times d = 128{,}256 \times 2{,}048 = 262{,}668{,}288 \tag{1}\]</div>
 <p>where <span class="math-inline">\(V\)</span> is the vocabulary size and <span class="math-inline">\(d = 2{,}048\)</span> is the model’s hidden size.</p>
 <p>In words: the token table holds about 263M parameters, and our model ties the input and output matrices, so this one table serves both.</p>
