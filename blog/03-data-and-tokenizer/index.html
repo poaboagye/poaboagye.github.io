@@ -120,8 +120,8 @@ Pretraining used 2,600,591,645 tokens of FineWeb-Edu, after dropping the 1,141 d
 <p>The union in Eq. 4 holds 212,854 distinct 10-grams.  The rule is broad, so it also catches stock phrases. In the pilot, it dropped pages for strings like “is equal to the sum of the squares of the”, which appears in a MATH test question.</p>
 <p>I kept the rule as written. At 0.03% of documents it lost almost nothing, and dropping too much is the safe side to err on.</p>
 <h3 id="tests-then-a-pilot">Tests, then a pilot<a aria-hidden="true" class="anchor" href="#tests-then-a-pilot">#</a></h3>
-<p>Five unit tests came first. They cover the masking, the split, the token-target stop and the 10-word rule (a 9-word match is not flagged).  One runs end to end on a 300-document synthetic file, read back with Megatron’s reader.</p>
-<p>Testing found two bugs. The worker pool could not pickle the script’s function. It also forked a process that already ran threads, which can deadlock, so it now uses <code>spawn</code>.</p>
+<p>Five unit tests came first. They cover the masking, the split, the stop at the token target and the 10-word rule, including that a 9-word match is not flagged.  One of them runs the whole script on a synthetic 300-document file and reads the output back with Megatron’s reader.</p>
+<p>The tests found two bugs in the parallel code. The worker pool couldn’t pickle (serialize) the script’s function. It also forked a process that was already running threads, which can deadlock, so it now starts its workers with <code>spawn</code>.</p>
 <div class="table-wrap"><table>
 <thead>
 <tr>
