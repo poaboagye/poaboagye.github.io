@@ -397,7 +397,7 @@ Pretraining used 2,600,591,645 tokens of FineWeb-Edu, after dropping the 1,141 d
 <p><a href="/blog/07-sft/">Part 7</a> covers the SFT run itself.</p>
 </section><section class="sec"><div class="kicker">// § 05</div><h2 id="the-rl-curriculum">The RL curriculum<a aria-hidden="true" class="anchor" href="#the-rl-curriculum">#</a></h2>
 <h3 id="what-a-curriculum-is-for">What a curriculum is for<a aria-hidden="true" class="anchor" href="#what-a-curriculum-is-for">#</a></h3>
-<p>In RL with a right-or-wrong reward, the model samples several answers per question. It learns from the difference between the right and wrong ones (<a href="/blog/09-rl-grpo-gspo/">Part 9</a>). A question it always fails, or always solves, teaches nothing. A curriculum orders questions by difficulty, so training can start where the model sometimes succeeds.</p>
+<p>In RL with a right-or-wrong reward, the model samples several answers per question. It learns from the difference between the right and wrong ones (<a href="/blog/09-rl-grpo-gspo/">Part 9</a>). A question it always fails, or always solves, shows no such difference and teaches nothing. A curriculum orders questions by difficulty, so training can start where the model sometimes succeeds.</p>
 <h3 id="the-tiers">The tiers<a aria-hidden="true" class="anchor" href="#the-tiers">#</a></h3>
 <p><a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/rl/curriculum_data.py" rel="noopener" target="_blank">code/rl/curriculum_data.py</a> builds four tiers from public datasets, each loaded at a pinned revision.</p>
 <div class="table-wrap"><table>
