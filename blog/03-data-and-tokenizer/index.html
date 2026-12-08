@@ -392,8 +392,8 @@ Pretraining used 2,600,591,645 tokens of FineWeb-Edu, after dropping the 1,141 d
 </table></div>
 <p>The line count sets the SFT run’s length:</p>
 <div class="math-display">\[\text{steps} = \frac{\text{epochs} \times \text{lines}}{\text{rows per step}} = \frac{3 \times 2{,}210}{64} \approx 104 \tag{11}\]</div>
-<p>where an epoch is one pass over the 2,210 training lines and each step takes 64 rows.</p>
-<p>In words: three epochs take 104 steps packed, against about 2,530 unpacked.</p>
+<p>where an <em>epoch</em> is one pass over the 2,210 training lines, and each step trains on 64 rows.</p>
+<p>In words: three epochs take 104 steps when packed, against about 2,530 unpacked.</p>
 <p><a href="/blog/07-sft/">Part 7</a> covers the SFT run itself.</p>
 </section><section class="sec"><div class="kicker">// § 05</div><h2 id="the-rl-curriculum">The RL curriculum<a aria-hidden="true" class="anchor" href="#the-rl-curriculum">#</a></h2>
 <h3 id="what-a-curriculum-is-for">What a curriculum is for<a aria-hidden="true" class="anchor" href="#what-a-curriculum-is-for">#</a></h3>
