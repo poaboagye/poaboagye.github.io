@@ -291,11 +291,11 @@ Pretraining used 2,600,591,645 tokens of FineWeb-Edu, after dropping the 1,141 d
 <li>My converter had turned the mixed number <code>9\frac{1}{3}</code> into “9(1/3)”, which reads as 9 × 1/3.</li>
 <li>Of 1,508 questions with a single passing solution, 7 of 8 sampled were rounded or ill-posed.</li>
 </ul>
-<p>The pattern: when the teacher keeps having to round, the question has no exact answer. Build 5 added a question-level rule:</p>
+<p>These cases share a pattern. When the teacher keeps having to round, the question has no exact answer, so build 5 added a rule for whole questions:</p>
 <div class="math-display">\[\rho_q = \frac{\#\{\text{solutions of } q \text{ rejected for rounding}\}}{\#\{\text{solutions of } q\}}, \qquad \text{drop } q \text{ if } \rho_q \ge 0.5 \tag{8}\]</div>
-<p>where a rejection counts as rounding if the solution has rounding wording, a rounded equation, a rounded label or a machine float.</p>
+<p>where <span class="math-inline">\(\rho_q\)</span> is question <span class="math-inline">\(q\)</span>’s rounding share and <span class="math-inline">\(\#\{\cdot\}\)</span> counts solutions. A rejection counts as rounding if the solution has rounding wording, a rounded equation, a rounded label or a machine float.</p>
 <p>In words: if the teacher itself had to round in at least half of its attempts, the question is unfit for exact-answer training.</p>
-<p>It dropped 7,997 of the 73,643 questions, about 11%.  Among those, the median share of rounding rejections was 0.92.  Of 12 sampled drops, 11 were ill-posed: “a fifth of 48 CDs”, “25 herbs divided evenly among 6 planters”, “two-thirds of an 800-meter bridge”.  The exception had an exact answer, 221/4 = 55.25 pounds.</p>
+<p>The rule dropped 7,997 of the 73,643 questions, about 11%.  For the dropped questions, the median rounding share was 0.92.  Of 12 sampled drops, 11 were ill-posed, and the other had an exact answer, 221/4 = 55.25 pounds.   The ill-posed ones included “a fifth of 48 CDs”, “25 herbs divided evenly among 6 planters” and “two-thirds of an 800-meter bridge”.</p>
 <h3 id="matching-the-authors-own-recipe">Matching the authors’ own recipe<a aria-hidden="true" class="anchor" href="#matching-the-authors-own-recipe">#</a></h3>
 <p>I also read the authors’ own preparation code, NeMo-Skills at commit <code>bcf059af55c2</code> [8]. Its SFT step drops contaminated questions, anything over 1,024 tokens and solutions under 200 characters. It also cuts each solution after its final <code>\boxed{}</code> line.  Builds 3 to 5 apply all four steps, plus my checks.</p>
 <p>I did not run their code as is: it writes <code>\boxed{}</code> answers, not my reward’s format, and skips my extra test sets.</p>
