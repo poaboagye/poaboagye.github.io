@@ -197,10 +197,10 @@ Pretraining used 2,600,591,645 tokens of FineWeb-Edu, after dropping the 1,141 d
 <h3 id="the-choice">The choice<a aria-hidden="true" class="anchor" href="#the-choice">#</a></h3>
 <p>My plan named no dataset.  The obvious candidates each had a problem:</p>
 <ul>
-<li>GSM8K train is already the hard tier of my RL curriculum.</li>
-<li>MetaMathQA is rewritten from GSM8K and MATH training questions, so it repeats RL questions.</li>
-<li>NuminaMath’s <code>orca_math</code> contains MultiArith and MAWPS test questions word for word, according to a search I didn’t re-check.</li>
-<li>Turning my own RL datasets into SFT examples would use up RL and test questions.</li>
+<li><strong>GSM8K train</strong> is already the hard tier of my RL curriculum.</li>
+<li><strong>MetaMathQA</strong> is rewritten from GSM8K and MATH training questions, so it repeats RL questions.</li>
+<li><strong>NuminaMath’s <code>orca_math</code></strong> contains MultiArith and MAWPS test questions word for word, according to a search I didn’t re-check.</li>
+<li><strong>Turning my own RL datasets into SFT examples</strong> would use up RL and test questions.</li>
 </ul>
 <p>I chose the <code>augmented_gsm8k</code> part of OpenMathInstruct-2 (Toshniwal et al., 2024) [5, 6]. Its questions are new, synthesized from GSM8K’s training questions, and the <em>teacher</em> model that solved them, Llama-3.1-405B-Instruct, has open weights. Each question also carries a vote count, the number of the teacher’s sampled solutions that agree, a confidence signal which the other candidates lack.</p>
 <h3 id="what-the-sources-say">What the sources say<a aria-hidden="true" class="anchor" href="#what-the-sources-say">#</a></h3>
