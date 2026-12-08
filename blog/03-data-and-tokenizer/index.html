@@ -436,7 +436,7 @@ Pretraining used 2,600,591,645 tokens of FineWeb-Edu, after dropping the 1,141 d
 </tr>
 </tbody>
 </table></div>
-<p>MATH answers that are not plain numbers keep their LaTeX: 874 in the hard tier and 1,824 in MATH test.</p>
+<p>MATH answers that aren’t plain numbers keep their LaTeX, 874 of them in the hard tier and 1,824 in MATH test.</p>
 <h3 id="version-1-leaked-nothing-but-tested-too-little">Version 1 leaked nothing, but tested too little<a aria-hidden="true" class="anchor" href="#version-1-leaked-nothing-but-tested-too-little">#</a></h3>
 <p>The first build used every split and held out only GSM8K test and MATH test, so the easy and medium tiers had no test set.  Version 2 trains on training splits only and holds out a test split at every tier.  ASDiv ships one 2,305-problem split, so 20% goes to test by a hash of the normalized question.</p>
 <h3 id="removing-test-questions-from-training-data">Removing test questions from training data<a aria-hidden="true" class="anchor" href="#removing-test-questions-from-training-data">#</a></h3>
