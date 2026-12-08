@@ -275,7 +275,7 @@ Pretraining used 2,600,591,645 tokens of FineWeb-Edu, after dropping the 1,141 d
 <p>The unit tests passed throughout, because they tested the rules as I wrote them. Only real samples showed how the teacher actually writes.</p>
 <h3 id="trap-2-decontamination-that-keeps-changed-number-copies">Trap 2: decontamination that keeps changed-number copies<a aria-hidden="true" class="anchor" href="#trap-2-decontamination-that-keeps-changed-number-copies">#</a></h3>
 <p>Across all 73,643 questions, 78 shared a 10-word run with my test sets, 52 of them with GSM8K test.  Of 10 sampled, 2 were real copies of GSM8K test questions with new numbers. One test question begins “A plane travels 1200 miles in 3 hours. At the same rate…”; its copy, “A bus travels 280 miles in 4 hours. At the same rate…”.</p>
-<p>NVIDIA’s judge explains why they passed. Its prompt, in the authors’ NeMo-Skills code [8], defines a duplicate:</p>
+<p>NVIDIA’s judge explains why they passed. Its prompt, in the authors’ NeMo-Skills code [8], defines a duplicate this way:</p>
 <blockquote>
 <p>“If the two problems are very similar and if they produce the same answer, we consider them to be the same problem.”</p>
 </blockquote>
