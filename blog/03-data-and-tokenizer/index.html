@@ -185,12 +185,12 @@ Pretraining used 2,600,591,645 tokens of FineWeb-Edu, after dropping the 1,141 d
 </tr>
 </tbody>
 </table></div>
-<p>The file sizes check the token counts. Token ids run up to 128,255, beyond the 65,535 that 16 bits can hold. So each token is stored as a 4-byte integer:</p>
+<p>The file sizes confirm the token counts. Token ids go up to 128,255, past the 65,535 that 16 bits can hold, so each token is stored as a 4-byte integer:</p>
 <div class="math-display">\[\text{bytes}(\texttt{.bin}) = 4 \times N_{\text{tokens}} = 4 \times 2{,}600{,}591{,}645 = 10{,}402{,}366{,}580 \tag{5}\]</div>
-<p>where <span class="math-inline">\(N_{\text{tokens}}\)</span> is the training split’s token count.</p>
-<p>In words: the training file is exactly 4 bytes per token, and the validation file matches too: 104,051,076 bytes for 26,012,769 tokens.</p>
-<p>Pretraining used these tokens in about one pass: 634,880 sequences of 4,096 tokens, or 1,240 steps of 512 sequences (<a href="/blog/06-pretraining/">Part 6</a>).  Files 000 to 002 and part of 003 were used; the rest is spare.</p>
-<p>One check I skipped: reading real documents back through Megatron’s reader and decoding them. Only the synthetic unit test did that.</p>
+<p>where <span class="math-inline">\(\text{bytes}(\texttt{.bin})\)</span> is the training file’s size and <span class="math-inline">\(N_{\text{tokens}}\)</span> is the training split’s token count.</p>
+<p>In words: the training file is exactly 4 bytes per token, and so is the validation file, at 104,051,076 bytes for 26,012,769 tokens.</p>
+<p>Pretraining used these tokens in about one pass, as 634,880 sequences of 4,096 tokens, or 1,240 steps of 512 sequences (<a href="/blog/06-pretraining/">Part 6</a>).  The build read files 000 to 002 and part of 003, and the rest is spare.</p>
+<p>One check I skipped was reading real documents back through Megatron’s reader and decoding them. Only the synthetic unit test did that.</p>
 </section><section class="sec"><div class="kicker">// § 04</div><h2 id="the-sft-data">The SFT data<a aria-hidden="true" class="anchor" href="#the-sft-data">#</a></h2>
 <h3 id="what-it-had-to-teach">What it had to teach<a aria-hidden="true" class="anchor" href="#what-it-had-to-teach">#</a></h3>
 <p>Supervised fine-tuning (SFT) trains on question and answer pairs, with the loss on the answer only. Ours had one job: teach the answer format the RL reward reads, <code>&lt;think&gt;…&lt;/think&gt;</code> then <code>&lt;answer&gt;X&lt;/answer&gt;</code>.  The RL checker compares final answers exactly (<a href="/blog/08-rewards-and-graders/">Part 8</a>), so every SFT label had to be exactly right too.</p>
