@@ -462,10 +462,10 @@ Pretraining used 2,600,591,645 tokens of FineWeb-Edu, after dropping the 1,141 d
 <li><strong>The upload, file by file.</strong> I uploaded the prepared files once to a private dataset repository: 26 files, 10.6 GB, in 15 min 22 s. All 26 matched the local copies afterwards.  On the GPU node, the files were checked again after being copied to RAM, and 21 of 21 matched their SHA-256.  They were copied to RAM because reading from network storage had stalled the data loader in the first training run (<a href="/blog/06-pretraining/">Part 6</a>).</li>
 </ol>
 </section><section class="sec run"><div class="kicker">// § 07</div><h2 id="run-it-yourself">Run it yourself<a aria-hidden="true" class="anchor" href="#run-it-yourself">#</a></h2>
-<p><strong>Hardware and time.</strong> Everything here ran on a laptop with an RTX 3060 (6 GB); only the SFT embedding search used the GPU.  Measured times:</p>
+<p><strong>Hardware and time.</strong> Everything here ran on a laptop with an RTX 3060 (6 GB), and only the SFT embedding search used its GPU.  The measured times:</p>
 <ul>
-<li>FineWeb-Edu download: 9 min 03 s; preparation: 910.6 s with 7 workers.</li>
-<li>OpenMathInstruct-2 download: 8 minutes; the SFT build: 851.6 s.</li>
+<li>FineWeb-Edu: 9 min 03 s to download, and 910.6 s to prepare with 7 workers.</li>
+<li>OpenMathInstruct-2: 8 minutes to download, and 851.6 s for the SFT build.</li>
 <li>The checker audit: 128 s.</li>
 </ul>
 <p><strong>Commands</strong>, from the repository root. <code>MEGATRON_PATH</code> is a Megatron-LM checkout at commit <code>d6316eb45</code> with <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/patches/megatron-d6316eb45.patch" rel="noopener" target="_blank">code/patches/megatron-d6316eb45.patch</a> applied (<a href="/guide/setup/">the setup guide</a>).</p>
@@ -495,7 +495,7 @@ python<span class="w"> </span>-I<span class="w"> </span>code/scripts/make_megatr
 <span class="o">(</span><span class="nb">cd</span><span class="w"> </span>code<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>python3<span class="w"> </span>scripts/audit_checker.py<span class="w"> </span>--curriculum<span class="w"> </span>../data/curriculum<span class="w"> </span>--out<span class="w"> </span>../logs/checker_audit<span class="o">)</span>
 python<span class="w"> </span>-I<span class="w"> </span>code/scripts/check_prompt_tokens.py<span class="w"> </span><span class="s2">"</span><span class="nv">$MEGATRON_PATH</span><span class="s2">"</span><span class="w"> </span>data/tokenizer/llama-3.2<span class="w"> </span>data/curriculum/*.jsonl
 </code></pre>
-<p><strong>What to expect</strong> (our numbers):</p>
+<p><strong>What to expect</strong> (my numbers):</p>
 <ul>
 <li><code>data/curriculum/report.json</code>: easy 1,195, medium 1,905, hard 10,400, warm-up 2,000.</li>
 <li><code>data/pretrain/manifest.json</code>: 2,600,591,645 training and 26,012,769 validation tokens; 1,141 documents dropped.</li>
