@@ -56,10 +56,8 @@ document.documentElement.setAttribute('data-theme',t)})();
     <article class="article">
       <section class="sec tldr"><h2 id="tldr">TL;DR<a aria-hidden="true" class="anchor" href="#tldr">#</a></h2>
 <p>The model reads text through the Llama 3.2 tokenizer, whose vocabulary has 128,256 tokens.
-Pretraining used 2,600,591,645 tokens of FineWeb-Edu, after dropping the 1,141 documents (0.044%) that shared 10 consecutive words with a test question.
-For SFT I kept 55,083 of NVIDIA’s 73,643 new GSM8K-style questions; about 11% had no exact answer, so I dropped them.
-The RL curriculum has four tiers built from training splits only, with a test set held out at every tier.
-NVIDIA’s decontamination had kept changed-number copies of test questions, and two of my own filters passed their unit tests while wrong.</p>
+Pretraining used 2,600,591,645 tokens of FineWeb-Edu, after dropping the 1,141 documents (0.044%) that shared 10 consecutive words with a test question.</p>
+<p>For supervised fine-tuning (SFT) I kept 55,083 of NVIDIA’s 73,643 new GSM8K-style questions, dropping about 11% because they had no exact answer.  The reinforcement learning (RL) curriculum has four tiers built from training splits only, with a test set held out at every tier.  NVIDIA’s decontamination had kept changed-number copies of test questions, and two of my own filters passed their unit tests but were mostly wrong.</p>
 </section><section class="sec learn"><div class="kicker">// § 01</div><h2 id="what-youll-learn">What you’ll learn<a aria-hidden="true" class="anchor" href="#what-youll-learn">#</a></h2>
 <ul>
 <li>What a tokenizer does, and how to check one against your data.</li>
