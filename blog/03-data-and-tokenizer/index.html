@@ -88,11 +88,11 @@ Pretraining used 2,600,591,645 tokens of FineWeb-Edu, after dropping the 1,141 d
 <p>In words: the token table holds about 263M parameters, and since my model ties its input and output layers, this one table serves both.</p>
 <p>That is most of the 416M parameters every GPU holds outside the experts (<a href="/blog/02-the-model/">Part 2</a> has the full count).</p>
 <h3 id="checking-the-tokenizer-against-our-data">Checking the tokenizer against our data<a aria-hidden="true" class="anchor" href="#checking-the-tokenizer-against-our-data">#</a></h3>
-<p>FineWeb-Edu counts its tokens with GPT-2’s tokenizer, not ours. On a sample of 1,000 documents, Llama 3.2 gave 0.9804 tokens per GPT-2 token.  So the five files I downloaded held about</p>
+<p>FineWeb-Edu reports its size in GPT-2 tokens, and Llama 3.2 splits text a little differently. On a sample of 1,000 documents, Llama 3.2 gave 0.9804 tokens per GPT-2 token.  So the five files I downloaded held about</p>
 <div class="math-display">\[N_{\text{Llama}} \approx r \cdot N_{\text{GPT-2}} = 0.9804 \times 3{,}758{,}074{,}759 \approx 3.68 \times 10^{9} \tag{2}\]</div>
-<p>where <span class="math-inline">\(N_{\text{GPT-2}}\)</span> is the files’ token count by FineWeb-Edu’s own count and <span class="math-inline">\(r\)</span> is the measured ratio.</p>
-<p>In words: the download held about 3.68B tokens in our tokenizer, comfortably above the 2.5B target before any filtering.</p>
-<p>Every data manifest records the tokenizer file’s SHA-256. The GPU node downloads the same three files at a pinned revision and checks them.  The tokenizer is Llama 3.2 material under Meta’s community licence, whose attribution terms apply if trained weights are ever released.</p>
+<p>where <span class="math-inline">\(N_{\text{Llama}}\)</span> is the files’ token count under Llama 3.2, <span class="math-inline">\(N_{\text{GPT-2}}\)</span> their count under GPT-2 as FineWeb-Edu reports it, and <span class="math-inline">\(r\)</span> the measured ratio.</p>
+<p>In words: the download held about 3.68B Llama 3.2 tokens, comfortably above the 2.5B target before any filtering.</p>
+<p>The pretraining and SFT builds each write a <em>manifest</em>, a JSON file that records what went in and what came out. Every manifest includes the tokenizer file’s SHA-256 checksum. The GPU node downloads the same three tokenizer files at a pinned revision and checks their checksums.  The tokenizer is Llama 3.2 material under Meta’s community licence, whose attribution terms apply if trained weights are ever released.</p>
 </section><section class="sec"><div class="kicker">// § 03</div><h2 id="the-pretraining-data-fineweb-edu">The pretraining data: FineWeb-Edu<a aria-hidden="true" class="anchor" href="#the-pretraining-data-fineweb-edu">#</a></h2>
 <h3 id="what-i-used">What I used<a aria-hidden="true" class="anchor" href="#what-i-used">#</a></h3>
 <p>Pretraining needs a lot of clean, varied text. FineWeb-Edu [3] is a public English web dataset. Hugging Face’s Smol training playbook names it, with DCLM, among “the strongest open English web datasets at the time of training” [4].</p>
