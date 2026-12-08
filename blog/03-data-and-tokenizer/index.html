@@ -209,7 +209,7 @@ Pretraining used 2,600,591,645 tokens of FineWeb-Edu, after dropping the 1,141 d
 <li><strong>The authors set no minimum vote.</strong> Training an 8B model with minimum votes of 0, 8, 16 and 24 gave MATH validation accuracies of 50.1, 49.2, 44.4 and 42.0.  Meanwhile the data shrank from 381K to 160K examples, and the authors chose 0.</li>
 <li><strong>Four test sets were checked.</strong> Their decontamination used a small embedding model, MiniLM, to find similar questions, and Llama-405B to judge each pair. It “removes about 50K questions out of the 569K new questions synthesized” [5]. It covered GSM8K, MATH, AMC 2023 and AIME 2024. Only two of those are among my six, so MAWPS, MultiArith, ASDiv and SVAMP were never checked.</li>
 </ul>
-<p>In 100 real rows, all answers parsed as one number, but 16 were not integers, including rounded repeats such as 66.67.  One solution wrote “we round this to 26” for “2/3 of 40 chicks”, which has no whole answer.</p>
+<p>In 100 real rows, all answers parsed as one number, but 16 were not integers, including rounded repeating decimals, such as 66.67.  One solution wrote “we round this to 26” for “2/3 of 40 chicks”, which has no whole-number answer.</p>
 <h3 id="the-build-rules">The build rules<a aria-hidden="true" class="anchor" href="#the-build-rules">#</a></h3>
 <p>My starting recipe was simple: one solution per question, shortest first; decontaminate; strip LaTeX; one template; spot-check 50 rows.  Checking it against the data changed most steps. <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/prepare_sft_data.py" rel="noopener" target="_blank">code/scripts/prepare_sft_data.py</a> lists every rule in its docstring.</p>
 <div class="table-wrap"><table>
