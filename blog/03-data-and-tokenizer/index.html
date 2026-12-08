@@ -84,7 +84,7 @@ Pretraining used 2,600,591,645 tokens of FineWeb-Edu, after dropping the 1,141 d
 </ul>
 <p>A large vocabulary takes many parameters, because each id has its own vector of the hidden size:</p>
 <div class="math-display">\[P_{\text{emb}} = V \times d = 128{,}256 \times 2{,}048 = 262{,}668{,}288 \tag{1}\]</div>
-<p>where <span class="math-inline">\(V\)</span> is the vocabulary size and <span class="math-inline">\(d = 2{,}048\)</span> is the model’s hidden size.</p>
+<p>where <span class="math-inline">\(P_{\text{emb}}\)</span> is the embedding’s parameter count, <span class="math-inline">\(V\)</span> the vocabulary size and <span class="math-inline">\(d = 2{,}048\)</span> the model’s hidden size.</p>
 <p>In words: the token table holds about 263M parameters, and since my model ties its input and output layers, this one table serves both.</p>
 <p>That is most of the 416M parameters every GPU holds outside the experts (<a href="/blog/02-the-model/">Part 2</a> has the full count).</p>
 <h3 id="checking-the-tokenizer-against-our-data">Checking the tokenizer against our data<a aria-hidden="true" class="anchor" href="#checking-the-tokenizer-against-our-data">#</a></h3>
