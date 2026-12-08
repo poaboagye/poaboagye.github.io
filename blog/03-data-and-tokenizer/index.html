@@ -253,15 +253,15 @@ Pretraining used 2,600,591,645 tokens of FineWeb-Edu, after dropping the 1,141 d
 </tr>
 </tbody>
 </table></div>
-<p>The numbers-masked rule applies test (4) after replacing every number with a placeholder:</p>
+<p>The numbers-masked rule applies test (4) after replacing every number with the placeholder <code>N</code>:</p>
 <div class="math-display">\[\tilde w_i = \begin{cases} \texttt{N} &amp; \text{if } w_i \text{ is a number} \\ w_i &amp; \text{otherwise} \end{cases} \tag{6}\]</div>
-<p>where <span class="math-inline">\(w_i\)</span> is the <span class="math-inline">\(i\)</span>-th word of the question.</p>
+<p>where <span class="math-inline">\(w_i\)</span> is the <span class="math-inline">\(i\)</span>-th word of the question and <span class="math-inline">\(\tilde w_i\)</span> is that word after masking.</p>
 <p>In words: the same wording with different numbers counts as an overlap.</p>
-<p>The embedding search uses the retriever the dataset’s authors used, <code>multi-qa-MiniLM-L6-cos-v1</code> [7]. It compares two questions’ sentence vectors by their cosine:</p>
+<p>The embedding search uses the same model the dataset’s authors used to find similar questions, <code>multi-qa-MiniLM-L6-cos-v1</code> [7]. It turns each question into a vector, its <em>embedding</em>, and compares two embeddings by their cosine:</p>
 <div class="math-display">\[\cos(u, v) = \frac{u \cdot v}{\lVert u \rVert \, \lVert v \rVert} \tag{7}\]</div>
-<p>where <span class="math-inline">\(u\)</span> and <span class="math-inline">\(v\)</span> are the embeddings of a training question and a test question.</p>
-<p>In words: how nearly the two questions point in the same direction in embedding space.</p>
-<p>A question is dropped if its cosine to the nearest test question reaches 0.90, or 0.80 when both share an answer. I wrote these thresholds down before computing any similarity.</p>
+<p>where <span class="math-inline">\(u\)</span> and <span class="math-inline">\(v\)</span> are the embeddings of a training and a test question, <span class="math-inline">\(u \cdot v\)</span> their dot product and <span class="math-inline">\(\lVert u \rVert\)</span> the length of <span class="math-inline">\(u\)</span>.</p>
+<p>In words: the closer the cosine is to 1, the more nearly the two questions point the same way in embedding space.</p>
+<p>A question is dropped if its cosine to the nearest test question reaches 0.90, or 0.80 when both share an answer. I fixed these thresholds before computing any similarity.</p>
 <h3 id="build-1-and-what-reading-the-drops-showed">Build 1, and what reading the drops showed<a aria-hidden="true" class="anchor" href="#build-1-and-what-reading-the-drops-showed">#</a></h3>
 <p>The question filters ran first. Of 73,643 questions (2,111,683 solutions), 68,644 had one numeric answer and at least 16 of 32 votes.  The overlap rules left 63,247, and the embedding search 63,224.  After the solution checks, build 1 kept 60,379 questions.</p>
 <p>Of 1,895,559 solutions checked, 73.6% passed. LaTeX rejected 16.0%, rounding wording 6.7%, a false equation 2.1%, and an equation true only after rounding 1.5%.  The 16% LaTeX rate was far above what the 100-row sample suggested, so I treated it as suspect.  Seeded samples of every filter’s drops were then read one by one.</p>
