@@ -283,11 +283,11 @@ Pretraining used 2,600,591,645 tokens of FineWeb-Edu, after dropping the 1,141 d
 <p>The numbers-masked rule has low precision, so most of what it drops isn’t a real copy. In a sample of 10 of its drops, about 1 was borderline. The rest were generic phrases like “N quarters, N dimes, N nickels and N pennies”.  I kept it anyway, since it removes only 0.3% of questions.</p>
 <p>The embedding search has a limit too. The closest kept questions (cosine 0.889 to 0.899) shared a topic with a test question but were different problems. Sentence embeddings separate topics well, but they say little about whether two problems are the same.</p>
 <h3 id="trap-3-about-11-of-the-questions-have-no-exact-answer">Trap 3: about 11% of the questions have no exact answer<a aria-hidden="true" class="anchor" href="#trap-3-about-11-of-the-questions-have-no-exact-answer">#</a></h3>
-<p>Looking at examples found a rounded label that every check had missed. A question with 32 of 32 votes asks for an average; the kept answer says “11/3 hours”, then labels it 3.67.  Under an exact checker, a model answering 11/3 would be marked wrong.  Build 3 added a rule: reject a solution whose computed value differs from a decimal label but rounds to it.</p>
-<p>A blind check of build 3 found more of the kind. Its procedure was fixed before build 2. Fifty kept questions were drawn at random and solved from the question text alone, with the answers saved before any label was seen.</p>
+<p>Looking at examples found a rounded label that every check had missed. A question with 32 of 32 votes asks for an average, and the kept answer says “11/3 hours”, then labels it 3.67.  Under an exact checker, a model that answered 11/3 would be marked wrong.  So build 3 rejects a solution whose computed value differs from its decimal label but rounds to it.</p>
+<p>A blind check of build 3 found more of the same. In a blind check, 50 kept questions are drawn at random and solved from the question text alone. The answers are saved before any label is seen. I had fixed this procedure before build 2.</p>
 <ul>
-<li>44 of 50 agreed; 4 labels were not exact (two rounded, two ill-posed), and 2 were ambiguous but defensible.</li>
-<li>One cut-off sentence was NVIDIA’s own: “Thus, Rachel is \boxed{6} years ol”.</li>
+<li>44 of 50 agreed. Of the rest, 4 labels were not exact (two rounded, two from <em>ill-posed</em> questions with no exact answer) and 2 were ambiguous but defensible.</li>
+<li>One solution in NVIDIA’s own data was cut off mid-word: “Thus, Rachel is \boxed{6} years ol”.</li>
 <li>My converter had turned the mixed number <code>9\frac{1}{3}</code> into “9(1/3)”, which reads as 9 × 1/3.</li>
 <li>Of 1,508 questions with a single passing solution, 7 of 8 sampled were rounded or ill-posed.</li>
 </ul>
