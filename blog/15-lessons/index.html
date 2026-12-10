@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Lessons: what broke, what I&#39;d change, what&#39;s next · Prince Osei Aboagye</title>
-<meta name="description" content="The path from a 6 GB laptop to one H100, 8×H100 and a control run, and what each stage caught; the top failures as symptom, cause and fix; the arithmetic of why RL gained so little; what I would do differently; and what comes next.">
+<meta name="description" content="The path from a 6 GB laptop to one H100, 8×H100 and a control run, and what each stage caught. Then the top failures as symptom, cause and fix, why RL gained so little, what I would do differently, and what comes next.">
 <meta name="author" content="Prince Osei Aboagye">
 <meta property="og:type" content="article">
 <meta property="og:title" content="Lessons: what broke, what I&#39;d change, what&#39;s next">
-<meta property="og:description" content="The path from a 6 GB laptop to one H100, 8×H100 and a control run, and what each stage caught; the top failures as symptom, cause and fix; the arithmetic of why RL gained so little; what I would do differently; and what comes next.">
+<meta property="og:description" content="The path from a 6 GB laptop to one H100, 8×H100 and a control run, and what each stage caught. Then the top failures as symptom, cause and fix, why RL gained so little, what I would do differently, and what comes next.">
 <meta property="og:url" content="https://poaboagye.github.io/blog/15-lessons/">
 <meta name="twitter:card" content="summary">
 <link rel="alternate" type="application/rss+xml" title="Prince Osei Aboagye" href="/feed.xml">
@@ -45,7 +45,7 @@ document.documentElement.setAttribute('data-theme',t)})();
   <a class="back" href="/blog/">← All posts</a>
   <div class="post-kicker"><span class="sq" aria-hidden="true"></span>Mini DeepSeek V4 / Part 15<span class="dot">·</span>Dec 2026</div>
   <h1 class="post-title">Lessons<span class="accent">what broke, what I&#39;d change, what&#39;s next</span></h1>
-  <p class="spoiler"><span class="sp-label">Spoiler:</span> The failures that hurt most were the silent ones, smaller hardware caught many of them first, and the next gain will come from a stronger base model, not from more RL.</p>
+  <p class="spoiler"><span class="sp-label">Spoiler:</span> The failures that hurt most were the silent ones, and smaller hardware caught many of them first. The next gain will come from a stronger base model. More RL on this base will not supply it.</p>
   <div class="byline"><span class="by-author">Prince Osei Aboagye</span><span>December 3, 2026</span></div>
   <div class="post-grid">
     <aside class="toc" aria-label="Contents"><div class="toc-inner">
@@ -55,53 +55,54 @@ document.documentElement.setAttribute('data-theme',t)})();
     </div></aside>
     <article class="article">
       <section class="sec tldr"><h2 id="tldr">TL;DR<a aria-hidden="true" class="anchor" href="#tldr">#</a></h2>
-<p>The project moved through four stages: a laptop RTX 3060 (6 GB), a one-H100 rehearsal, 8×H100, and a control run on one H100.
-The failures that hurt most were silent: a random-weights evaluation exited cleanly, and a crashed RL run hung for 24 minutes, holding 25.9 GB.
+<p>The project moved through four hardware stages: a laptop RTX 3060 (6 GB), a one-H100 rehearsal, 8×H100, and a control run on one H100.
+The failures that hurt most were silent. An evaluation on random weights exited cleanly, and a crashed RL run hung for 24 minutes, holding 25.9 GB.
 The main run found the faults that need eight GPUs or the full model, from a router collapse to RL ratio noise.</p>
-<p>The biggest lesson was not a bug: RL sharpens answers a model already finds, and mine found them in 2–3% of its RL tries.
+<p>The biggest lesson had nothing to do with bugs. RL sharpens answers a model already finds, and mine found them in only 2–3% of its RL tries.
 So the next step is a stronger base, pretrained with math in the mix, before any more RL.</p>
 </section><section class="sec learn"><div class="kicker">// § 01</div><h2 id="what-youll-learn">What you’ll learn<a aria-hidden="true" class="anchor" href="#what-youll-learn">#</a></h2>
 <ul>
-<li>How a laptop → one GPU → eight GPUs → control path finds failures early, and what each stage cannot see.</li>
-<li>The twelve failures that mattered most, as symptom, cause and fix, and the patterns behind them.</li>
-<li>Why RL gained so little on my model, in one formula: the share of groups that carry a learning signal.</li>
-<li>What I would do differently, and the five next steps the results point to.</li>
+<li><strong>The four-stage path</strong>, from a laptop to one GPU, eight GPUs and a control run, and what each stage cannot see.</li>
+<li><strong>The twelve worst failures</strong>, as symptom, cause and fix, and the patterns behind them.</li>
+<li><strong>Why RL gained so little on my model</strong>, through one formula for the share of groups that carry a learning signal.</li>
+<li><strong>What I would do differently</strong>, and the five next steps the results point to.</li>
 </ul>
 </section><section class="sec"><div class="kicker">// § 02</div><h2 id="the-path-and-what-each-stage-caught">The path, and what each stage caught<a aria-hidden="true" class="anchor" href="#the-path-and-what-each-stage-caught">#</a></h2>
 <p>The 8×H100 run was the step that had to go right, so everything before it existed to make it uneventful. Each stage ran closer to the real thing than the last. Each also had a blind spot, which the next stage had to cover.</p>
 <figure class="fig"><div class="fig-card"><svg aria-label="Diagram of the four stages, laptop, one-H100 rehearsal, 8×H100 main run and one-H100 control run, each with what it caught and what it could not see" height="392" role="img" viewbox="0 0 760 392" width="760" xmlns="http://www.w3.org/2000/svg"><text class="ch-title" font-size="21" x="0" y="30">Each stage covers the last one's blind spot</text><text font-size="13.5" x="0" y="52">What each stage caught, and what it could not see. Each arrow hands a blind spot to the next stage.</text><g transform="translate(16,0)"><rect class="box" height="60" rx="4" stroke-width="1.2" width="164" x="0" y="92"></rect><text class="ch-strong" font-size="15" font-weight="700" text-anchor="middle" x="82.0" y="122.8">Laptop RTX 3060</text><text class="ch-strong" font-size="12.5" text-anchor="middle" x="82.0" y="141.5">(6 GB), MiniMind 64M</text><circle class="badge" cx="2" cy="94" r="11"></circle><text class="badge-t" font-size="12.5" text-anchor="middle" x="2" y="98.5">1</text><text class="" font-size="12.5" font-weight="700" text-anchor="start" x="4" y="176">Caught</text><text class="ch-strong" font-size="12.5" font-weight="400" text-anchor="start" x="4" y="196">•</text><text class="ch-strong" font-size="12.5" font-weight="400" text-anchor="start" x="16" y="196">batch-dependent scores</text><text class="ch-strong" font-size="12.5" font-weight="400" text-anchor="start" x="4" y="213">•</text><text class="ch-strong" font-size="12.5" font-weight="400" text-anchor="start" x="16" y="213">fp16 → bf16 rounding</text><text class="ch-strong" font-size="12.5" font-weight="400" text-anchor="start" x="16" y="230">ties</text><text class="ch-strong" font-size="12.5" font-weight="400" text-anchor="start" x="4" y="247">•</text><text class="ch-strong" font-size="12.5" font-weight="400" text-anchor="start" x="16" y="247">an off-policy sampler</text><rect class="box-grey" height="70" rx="4" stroke-width="1.2" width="164" x="0" y="302"></rect><text class="ch-strong" font-size="13" font-weight="700" text-anchor="middle" x="82.0" y="329.0">Could not see</text><text class="ch-strong" font-size="12.5" text-anchor="middle" x="82.0" y="345.2">Megatron, several GPUs,</text><text class="ch-strong" font-size="12.5" text-anchor="middle" x="82.0" y="361.5">RL on an MoE</text><polyline class="arrow" fill="none" points="164,337.0 176,337.0 176,122.0 187,122.0" stroke-width="1.4"></polyline><polygon class="arrow-head" points="187.0,122.0 179.8,125.5 179.8,118.5"></polygon><rect class="box" height="60" rx="4" stroke-width="1.2" width="164" x="188" y="92"></rect><text class="ch-strong" font-size="15" font-weight="700" text-anchor="middle" x="270.0" y="122.8">One H100</text><text class="ch-strong" font-size="12.5" text-anchor="middle" x="270.0" y="141.5">rehearsal, shrunk models</text><circle class="badge" cx="190" cy="94" r="11"></circle><text class="badge-t" font-size="12.5" text-anchor="middle" x="190" y="98.5">2</text><text class="" font-size="12.5" font-weight="700" text-anchor="start" x="192" y="176">Caught</text><text class="ch-strong" font-size="12.5" font-weight="400" text-anchor="start" x="192" y="196">•</text><text class="ch-strong" font-size="12.5" font-weight="400" text-anchor="start" x="204" y="196">two silent failures</text><text class="ch-strong" font-size="12.5" font-weight="400" text-anchor="start" x="192" y="213">•</text><text class="ch-strong" font-size="12.5" font-weight="400" text-anchor="start" x="204" y="213">a hung run</text><text class="ch-strong" font-size="12.5" font-weight="400" text-anchor="start" x="192" y="230">•</text><text class="ch-strong" font-size="12.5" font-weight="400" text-anchor="start" x="204" y="230">drift with nothing</text><text class="ch-strong" font-size="12.5" font-weight="400" text-anchor="start" x="204" y="247">to learn</text><text class="ch-strong" font-size="12.5" font-weight="400" text-anchor="start" x="192" y="264">•</text><text class="ch-strong" font-size="12.5" font-weight="400" text-anchor="start" x="204" y="264">seven start-up failures</text><rect class="box-grey" height="70" rx="4" stroke-width="1.2" width="164" x="188" y="302"></rect><text class="ch-strong" font-size="13" font-weight="700" text-anchor="middle" x="270.0" y="329.0">Could not see</text><text class="ch-strong" font-size="12.5" text-anchor="middle" x="270.0" y="345.2">several GPUs; the full</text><text class="ch-strong" font-size="12.5" text-anchor="middle" x="270.0" y="361.5">model's RL signal</text><polyline class="arrow" fill="none" points="352,337.0 364,337.0 364,122.0 375,122.0" stroke-width="1.4"></polyline><polygon class="arrow-head" points="375.0,122.0 367.8,125.5 367.8,118.5"></polygon><rect class="box" height="60" rx="4" stroke-width="1.2" width="164" x="376" y="92"></rect><text class="ch-strong" font-size="15" font-weight="700" text-anchor="middle" x="458.0" y="122.8">8×H100</text><text class="ch-strong" font-size="12.5" text-anchor="middle" x="458.0" y="141.5">the full model</text><circle class="badge" cx="378" cy="94" r="11"></circle><text class="badge-t" font-size="12.5" text-anchor="middle" x="378" y="98.5">3</text><text class="" font-size="12.5" font-weight="700" text-anchor="start" x="380" y="176">Caught</text><text class="ch-strong" font-size="12.5" font-weight="400" text-anchor="start" x="380" y="196">•</text><text class="ch-strong" font-size="12.5" font-weight="400" text-anchor="start" x="392" y="196">the router collapse</text><text class="ch-strong" font-size="12.5" font-weight="400" text-anchor="start" x="380" y="213">•</text><text class="ch-strong" font-size="12.5" font-weight="400" text-anchor="start" x="392" y="213">a storage stall</text><text class="ch-strong" font-size="12.5" font-weight="400" text-anchor="start" x="380" y="230">•</text><text class="ch-strong" font-size="12.5" font-weight="400" text-anchor="start" x="392" y="230">a rank race</text><text class="ch-strong" font-size="12.5" font-weight="400" text-anchor="start" x="380" y="247">•</text><text class="ch-strong" font-size="12.5" font-weight="400" text-anchor="start" x="392" y="247">RL ratio noise at</text><text class="ch-strong" font-size="12.5" font-weight="400" text-anchor="start" x="392" y="264">expert parallelism 8</text><text class="ch-strong" font-size="12.5" font-weight="400" text-anchor="start" x="380" y="281">•</text><text class="ch-strong" font-size="12.5" font-weight="400" text-anchor="start" x="392" y="281">a weak base model</text><rect class="box-grey" height="70" rx="4" stroke-width="1.2" width="164" x="376" y="302"></rect><text class="ch-strong" font-size="13" font-weight="700" text-anchor="middle" x="458.0" y="329.0">Could not see</text><text class="ch-strong" font-size="12.5" text-anchor="middle" x="458.0" y="345.2">whether the RL code or</text><text class="ch-strong" font-size="12.5" text-anchor="middle" x="458.0" y="361.5">the base limited RL</text><polyline class="arrow" fill="none" points="540,337.0 552,337.0 552,122.0 563,122.0" stroke-width="1.4"></polyline><polygon class="arrow-head" points="563.0,122.0 555.8,125.5 555.8,118.5"></polygon><rect class="box" height="60" rx="4" stroke-width="1.2" width="164" x="564" y="92"></rect><text class="ch-strong" font-size="15" font-weight="700" text-anchor="middle" x="646.0" y="122.8">One H100</text><text class="ch-strong" font-size="12.5" text-anchor="middle" x="646.0" y="141.5">the control run</text><circle class="badge" cx="566" cy="94" r="11"></circle><text class="badge-t" font-size="12.5" text-anchor="middle" x="566" y="98.5">4</text><text class="" font-size="12.5" font-weight="700" text-anchor="start" x="568" y="176">Caught</text><text class="ch-strong" font-size="12.5" font-weight="400" text-anchor="start" x="568" y="196">•</text><text class="ch-strong" font-size="12.5" font-weight="400" text-anchor="start" x="580" y="196">greedy decoding from</text><text class="ch-strong" font-size="12.5" font-weight="400" text-anchor="start" x="580" y="213">generation_config.json</text><text class="ch-strong" font-size="12.5" font-weight="400" text-anchor="start" x="568" y="230">•</text><text class="ch-strong" font-size="12.5" font-weight="400" text-anchor="start" x="580" y="230">a grader hang</text><text class="ch-strong" font-size="12.5" font-weight="400" text-anchor="start" x="568" y="247">•</text><text class="ch-strong" font-size="12.5" font-weight="400" text-anchor="start" x="580" y="247">a gradient spike</text><rect class="box-grey" height="70" rx="4" stroke-width="1.2" width="164" x="564" y="302"></rect><text class="ch-strong" font-size="13" font-weight="700" text-anchor="middle" x="646.0" y="329.0">Could not see</text><text class="ch-strong" font-size="12.5" text-anchor="middle" x="646.0" y="345.2">my own MoE model</text><text class="ch-strong" font-size="12.5" text-anchor="middle" x="646.0" y="361.5">and its router</text></g></svg></div><figcaption><span class="fig-no">Figure 1.</span> What each stage caught, and what it could not see. Each stage’s blind spot is the next stage’s job. Source: the project’s run records and the readiness review written before the 8×H100 run (<a href="/reference/results/">Results</a>).</figcaption></figure>
 <h3 id="stage-1-a-laptop-rtx-3060-6-gb">Stage 1: a laptop RTX 3060 (6 GB)<a aria-hidden="true" class="anchor" href="#stage-1-a-laptop-rtx-3060-6-gb">#</a></h3>
-<p><strong>What it was for:</strong> testing the RL loop’s maths on MiniMind, a 64M-parameter dense model, before touching Megatron or the real model.</p>
+<p><strong>What it was for:</strong> testing the RL loop’s math on MiniMind, a 64M-parameter dense model, before touching Megatron or the real model.</p>
 <p><strong>What it caught:</strong></p>
 <ul>
-<li>An answer’s score depended on which other answers shared its batch, so GSPO’s ratio was off before any learning.</li>
-<li>An fp16 checkpoint in bf16 compute put 13.04% of the weights on rounding ties, so one tiny update looked huge.</li>
-<li>MiniMind’s sampling defaults made every early GSPO run off-policy.</li>
-<li>The fixes became invariants checked at every later stage: the first update’s ratio exactly 1, the KL exactly 0.</li>
+<li><strong>Batch-dependent scores.</strong> An answer’s score depended on which other answers shared its batch, so GSPO’s ratio was off before any learning.</li>
+<li><strong>Rounding ties.</strong> An fp16 checkpoint in bf16 compute put 13.04% of the weights on rounding ties, exactly halfway between two bf16 values. One tiny update then looked huge.</li>
+<li><strong>An off-policy sampler.</strong> MiniMind’s sampling defaults made every early GSPO run off-policy. Its answers came from a sharpened, truncated version of the policy being trained.</li>
+<li><strong>Two invariants.</strong> The fixes became checks at every later stage, with the first update’s ratio exactly 1 and the KL to the starting model exactly 0.</li>
 </ul>
 <p><strong>What it proved:</strong> on-policy GSPO raised held-out final-answer accuracy in 3 of 3 seeds, from 0.81% to 5.4–5.9%.</p>
 <p><strong>What it could not see:</strong> Megatron, several GPUs, and RL on a mixture of experts. Even a 198M-parameter MoE’s RL rollout ran out of memory on the 6 GB card.</p>
-<p>An audit of my own notebook belongs here too. Checked against the logs and the code, it found about 90 problems, and nine changed a conclusion.  One of them: the grader reads only the final number, and at step 300, 47 of 81 correct answers to one-operation problems also stated a wrong result.  So the claim became “the final answer is right more often”, not “it got better at arithmetic”.</p>
+<p>An audit of my own notebook belongs here too. Checked against the logs and the code, it found about 90 problems, and nine changed a conclusion.  One concerned the grader, which reads only the final number.</p>
+<p>At step 300, 47 of 81 correct answers to one-operation problems also stated a wrong result.  So the claim became “the final answer is right more often”, a weaker claim than “it got better at arithmetic”.</p>
 <h3 id="stage-2-the-data-on-the-laptop">Stage 2: the data, on the laptop<a aria-hidden="true" class="anchor" href="#stage-2-the-data-on-the-laptop">#</a></h3>
 <ul>
-<li>About 11% of NVIDIA’s new GSM8K-style questions, 7,997 of 73,643, had no exact answer. At least half of the teacher’s own solutions had to round.</li>
-<li>NVIDIA’s decontamination kept copies of test questions with new numbers: 2 of 10 sampled overlaps were template copies of GSM8K test questions.</li>
-<li>Unit tests passed while two of my filters were wrong. Each was found only by reading real samples.</li>
-<li>My answer checker rejected 0 of 20,528 correct numeric gold answers and accepted 0 wrong numeric ones, but on LaTeX answers it accepted 35 wrong ones on 28 of 2,698 problems, 6 of them real holes.</li>
+<li><strong>Inexact answers.</strong> About 11% of NVIDIA’s new GSM8K-style questions, 7,997 of 73,643, had no exact answer. At least half of the teacher’s own solutions had to round.</li>
+<li><strong>Leaky decontamination.</strong> NVIDIA’s decontamination kept copies of test questions with new numbers. Of 10 sampled overlaps, 2 were template copies of GSM8K test questions.</li>
+<li><strong>Wrong filters that passed their tests.</strong> Unit tests passed while two of my filters were wrong. Each was found only by reading real samples.</li>
+<li><strong>Holes in my answer checker.</strong> It rejected 0 of 20,528 correct numeric gold answers and accepted 0 wrong numeric ones. On LaTeX answers, it accepted 35 wrong ones on 28 of 2,698 problems, 6 of them real holes.</li>
 </ul>
 <h3 id="stage-3-one-h100-with-shrunk-models-the-rehearsal">Stage 3: one H100 with shrunk models (the rehearsal)<a aria-hidden="true" class="anchor" href="#stage-3-one-h100-with-shrunk-models-the-rehearsal">#</a></h3>
-<p><strong>What it was for:</strong> running every stage of the real pipeline, Megatron and all, with a 2-layer model of hidden size 512.  The question was only “does it run and record its metrics?”</p>
+<p><strong>What it was for:</strong> running every stage of the real pipeline, Megatron and all, with a 2-layer model of hidden size 512.  The only question was whether each stage ran and recorded its metrics.</p>
 <p><strong>What it caught,</strong> across 63 run logs:</p>
 <ul>
-<li>An SSH shell had 12 environment variables against the container’s 114, so Triton could not find <code>cuda.h</code>.</li>
-<li>A configured metric is not a recorded one: the router study would have saved no expert counts, and throughput never reached the dashboard.</li>
-<li>Seven RL start-up failures, from missing packages to a call to a function Megatron does not define.</li>
-<li>A failure that looked like success, a hung run, and a policy that drifted with nothing to learn: rows 5–7 of the table below.</li>
+<li><strong>A thin SSH environment.</strong> An SSH shell had 12 environment variables against the container’s 114, so Triton, the GPU-kernel compiler, could not find <code>cuda.h</code>.</li>
+<li><strong>Unrecorded metrics.</strong> A configured metric is not the same as a recorded one. The router study would have saved no expert counts, and throughput never reached the dashboard.</li>
+<li><strong>Seven RL start-up failures,</strong> from missing packages to a call to a function Megatron does not define.</li>
+<li><strong>Silent failures.</strong> Rows 5–7 of the table below show a false success, a hung run, and a policy that drifted with nothing to learn.</li>
 </ul>
-<p><strong>Its verdict:</strong> every stage ran end to end, and 442 unit tests passed. GSPO learned from a real signal: z = 6.5 against its control.</p>
+<p><strong>Its verdict:</strong> every stage ran end to end, and 442 unit tests passed. GSPO learned from a real signal, at z = 6.5, meaning its reward rose 6.5 standard errors more than its control’s.</p>
 <p><strong>What it could not see:</strong> anything that needs several GPUs, and the full model’s speed and learning signal. Before the main run, I listed each such item with the check that would cover it on 8 GPUs.</p>
 <h3 id="stage-4-8h100-the-full-model">Stage 4: 8×H100, the full model<a aria-hidden="true" class="anchor" href="#stage-4-8h100-the-full-model">#</a></h3>
-<p>Here is that list, and what the full run showed:</p>
+<p>MaxVio, used below, measures how far the busiest expert’s load exceeds an even share, as a multiple of that share. Here is the list, and what the full run showed:</p>
 <div class="table-wrap"><table>
 <thead>
 <tr>
@@ -114,57 +115,57 @@ So the next step is a stronger base, pretrained with math in the mix, before any
 <tr>
 <td>Batch invariance across GPUs</td>
 <td>The first update’s ratio, exactly 1</td>
-<td>Not exactly 1: median absolute log-ratio 4.9e-3, KL 0.0027</td>
+<td>Not exactly 1, with a median absolute log-ratio of 4.9e-3 and a KL of 0.0027</td>
 </tr>
 <tr>
 <td>The full model’s RL signal</td>
 <td>The SFT → RL gate: at least 30% of groups mixed</td>
-<td>6.3%, then 1.6% with groups of 8 on the easy tier; 43.8% with groups of 32 on the medium tier, on one batch of 16 groups (two more draws from the same weights: 31.3% and 12.5%)</td>
+<td>6.3%, then 1.6% with groups of 8 on the easy tier. With groups of 32 on the medium tier, 43.8% on one batch of 16 groups. Two more draws from the same weights gave 31.3% and 12.5%</td>
 </tr>
 <tr>
 <td>The learning rate</td>
 <td>A three-rate calibration</td>
-<td>Its clipping statistic fell as the rate rose 10× (13.0%, 12.0%, 4.2%): it measured noise, not the rate</td>
+<td>Its clipping statistic fell as the rate rose 10× (13.0%, 12.0%, 4.2%), so it measured noise and said nothing about the rate</td>
 </tr>
 <tr>
 <td>NVLink and all-to-all bandwidth</td>
-<td>nccl-tests</td>
+<td>nccl-tests, NVIDIA’s communication benchmarks</td>
 <td>At 2 GB messages, 341 GB/s with NVLink and 11.4 GB/s without</td>
 </tr>
 <tr>
 <td>The communication-overlap arm</td>
 <td>Run it, and skip it if it fails</td>
-<td>Out of memory at its first step: 78.8 of 79.2 GiB</td>
+<td>Out of memory at its first step, at 78.8 of 79.2 GiB</td>
 </tr>
 <tr>
 <td>Expert balance with no balancing in RL</td>
-<td>Counts every step; an alarm at 2× the step-1 value</td>
-<td>Flat at 6.29–6.41 (1.01×), but dominated by padding tokens</td>
+<td>Counts every step, with an alarm at 2× the step-1 value</td>
+<td>MaxVio flat at 6.29–6.41 (1.01×), but dominated by padding tokens</td>
 </tr>
 </tbody>
 </table></div>
-<p>The rehearsal had also shown the router collapse in miniature. Its shrunk V4 arm reached MaxVio 3.000, the maximum for top-2 of 8 experts, by step 40.  I decided to keep the 40-step arms and report the trajectory. At full size, the V4 and aux-loss routers hit their maximum, 7.0, in all 16 layers by step 10.</p>
+<p>The rehearsal had also shown the router collapse in miniature. Its shrunk V4 arm reached a MaxVio of 3.000, the maximum for top-2 of 8 experts, by step 40.  I decided to keep the 40-step arms and report the trajectory. At full size, the V4 and aux-loss routers hit their maximum, 7.0, in all 16 layers by step 10.</p>
 <p>Other faults that only the real node could show:</p>
 <ul>
-<li>The NVLink check failed with NVLink present. <code>grep -q</code> exits at its first match, <code>nvidia-smi</code> dies writing to the closed pipe, and <code>pipefail</code> fails the pipeline with exit 141.</li>
-<li>Megatron’s experiment-tracker hook raced between rank 0 and the last rank; on one GPU both are rank 0. It would have stopped the main run at its first save.</li>
-<li>Megatron’s RL inference demands an expert-padding flag at expert parallelism above 1, so every RL launch would have stopped at start-up.</li>
-<li>My monitor compared one GPU’s MaxVio with another GPU’s baseline, and raised 7 false alarms on a healthy run.</li>
-<li>The network volume refused a folder named <code>aux</code>, a reserved Windows device name.</li>
+<li><strong>A false NVLink failure.</strong> The NVLink check failed with NVLink present. Here <code>grep -q</code> exits at its first match, so <code>nvidia-smi</code> dies writing to the closed pipe. Then <code>pipefail</code> fails the pipeline with exit 141.</li>
+<li><strong>A rank race.</strong> Megatron’s experiment-tracker hook raced between rank 0 and the last rank, where a rank is one GPU’s process. On one GPU both are rank 0. It would have stopped the main run at its first save.</li>
+<li><strong>A missing expert-padding flag.</strong> Megatron’s RL inference demands an expert-padding flag at expert parallelism above 1, so every RL launch would have stopped at start-up.</li>
+<li><strong>False MaxVio alarms.</strong> My monitor compared one GPU’s MaxVio with another GPU’s baseline, and raised 7 false alarms on a healthy run.</li>
+<li><strong>A reserved folder name.</strong> The network volume refused a folder named <code>aux</code>, a reserved Windows device name.</li>
 </ul>
-<p>And the base model: 0 on every test set after pretraining, and 1.6% of RL groups mixed after SFT.  No rehearsal could have shown that.</p>
+<p>And the base model itself scored 0 on every test set after pretraining, with only 1.6% of RL groups mixed after SFT.  No rehearsal could have shown that.</p>
 <h3 id="stage-5-one-h100-the-control-run">Stage 5: one H100, the control run<a aria-hidden="true" class="anchor" href="#stage-5-one-h100-the-control-run">#</a></h3>
 <p><strong>What it was for:</strong> testing the RL pipeline itself against a published curve, with a pass line fixed before the run.</p>
 <p><strong>What it caught:</strong></p>
 <ul>
-<li>Megatron decoded greedily because of a config file copied with the model: 1.44 distinct answers per group of 8 instead of 8.</li>
-<li>The grader hung training at update 16.</li>
-<li>One gradient spike at update 36: norm 5.77, against 0.18–1.04 around it.  Megatron’s re-run check reproduced it, so the batch caused it, not the GPU, and the clip at 1.0 contained it.</li>
-<li>A miscalibrated check: my converter’s greedy-text test failed, with 11 of 20 openings agreeing where 16 were needed. A log-prob test passed at 0.034 nats per token.</li>
+<li><strong>Greedy decoding.</strong> Megatron decoded greedily because of a config file copied with the model, giving 1.44 distinct texts per group of 8 instead of 8.</li>
+<li><strong>A grader hang.</strong> Training stalled at update 16 inside the grader.</li>
+<li><strong>A gradient spike.</strong> One spike, at update 36, took the gradient norm to 5.77, against 0.18–1.04 around it.  Megatron’s re-run check reproduced it, so the batch caused it. The clip at 1.0 contained it.</li>
+<li><strong>A miscalibrated check.</strong> My converter’s greedy-text test failed, with 11 of 20 openings agreeing where 16 were needed. A log-prob test passed at 0.034 nats per token.</li>
 </ul>
-<p><strong>Its verdict:</strong> the pipeline works. MATH-500 avg@8 gained 19.65 points by update 50, against a pass line of 11.5.</p>
+<p><strong>Its verdict:</strong> the pipeline works. MATH-500 avg@8, the share of 8 sampled answers that are right, gained 19.65 points by update 50, against a pass line of 11.5.</p>
 </section><section class="sec"><div class="kicker">// § 03</div><h2 id="the-top-failures">The top failures<a aria-hidden="true" class="anchor" href="#the-top-failures">#</a></h2>
-<p>Twelve failures, chosen because each could have sunk a run or a result. <a href="/guide/troubleshooting/">Troubleshooting</a> has the full list, every one as symptom, cause and fix.</p>
+<p>I chose these twelve failures because each could have sunk a run or a result. <a href="/guide/troubleshooting/">Troubleshooting</a> has the full list, every one as symptom, cause and fix.</p>
 <div class="table-wrap"><table>
 <thead>
 <tr>
@@ -180,14 +181,14 @@ So the next step is a stronger base, pretrained with math in the mix, before any
 <td>1</td>
 <td>Laptop</td>
 <td>First GSPO run: about 50% of tokens clipped, ratios 0.81–1.12, where theory requires exactly 1</td>
-<td>An answer’s score depended on the other answers in its batch: two attention code paths, chosen by padding</td>
-<td>Score old, new and reference log-probs in identical mini-batches: ratio exactly 1, KL exactly 0</td>
+<td>An answer’s score depended on the other answers in its batch, through two attention code paths chosen by padding</td>
+<td>Score old, new and reference log-probs in identical mini-batches, for a ratio of exactly 1 and a KL of exactly 0</td>
 </tr>
 <tr>
 <td>2</td>
 <td>Laptop</td>
-<td>KL 6.4 after one update at 1e-6; the bf16 change was the same at 1e-7</td>
-<td>An fp16 checkpoint in bf16: 13.04% of weights on rounding ties, which any update tips</td>
+<td>KL 6.4 after one update at 1e-6, and an identical bf16 weight change at 1e-7</td>
+<td>An fp16 checkpoint in bf16, with 13.04% of weights on rounding ties, about half of which any update tips</td>
 <td>Compute every training log-prob in fp32</td>
 </tr>
 <tr>
@@ -195,13 +196,13 @@ So the next step is a stronger base, pretrained with math in the mix, before any
 <td>Laptop</td>
 <td>Every one of 128 answers outside GSPO’s window, by about 480×</td>
 <td>MiniMind’s sampler (temperature 0.8, top-k 50, top-p 0.85) was off-policy</td>
-<td>My own rollout engine at temperature 1, no truncation: gap 4.5e-6 nats per token</td>
+<td>My own rollout engine at temperature 1 with no truncation, for a gap of 4.5e-6 nats per token</td>
 </tr>
 <tr>
 <td>4</td>
 <td>Data</td>
 <td>Unit tests passed</td>
-<td>Two filters were wrong: 9 of 10 sampled “LaTeX” rejects were good solutions</td>
+<td>Two filters were wrong, and 9 of 10 sampled “LaTeX” rejects were good solutions</td>
 <td>Read real samples of every filter’s rejects</td>
 </tr>
 <tr>
@@ -209,7 +210,7 @@ So the next step is a stronger base, pretrained with math in the mix, before any
 <td>Rehearsal</td>
 <td>An evaluation exited 0</td>
 <td>Its checkpoint was missing, so it ran on random weights (loss 11.85, about ln of the vocabulary size)</td>
-<td><code>--exit-on-missing-checkpoint</code>; the flag checker refuses a load without it</td>
+<td><code>--exit-on-missing-checkpoint</code>, and the flag checker refuses a load without it</td>
 </tr>
 <tr>
 <td>6</td>
@@ -223,86 +224,92 @@ So the next step is a stronger base, pretrained with math in the mix, before any
 <td>Rehearsal</td>
 <td>With every advantage 0 and the bias frozen, KL still reached 0.079 after 64 updates</td>
 <td>The router’s balance loss (coefficient 1e-4) was the only gradient, and Adam made it a full-size step</td>
-<td>RL with no bias update and no balance loss: gradient exactly 0, KL exactly 0</td>
+<td>RL with no bias update and no balance loss, for a gradient of exactly 0 and a KL of exactly 0</td>
 </tr>
 <tr>
 <td>8</td>
 <td>8×H100</td>
 <td>Dense baseline 3× slow, with 5 of 8 GPUs at 0%</td>
-<td>Without memory-mapping, the reader opened and closed the data file per document; each close took ~150 ms on network storage</td>
-<td>Data copied to RAM: 5.74 s per step, 3.3× faster</td>
+<td>Without memory-mapping, the reader opened and closed the data file per document, and each close took ~150 ms on network storage</td>
+<td>Data copied to RAM, for 5.74 s per step, 3.3× faster</td>
 </tr>
 <tr>
 <td>9</td>
 <td>8×H100</td>
 <td>Every router recipe at MaxVio 7.0 in all 16 layers by step 10</td>
-<td>The sign rule moves a bias at most 1e-3 per step; balance needed ±4–6 logits</td>
-<td>Quantile balancing, by a rule written before the test: mean MaxVio 0.437 by step 200</td>
+<td>The sign rule moves a bias at most 1e-3 per step, while balance needed ±4–6 logits</td>
+<td>Quantile balancing, chosen by a rule written before the test, reached a mean MaxVio of 0.437 by step 200</td>
 </tr>
 <tr>
 <td>10</td>
 <td>8×H100</td>
-<td>First RL update off-policy: median absolute log-ratio 4.9e-3, 16× the clip; noise alone clipped up to 19.5% of answers</td>
-<td>Not routing, batch composition or dropout (each ruled out in Megatron’s code); left by elimination, and untested: kernel-level differences between Megatron’s log-prob pass and its training pass at expert parallelism 8</td>
-<td>Clip raised above the noise (2e-2 / 2.7e-2); the root fix, batch-invariant kernels, is next</td>
+<td>First RL update off-policy, with a median absolute log-ratio of 4.9e-3, 16× the 3e-4 clip width. Noise alone clipped up to 19.5% of answers</td>
+<td>Routing, batch composition and dropout were each ruled out in Megatron’s code. Left by elimination, and untested, are kernel-level differences between Megatron’s log-prob pass and its training pass at expert parallelism 8</td>
+<td>Clip raised above the noise (2e-2 / 2.7e-2). The root fix, batch-invariant kernels, is next</td>
 </tr>
 <tr>
 <td>11</td>
 <td>Control run</td>
-<td>1.44 distinct answers per group of 8</td>
+<td>1.44 distinct texts per group of 8</td>
 <td>Qwen’s <code>generation_config.json</code> (<code>do_sample: false</code>) made Megatron decode greedily</td>
-<td>Never copy that file; check the logged sampling defaults and distinct answers first: 8.0 after</td>
+<td>Never copy that file, and check the logged sampling defaults and distinct texts first (8.0 after the fix)</td>
 </tr>
 <tr>
 <td>12</td>
 <td>Control run</td>
 <td>Training silent after update 16, the GPU at 0% while holding 64 GB</td>
 <td>The grader’s <code>sympy.simplify</code> spun with no timeout, on the thread that drives generation</td>
-<td>No grading of cut-off answers; a 10 s CPU-time limit per grading: 0 timeouts since</td>
+<td>No grading of cut-off answers, and a 10 s CPU-time limit per grading, with 0 timeouts since</td>
 </tr>
 </tbody>
 </table></div>
 </section><section class="sec"><div class="kicker">// § 04</div><h2 id="the-patterns-behind-the-failures">The patterns behind the failures<a aria-hidden="true" class="anchor" href="#the-patterns-behind-the-failures">#</a></h2>
 <h3 id="the-failures-that-hurt-most-were-silent">The failures that hurt most were silent<a aria-hidden="true" class="anchor" href="#the-failures-that-hurt-most-were-silent">#</a></h3>
-<p>A failure with a traceback in the first minute is found in a minute. The ones that hurt exit 0, or never exit at all. An RL restart silently started over: it reloaded “at iteration 0” and overwrote the checkpoint tracker, 61 → 13.  A sampler–learner metric compared the trainer against zeros, and still gave steady numbers of the right order.</p>
-<p>The cure has two halves. First, every limit I hit now fails at start-up with its reason, mostly in one flag checker.  Second, open the output of a run that “succeeded”: that is how the random-weights evaluation was found.</p>
+<p>A failure with a traceback in the first minute is found in a minute. The ones that hurt exit 0, or never exit at all.</p>
+<p>An RL restart silently started over. It reloaded “at iteration 0” and overwrote the checkpoint tracker, 61 → 13.  A sampler–learner metric compared the trainer against zeros, and still gave steady numbers of the right order.</p>
+<p>The cure has two halves. First, every limit I hit now fails at start-up with its reason, mostly in one flag checker.  Second, open the output of a run that “succeeded”, which is how the random-weights evaluation was found.</p>
 <h3 id="the-same-weights-do-not-always-give-the-same-numbers">The same weights do not always give the same numbers<a aria-hidden="true" class="anchor" href="#the-same-weights-do-not-always-give-the-same-numbers">#</a></h3>
 <p>This one returned at every stage. On the laptop, an answer’s score changed with its batch. On 8 GPUs, the first RL update’s ratio missed 1 by a median 4.9e-3 in log terms.  In the control run, two evaluations of the same weights gave identical greedy text on only 198 of 500 problems.</p>
-<p>On the laptop and in evaluation the cause was the same: kernels whose arithmetic changes with the batch. On 8 GPUs, batch composition was ruled out, and the remaining suspect, kernel differences between Megatron’s log-prob pass and its training pass at expert parallelism 8, is untested.  The cures differed. On the laptop I made the layouts identical, and on 8 GPUs I raised the clip above the noise.  For evaluation I report avg@8, which moved only 0.33 points between the two evaluations.</p>
+<p>On the laptop and in evaluation, the cause was kernels whose arithmetic changes with the batch. On 8 GPUs, batch composition was ruled out. The remaining suspect, still untested, is a kernel difference between Megatron’s log-prob pass and its training pass at expert parallelism 8.</p>
+<p>The cures differed. On the laptop I made the layouts identical, and on 8 GPUs I raised the clip above the noise.  For evaluation I report avg@8, which moved only 0.33 points between the two evaluations.</p>
 <h3 id="with-adam-a-small-coefficient-is-not-a-small-effect">With Adam, a small coefficient is not a small effect<a aria-hidden="true" class="anchor" href="#with-adam-a-small-coefficient-is-not-a-small-effect">#</a></h3>
-<p>The drift in failure 7 came from a loss weighted 1e-4.  Adam explains why that weight did not matter. It scales each weight’s step by that weight’s own recent gradient size:</p>
-<div class="math-display">\[\Delta\theta = -\eta\,\frac{\hat{m}}{\sqrt{\hat{v}} + \epsilon}, \qquad \text{so on the first step}\quad \Delta\theta_1 = -\eta\,\frac{g}{|g| + \epsilon} \approx -\eta\,\operatorname{sign}(g) \tag{1}\]</div>
-<p>In words: multiply every gradient by <span class="math-inline">\(10^{-4}\)</span>, and Adam’s step stays the same size, apart from <span class="math-inline">\(\epsilon\)</span>; only the direction comes from the gradient.</p>
-<p>On the laptop I measured it directly: one Adam update moved about 90–91% of the weights by the full learning rate, to within 1%.  So when the main RL gradient vanishes, any auxiliary loss sets both the direction and the full step size.  A control run with nothing to learn is the test that exposes this: it must not move at all.</p>
+<p>The drift in failure 7 came from a loss weighted 1e-4.  Adam explains why that coefficient did not matter. It divides each parameter’s step by the root mean square of its recent gradients:</p>
+<div class="math-display">\[\begin{gathered}
+\Delta\theta = -\eta\,\frac{\hat{m}}{\sqrt{\hat{v}} + \epsilon}, \\
+\text{so on the first step}\quad \Delta\theta_1 = -\eta\,\frac{g_1}{|g_1| + \epsilon} \approx -\eta\,\operatorname{sign}(g_1)
+\end{gathered} \tag{1}\]</div>
+<p>where <span class="math-inline">\(\Delta\theta\)</span> is the change in the weights, <span class="math-inline">\(\eta\)</span> the learning rate and <span class="math-inline">\(g\)</span> the gradient, with <span class="math-inline">\(g_1\)</span> the first one. <span class="math-inline">\(\hat m\)</span> and <span class="math-inline">\(\hat v\)</span> are Adam’s bias-corrected running means of <span class="math-inline">\(g\)</span> and <span class="math-inline">\(g^2\)</span>, and <span class="math-inline">\(\epsilon\)</span> is a small constant.</p>
+<p>In words: Adam ignores a constant factor on every gradient, apart from <span class="math-inline">\(\epsilon\)</span>, and its first step takes only the gradient’s sign.</p>
+<p>On the laptop I measured it directly. One Adam update moved about 90–91% of the weights by the full learning rate, to within 1%.  So when the main RL gradient vanishes, any auxiliary loss sets both the direction and the full step size.  A control run with nothing to learn exposes this, since such a run must not move at all.</p>
 <h3 id="a-check-must-be-able-to-fail">A check must be able to fail<a aria-hidden="true" class="anchor" href="#a-check-must-be-able-to-fail">#</a></h3>
 <p>Several of my checks could not fail, or failed for the wrong reason:</p>
 <ul>
-<li>A check that evaluations leave training’s random state alone compared that state with the value just restored, so it could never fail.</li>
-<li>A collapse rule, “median answer under 20 tokens”, fired at step 18, yet a complete, correct direct answer is 6–12 tokens long.</li>
-<li>My 40-step router bar, MaxVio at most 2, was too early for a recipe whose routers all start collapsed.</li>
-<li>The converter’s greedy-text test failed a correct conversion; the log-prob test was the calibrated one.</li>
+<li><strong>A check that could never fail.</strong> It was meant to show that evaluations leave training’s random state alone. It compared that state with the value just restored.</li>
+<li><strong>A collapse rule that correct answers would trip.</strong> The rule “median answer under 20 tokens” fired at step 18, yet a complete, correct direct answer is 6–12 tokens long.</li>
+<li><strong>A router bar set too early.</strong> It required a MaxVio of at most 2 at step 40, too early for a recipe whose routers all start collapsed.</li>
+<li><strong>A converter test that failed a correct conversion.</strong> The greedy-text test failed it, and the log-prob test was the calibrated one.</li>
 </ul>
-<p>The rule I follow now: test every check against a deliberately broken input, and set every threshold from a baseline. My answer-checker audit does the first. Its own test swaps in a checker that accepts anything containing “52”, and the audit must call it slack.</p>
+<p>The rule I follow now is to test every check against a deliberately broken input, and to set every threshold from a baseline. My answer-checker audit does the first. Its own test swaps in a checker that accepts anything containing “52”, and the audit must call that checker slack.</p>
 <h3 id="mistakes-of-my-own">Mistakes of my own<a aria-hidden="true" class="anchor" href="#mistakes-of-my-own">#</a></h3>
 <ul>
-<li>I stopped processes by a name pattern three times. On 8×H100 one pattern killed the next run’s new ranks and another matched my own shell and cut the SSH session; in the control run a pattern matched its own SSH command and cut the session again.</li>
-<li>A wait looked for <code>"step": 100</code> in files that write <code>"iter": 100</code>, so an update due at step 100 came at step 276.</li>
-<li>I read a run as finished from its error line, while it hung for 24 minutes.</li>
-<li>My first stall guard slept a full 30 s poll interval, so every run would have ended up to 30 s late. Its first test caught it.</li>
-<li>CPU-only analyses placed between two GPU stages left all 8 GPUs idle until I moved them aside.</li>
-<li>My first explanation of the greedy decoding blamed CUDA graphs, the change I had just made. A rerun without them refuted it.</li>
+<li><strong>Killing processes by name.</strong> I stopped processes by a name pattern three times. On 8×H100, one pattern killed the next run’s new ranks, and another matched my own shell and cut the SSH session. In the control run, a pattern matched its own SSH command and cut the session again.</li>
+<li><strong>A wait on the wrong key.</strong> A wait looked for <code>"step": 100</code> in files that write <code>"iter": 100</code>, so an update due at step 100 came at step 276.</li>
+<li><strong>Trusting an error line.</strong> I read a run as finished from its error line, while it hung for 24 minutes.</li>
+<li><strong>Thirty seconds lost per run.</strong> My first stall guard slept a full 30 s poll interval, so every run would have ended up to 30 s late. Its first test caught it.</li>
+<li><strong>Idle GPUs.</strong> CPU-only analyses placed between two GPU stages left all 8 GPUs idle until I moved them aside.</li>
+<li><strong>Blaming the newest change.</strong> My first explanation of the greedy decoding pointed at CUDA graphs, which I had just switched on. A rerun without them refuted it.</li>
 </ul>
 </section><section class="sec"><div class="kicker">// § 05</div><h2 id="why-rl-gained-so-little-the-arithmetic-of-a-learning-signal">Why RL gained so little: the arithmetic of a learning signal<a aria-hidden="true" class="anchor" href="#why-rl-gained-so-little-the-arithmetic-of-a-learning-signal">#</a></h2>
-<p>GSPO, like GRPO, learns only from mixed groups: groups with at least one right and one wrong answer.  Suppose each answer to a problem is right with probability <span class="math-inline">\(p\)</span>, independently. Then a group of <span class="math-inline">\(G\)</span> answers is mixed unless all are wrong or all are right:</p>
-<div class="math-display">\[P_\text{mixed}(p, G) = 1 - (1-p)^G - p^G \;\approx\; G\,p \quad \text{for small } p \tag{2}\]</div>
-<p>In words: the chance that a group holds both a right and a wrong answer. When right answers are rare, it is roughly the group size times the solve rate.</p>
-<p>The table puts this illustrative formula next to what my runs measured. The formula’s column is arithmetic, not data: it assumes every problem has the same <span class="math-inline">\(p\)</span>.</p>
+<p>GSPO, like GRPO, learns only from mixed groups, which hold at least one right and one wrong answer.  Suppose each answer to a problem is right with probability <span class="math-inline">\(p\)</span>, independently. Then a group of <span class="math-inline">\(G\)</span> answers is mixed unless all are wrong or all are right:</p>
+<div class="math-display">\[P_\text{mixed}(p, G) = 1 - (1-p)^G - p^G \;\approx\; G\,p \quad \text{for small } G p \tag{2}\]</div>
+<p>In words: the chance of a mixed group is about <span class="math-inline">\(Gp\)</span> when <span class="math-inline">\(Gp\)</span> is small.</p>
+<p>The table puts this illustrative formula next to what my runs measured. The formula’s column is arithmetic, and it assumes every problem has the same solve rate, <span class="math-inline">\(\bar p\)</span>.</p>
 <div class="table-wrap"><table>
 <thead>
 <tr>
 <th>Run, tier (group size <span class="math-inline">\(G\)</span>)</th>
-<th>Measured solve rate <span class="math-inline">\(p\)</span></th>
-<th>Formula <span class="math-inline">\(1-(1-p)^G-p^G\)</span> (illustrative)</th>
+<th>Measured mean solve rate <span class="math-inline">\(\bar p\)</span></th>
+<th>Formula at <span class="math-inline">\(\bar p\)</span> (illustrative)</th>
 <th>Measured share of mixed groups</th>
 </tr>
 </thead>
@@ -333,46 +340,50 @@ So the next step is a stronger base, pretrained with math in the mix, before any
 </tr>
 </tbody>
 </table></div>
-<p>At low solve rates the formula matches closely: after SFT, <span class="math-inline">\(8 \times 0.2\% = 1.6\%\)</span>, the measured share.  At higher rates the measured share falls below it.</p>
-<p>That is expected: some problems are never solved and some always are. The curve is concave in <span class="math-inline">\(p\)</span>, so spreading the same average solve rate unevenly can only lower the expected share. The formula is therefore an upper bound.</p>
+<p>At low solve rates the formula matches closely. After SFT, <span class="math-inline">\(8 \times 0.2\% = 1.6\%\)</span>, the measured share.  At higher rates the measured share falls below it.</p>
+<p>That is expected, because some problems are never solved and some always are. The curve is concave in <span class="math-inline">\(p\)</span>, so by Jensen’s inequality, spreading the same average solve rate unevenly cannot raise the expected share. The formula is therefore an upper bound on average, and a single batch can land slightly above it.</p>
 <figure class="fig"><div class="fig-card"><svg aria-label="Line chart of the share of mixed groups against the solve rate, with formula curves for groups of 8 and 32 and the measured points from the main run and the control run" height="500" role="img" viewbox="0 0 760 500" width="760" xmlns="http://www.w3.org/2000/svg"><text class="ch-title" font-size="21" x="0" y="30">A weak base starves RL of mixed groups</text><text font-size="13.5" x="0" y="52">Share of groups with at least one right and one wrong answer. Curves: 1 − (1 − p)^G − p^G with one p</text><text font-size="13.5" x="0" y="70">for every problem, an upper bound (illustrative). Dots: measured; colour = group size G.</text><line class="s1" stroke-width="2.4" x1="0.0" x2="22.0" y1="93.5" y2="93.5"></line><text class="ch-strong" font-size="13" x="30.0" y="98">formula, G = 8</text><line class="s4" stroke-width="2.4" x1="152.0" x2="174.0" y1="93.5" y2="93.5"></line><text class="ch-strong" font-size="13" x="182.0" y="98">formula, G = 32</text><circle class="s0" cx="316.0" cy="93.5" r="4.6"></circle><text class="ch-strong" font-size="13" x="327.0" y="98">my model, main run</text><rect class="s0" height="9" stroke-width="0" width="9" x="477.5" y="89.0"></rect><text class="ch-strong" font-size="13" x="493.0" y="98">Qwen, control run</text><text class="ch-strong" font-size="13" x="10" y="128">groups that are mixed (%)</text><line class="ch-grid" stroke-width="1" x1="64.0" x2="736.0" y1="442.0" y2="442.0"></line><text font-size="13" text-anchor="end" x="54.0" y="446.5">0</text><line class="ch-grid" stroke-width="1" x1="64.0" x2="736.0" y1="382.4" y2="382.4"></line><text font-size="13" text-anchor="end" x="54.0" y="386.9">20</text><line class="ch-grid" stroke-width="1" x1="64.0" x2="736.0" y1="322.8" y2="322.8"></line><text font-size="13" text-anchor="end" x="54.0" y="327.3">40</text><line class="ch-grid" stroke-width="1" x1="64.0" x2="736.0" y1="263.2" y2="263.2"></line><text font-size="13" text-anchor="end" x="54.0" y="267.7">60</text><line class="ch-grid" stroke-width="1" x1="64.0" x2="736.0" y1="203.6" y2="203.6"></line><text font-size="13" text-anchor="end" x="54.0" y="208.1">80</text><line class="ch-grid" stroke-width="1" x1="64.0" x2="736.0" y1="144.0" y2="144.0"></line><text font-size="13" text-anchor="end" x="54.0" y="148.5">100</text><text font-size="13" text-anchor="middle" x="64.0" y="464.0">0.1%</text><text font-size="13" text-anchor="middle" x="179.4" y="464.0">0.3%</text><text font-size="13" text-anchor="middle" x="305.9" y="464.0">1%</text><text font-size="13" text-anchor="middle" x="421.3" y="464.0">3%</text><text font-size="13" text-anchor="middle" x="547.8" y="464.0">10%</text><text font-size="13" text-anchor="middle" x="663.2" y="464.0">30%</text><text font-size="13" text-anchor="middle" x="736.0" y="464.0">60%</text><line class="ch-axis" stroke-width="1" x1="64.0" x2="736.0" y1="442.0" y2="442.0"></line><text class="ch-strong" font-size="13.5" text-anchor="middle" x="400.0" y="488.0">solve rate per answer, p (log scale)</text><polyline class="line s1" fill="none" points="64.0,439.6 66.8,439.6 69.6,439.5 72.4,439.4 75.2,439.4 78.1,439.3 80.9,439.2 83.7,439.1 86.5,439.1 89.3,439.0 92.1,438.9 94.9,438.8 97.7,438.7 100.6,438.6 103.4,438.5 106.2,438.5 109.0,438.4 111.8,438.3 114.6,438.2 117.4,438.1 120.2,438.0 123.0,437.8 125.9,437.7 128.7,437.6 131.5,437.5 134.3,437.4 137.1,437.3 139.9,437.1 142.7,437.0 145.5,436.9 148.4,436.7 151.2,436.6 154.0,436.4 156.8,436.3 159.6,436.1 162.4,436.0 165.2,435.8 168.0,435.6 170.8,435.5 173.7,435.3 176.5,435.1 179.3,434.9 182.1,434.7 184.9,434.5 187.7,434.3 190.5,434.1 193.3,433.9 196.2,433.7 199.0,433.5 201.8,433.3 204.6,433.0 207.4,432.8 210.2,432.5 213.0,432.3 215.8,432.0 218.6,431.8 221.5,431.5 224.3,431.2 227.1,430.9 229.9,430.6 232.7,430.3 235.5,430.0 238.3,429.7 241.1,429.4 243.9,429.0 246.8,428.7 249.6,428.3 252.4,428.0 255.2,427.6 258.0,427.2 260.8,426.8 263.6,426.4 266.4,426.0 269.3,425.6 272.1,425.2 274.9,424.7 277.7,424.3 280.5,423.8 283.3,423.3 286.1,422.8 288.9,422.3 291.7,421.8 294.6,421.3 297.4,420.7 300.2,420.2 303.0,419.6 305.8,419.0 308.6,418.4 311.4,417.8 314.2,417.1 317.1,416.5 319.9,415.8 322.7,415.2 325.5,414.5 328.3,413.7 331.1,413.0 333.9,412.3 336.7,411.5 339.5,410.7 342.4,409.9 345.2,409.1 348.0,408.2 350.8,407.3 353.6,406.5 356.4,405.5 359.2,404.6 362.0,403.7 364.9,402.7 367.7,401.7 370.5,400.7 373.3,399.6 376.1,398.5 378.9,397.4 381.7,396.3 384.5,395.2 387.3,394.0 390.2,392.8 393.0,391.6 395.8,390.3 398.6,389.0 401.4,387.7 404.2,386.4 407.0,385.0 409.8,383.6 412.7,382.2 415.5,380.7 418.3,379.2 421.1,377.7 423.9,376.1 426.7,374.5 429.5,372.9 432.3,371.2 435.1,369.5 438.0,367.8 440.8,366.0 443.6,364.2 446.4,362.4 449.2,360.5 452.0,358.6 454.8,356.7 457.6,354.7 460.5,352.7 463.3,350.6 466.1,348.6 468.9,346.4 471.7,344.3 474.5,342.1 477.3,339.8 480.1,337.5 482.9,335.2 485.8,332.9 488.6,330.5 491.4,328.0 494.2,325.6 497.0,323.1 499.8,320.5 502.6,318.0 505.4,315.4 508.3,312.7 511.1,310.0 513.9,307.3 516.7,304.6 519.5,301.8 522.3,299.0 525.1,296.1 527.9,293.3 530.7,290.4 533.6,287.4 536.4,284.5 539.2,281.5 542.0,278.5 544.8,275.5 547.6,272.5 550.4,269.4 553.2,266.3 556.1,263.2 558.9,260.1 561.7,257.0 564.5,253.9 567.3,250.8 570.1,247.6 572.9,244.5 575.7,241.4 578.5,238.2 581.4,235.1 584.2,232.0 587.0,228.9 589.8,225.8 592.6,222.8 595.4,219.7 598.2,216.7 601.0,213.7 603.8,210.8 606.7,207.8 609.5,205.0 612.3,202.1 615.1,199.3 617.9,196.6 620.7,193.9 623.5,191.2 626.3,188.6 629.2,186.1 632.0,183.6 634.8,181.2 637.6,178.9 640.4,176.6 643.2,174.5 646.0,172.3 648.8,170.3 651.6,168.4 654.5,166.5 657.3,164.7 660.1,163.0 662.9,161.4 665.7,159.8 668.5,158.4 671.3,157.0 674.1,155.7 677.0,154.5 679.8,153.4 682.6,152.4 685.4,151.4 688.2,150.6 691.0,149.8 693.8,149.1 696.6,148.5 699.4,147.9 702.3,147.5 705.1,147.1 707.9,146.8 710.7,146.5 713.5,146.4 716.3,146.3 719.1,146.4 721.9,146.5 724.8,146.7 727.6,147.1 730.4,147.6 733.2,148.3 736.0,149.2" stroke-width="2.0"></polyline><polyline class="line s4" fill="none" points="64.0,432.6 66.8,432.4 69.6,432.1 72.4,431.8 75.2,431.6 78.1,431.3 80.9,431.0 83.7,430.7 86.5,430.4 89.3,430.1 92.1,429.8 94.9,429.5 97.7,429.1 100.6,428.8 103.4,428.4 106.2,428.1 109.0,427.7 111.8,427.3 114.6,426.9 117.4,426.5 120.2,426.1 123.0,425.7 125.9,425.3 128.7,424.8 131.5,424.4 134.3,423.9 137.1,423.5 139.9,423.0 142.7,422.5 145.5,422.0 148.4,421.4 151.2,420.9 154.0,420.3 156.8,419.8 159.6,419.2 162.4,418.6 165.2,418.0 168.0,417.4 170.8,416.7 173.7,416.1 176.5,415.4 179.3,414.7 182.1,414.0 184.9,413.3 187.7,412.5 190.5,411.8 193.3,411.0 196.2,410.2 199.0,409.4 201.8,408.6 204.6,407.7 207.4,406.8 210.2,405.9 213.0,405.0 215.8,404.1 218.6,403.1 221.5,402.1 224.3,401.1 227.1,400.1 229.9,399.1 232.7,398.0 235.5,396.9 238.3,395.8 241.1,394.6 243.9,393.4 246.8,392.2 249.6,391.0 252.4,389.7 255.2,388.4 258.0,387.1 260.8,385.8 263.6,384.4 266.4,383.0 269.3,381.6 272.1,380.1 274.9,378.6 277.7,377.1 280.5,375.5 283.3,374.0 286.1,372.3 288.9,370.7 291.7,369.0 294.6,367.3 297.4,365.5 300.2,363.8 303.0,361.9 305.8,360.1 308.6,358.2 311.4,356.3 314.2,354.3 317.1,352.3 319.9,350.3 322.7,348.3 325.5,346.2 328.3,344.0 331.1,341.9 333.9,339.7 336.7,337.4 339.5,335.2 342.4,332.9 345.2,330.5 348.0,328.2 350.8,325.7 353.6,323.3 356.4,320.8 359.2,318.3 362.0,315.8 364.9,313.2 367.7,310.6 370.5,308.0 373.3,305.3 376.1,302.6 378.9,299.9 381.7,297.2 384.5,294.4 387.3,291.6 390.2,288.8 393.0,285.9 395.8,283.1 398.6,280.2 401.4,277.3 404.2,274.4 407.0,271.5 409.8,268.5 412.7,265.6 415.5,262.6 418.3,259.6 421.1,256.7 423.9,253.7 426.7,250.7 429.5,247.7 432.3,244.7 435.1,241.8 438.0,238.8 440.8,235.9 443.6,232.9 446.4,230.0 449.2,227.1 452.0,224.2 454.8,221.3 457.6,218.5 460.5,215.7 463.3,212.9 466.1,210.2 468.9,207.4 471.7,204.8 474.5,202.1 477.3,199.6 480.1,197.0 482.9,194.5 485.8,192.1 488.6,189.7 491.4,187.4 494.2,185.1 497.0,182.9 499.8,180.7 502.6,178.6 505.4,176.6 508.3,174.6 511.1,172.7 513.9,170.9 516.7,169.1 519.5,167.4 522.3,165.8 525.1,164.2 527.9,162.8 530.7,161.3 533.6,160.0 536.4,158.7 539.2,157.5 542.0,156.4 544.8,155.3 547.6,154.3 550.4,153.3 553.2,152.5 556.1,151.6 558.9,150.9 561.7,150.2 564.5,149.5 567.3,148.9 570.1,148.4 572.9,147.9 575.7,147.4 578.5,147.0 581.4,146.6 584.2,146.3 587.0,146.0 589.8,145.7 592.6,145.5 595.4,145.2 598.2,145.1 601.0,144.9 603.8,144.8 606.7,144.6 609.5,144.5 612.3,144.4 615.1,144.4 617.9,144.3 620.7,144.2 623.5,144.2 626.3,144.2 629.2,144.1 632.0,144.1 634.8,144.1 637.6,144.1 640.4,144.0 643.2,144.0 646.0,144.0 648.8,144.0 651.6,144.0 654.5,144.0 657.3,144.0 660.1,144.0 662.9,144.0 665.7,144.0 668.5,144.0 671.3,144.0 674.1,144.0 677.0,144.0 679.8,144.0 682.6,144.0 685.4,144.0 688.2,144.0 691.0,144.0 693.8,144.0 696.6,144.0 699.4,144.0 702.3,144.0 705.1,144.0 707.9,144.0 710.7,144.0 713.5,144.0 716.3,144.0 719.1,144.0 721.9,144.0 724.8,144.0 727.6,144.0 730.4,144.0 733.2,144.0 736.0,144.0" stroke-width="2.0"></polyline><line class="s0" stroke-width="1" x1="134.3" x2="134.3" y1="430.3" y2="366.5"></line><text class="ch-strong" font-size="12.5" font-weight="400" stroke-width="0" text-anchor="start" x="87.4" y="361.5">SFT 6 epochs, easy tier</text><line class="s0" stroke-width="1" x1="281.5" x2="302.9" y1="416.5" y2="321.8"></line><text class="ch-strong" font-size="12.5" font-weight="400" stroke-width="0" text-anchor="end" x="299.9" y="316.8">SFT 3 epochs, easy tier</text><line class="s0" stroke-width="1" x1="405.8" x2="358.0" y1="307.6" y2="274.2"></line><text class="ch-strong" font-size="12.5" font-weight="400" stroke-width="0" text-anchor="end" x="355.0" y="269.2">medium tier, first RL step</text><line class="s0" stroke-width="1" x1="441.7" x2="402.9" y1="262.8" y2="229.5"></line><text class="ch-strong" font-size="12.5" font-weight="400" stroke-width="0" text-anchor="end" x="399.9" y="224.5">GSPO-B, steps 1–8</text><line class="s0" stroke-width="1" x1="524.3" x2="454.5" y1="218.8" y2="187.7"></line><text class="ch-strong" font-size="12.5" font-weight="400" stroke-width="0" text-anchor="end" x="451.5" y="182.7">GSPO-B, steps 41–46</text><line class="s0" stroke-width="1" x1="662.0" x2="671.0" y1="169.1" y2="190.6"></line><text class="ch-strong" font-size="12.5" font-weight="400" stroke-width="0" text-anchor="start" x="667.0" y="203.6">first batch</text><line class="s0" stroke-width="1" x1="637.8" x2="624.0" y1="238.1" y2="274.0"></line><text class="ch-strong" font-size="12.5" font-weight="400" stroke-width="0" text-anchor="end" x="628.0" y="287.0">updates 1–10</text><text class="ch-strong" font-size="12.5" font-weight="400" stroke-width="0" text-anchor="end" x="736.0" y="270.6">updates 91–100</text><circle class="s1" cx="280.0" cy="423.4" r="5"></circle><circle class="s1" cx="134.3" cy="437.3" r="5"></circle><circle class="s4" cx="411.6" cy="311.6" r="5"></circle><circle class="s4" cx="447.0" cy="267.4" r="5"></circle><circle class="s4" cx="530.7" cy="221.6" r="5"></circle><rect class="s1" height="9.5" stroke-width="0" width="9.5" x="654.5" y="157.9"></rect><rect class="s1" height="9.5" stroke-width="0" width="9.5" x="635.6" y="226.8"></rect><rect class="s1" height="9.5" stroke-width="0" width="9.5" x="719.7" y="239.8"></rect></svg></div><figcaption><span class="fig-no">Figure 2.</span> A weak base starves RL of mixed groups. Curves: the illustrative formula for G = 8 and G = 32. Dots: measured shares, circles from my model in the main run and squares from Qwen in the control run, coloured by group size. Source: the main run’s and the control run’s saved rollout statistics (<a href="/reference/results/">Results</a>).</figcaption></figure>
-<p>Counting right answers tells the same story. GSPO-A’s updates held about 3 right answers per 128, a solve rate of 2.1–2.8%.  At the 30.2% sampled MATH-500 accuracy of PocketRL’s 7B base, a 128-answer update would hold about 38: <span class="math-inline">\(128 \times 0.302 \approx 38\)</span>.  That is a stand-in, since their training set is different.</p>
+<p>Counting right answers tells the same story. GSPO-A’s updates held about 3 right answers per 128, a solve rate of 2.1–2.8%.  At the 30.2% sampled MATH-500 accuracy of PocketRL’s 7B base, a 128-answer update would hold about <span class="math-inline">\(128 \times 0.302 \approx 39\)</span>.  That is only a stand-in, since their training set is different.</p>
 <p>For 78% of the medium-tier problems, my SFT model got none of 16 tries right, and such problems rarely yield a mixed group.</p>
-<p>Even on a strong base, RL mostly sharpened. In the control run, MATH-500 avg@8 rose 32 points, while reach, a problem solved in any of 9 tries, rose about 12.  All of the new reach came in the first 50 updates.  RL makes a model reliable at what it can already sometimes do.</p>
+<p>Even on a strong base, RL mostly sharpened. In the control run, MATH-500 avg@8 rose 32 points, while reach, the share of problems solved in any of 9 tries, rose about 12.  All of the new reach came in the first 50 updates.  RL makes a model reliable at what it can already sometimes do.</p>
 </section><section class="sec"><div class="kicker">// § 06</div><h2 id="what-i-would-do-differently">What I would do differently<a aria-hidden="true" class="anchor" href="#what-i-would-do-differently">#</a></h2>
 <ol>
-<li><strong>Build the base for the RL I want.</strong> Pretrain with math in the mix, and on more tokens: 2.6B was about a tenth of the compute-optimal amount for 1.2B active parameters.  The control run showed that the base, not the RL code, limited the gain.</li>
-<li><strong>Plan RL from the base’s pass@k, not its greedy score.</strong> After SFT, greedy accuracy on the curriculum’s dev tiers was 0–8.6%, but pass@8 reached 11–17% on the word-problem sets.  With the formula above, that number sizes the group before the run.</li>
-<li><strong>Give SFT the skills the RL tiers need.</strong> My SFT data had no bare arithmetic, by design. The warm-up tier of bare sums was the model’s worst: 0 of 43 at every epoch.  Worse, the curriculum steps easier below a 10% solve rate, so it would have drifted toward that tier.</li>
-<li><strong>Judge routers on the recipe’s own timescale.</strong> In a comparison from the MoE handbook, every router of this recipe starts collapsed; most recover over about 100 steps, while the sign-rule bias router stayed flat.  A 40-step health bar was too early.</li>
-<li><strong>Keep training data in RAM or on local disk from the first run.</strong> On network storage, a reader that opens a file per record is limited by open and close latency, not bandwidth.</li>
+<li><strong>Build the base for the RL I want.</strong> Pretrain with math in the mix, and on more tokens. The 2.6B tokens were about a tenth of the compute-optimal amount for 1.2B active parameters.  The control run showed that the base limited the gain, and the RL code did not.</li>
+<li><strong>Plan RL from the base’s pass@k.</strong> After SFT, greedy accuracy on the word-problem sets was 0–5.7%, but pass@8 reached 12–17% on four of the five (3.0% on MAWPS).  Here pass@8 is the share of problems solved at least once in 8 tries. Inverting <span class="math-inline">\(\text{pass@8} = 1 - (1 - p)^8\)</span> gives <span class="math-inline">\(p\)</span>, and equation (2) then sizes the group before the run.</li>
+<li><strong>Give SFT the skills the RL tiers need.</strong> My SFT data had no bare arithmetic, by design. The warm-up tier of bare sums was the model’s worst, at 0 of 43 at every epoch.  Worse, the curriculum steps easier below a 10% solve rate, so it would have drifted toward that tier.</li>
+<li><strong>Judge routers on the recipe’s own timescale.</strong> In a comparison from the MoE handbook, every router of this recipe starts collapsed. Most recover over about 100 steps, while the sign-rule bias router stayed flat.  A 40-step health bar was too early.</li>
+<li><strong>Keep training data in RAM or on local disk from the first run.</strong> On network storage, a reader that opens a file per record is limited by open and close latency, and bandwidth hardly matters.</li>
 <li><strong>Read the step time over many steps before calling a run healthy.</strong> The stalled baseline’s first samples, 7.3 s per step, looked fine.</li>
-<li><strong>Evaluate with avg@k, more samples per problem and several seeds.</strong> avg@8 found GSPO-A’s gain at p = 0.002 where pass@8 gave p = 0.038.  My GSPO-A against GSPO-B verdict rests on one run per arm.</li>
+<li><strong>Evaluate with avg@k, more samples per problem and several seeds.</strong> The avg@8 score found GSPO-A’s gain at a p-value of 0.002, where pass@8 gave 0.038.  My GSPO-A against GSPO-B verdict rests on one run per arm.</li>
 <li><strong>Treat every third-party default as untrusted.</strong> A model’s <code>generation_config.json</code>, a grader without timeouts and a flag that passes Megatron’s checks each failed only once a run was under way.</li>
 </ol>
 </section><section class="sec"><div class="kicker">// § 07</div><h2 id="whats-next">What’s next<a aria-hidden="true" class="anchor" href="#whats-next">#</a></h2>
 <p>These five come from the open items and backlog rows that the main run and the control run left behind.</p>
 <h3 id="1-a-stronger-base-continued-pretraining-with-math-in-the-mix">1. A stronger base: continued pretraining with math in the mix<a aria-hidden="true" class="anchor" href="#1-a-stronger-base-continued-pretraining-with-math-in-the-mix">#</a></h3>
-<p>The control run points here first: the lever is the base.  The plan is to continue pretraining the saved checkpoint on 10B tokens with math in the mix. At the main run’s measured rate, that is about 14.5 hours on 8×H100:</p>
+<p>The control run points here first, because the lever is the base.  The plan is to continue pretraining the saved checkpoint on 10B tokens with math in the mix. At the main run’s measured rate, that takes about 14.5 hours on 8×H100:</p>
 <div class="math-display">\[t = \frac{D}{\text{throughput}} = \frac{10^{10}\ \text{tokens}}{1.92 \times 10^{5}\ \text{tokens/s}} \approx 5.2 \times 10^{4}\ \text{s} \approx 14.5\ \text{h} \tag{3}\]</div>
-<p>In words: the number of tokens to train on, divided by the tokens per second that pretraining actually sustained on 8×H100.</p>
+<p>where <span class="math-inline">\(t\)</span> is the training time and <span class="math-inline">\(D\)</span> the number of tokens. The throughput is the tokens per second that pretraining actually sustained on 8×H100.</p>
+<p>In words: at the measured pretraining speed, 10B tokens take about 14.5 hours on 8×H100.</p>
 <h3 id="2-batch-invariant-rl-on-8-gpus">2. Batch-invariant RL on 8 GPUs<a aria-hidden="true" class="anchor" href="#2-batch-invariant-rl-on-8-gpus">#</a></h3>
-<p>Raising the clip hid the expert-parallel noise; it did not remove it. Megatron’s batch-invariant mode is the principled fix: batch-invariant kernels and an ordered expert-parallel combine.  It requires FlashAttention 3 or 4, where my stack had 2.7.4, and Megatron’s own warning says it “will significantly affect speed” [8].</p>
+<p>Raising the clip hid the ratio noise without removing it. Megatron’s batch-invariant mode is the principled fix, with batch-invariant kernels and an ordered expert-parallel combine.  Batch-invariant kernels give a sequence the same result whatever else shares its batch. The mode requires FlashAttention 3 or 4, where my stack had 2.7.4, and Megatron’s own warning says it “will significantly affect speed” [8].</p>
 <h3 id="3-rl-at-expert-parallelism-1">3. RL at expert parallelism 1<a aria-hidden="true" class="anchor" href="#3-rl-at-expert-parallelism-1">#</a></h3>
-<p>Memory was not my limit; expert parallelism 8 was a choice.  With the distributed optimizer over 8 GPUs, I estimate the RL state at expert parallelism 1 at <span class="math-inline">\(13.7 + 27.4 + 10.3 \approx 51\)</span> GB per GPU.  Those are the weights, the fp32 gradients and the optimizer’s share. The inference buffer comes on top, and the estimate is unmeasured.</p>
-<p>It would drop the 8-way all-to-all and test whether expert parallelism causes the ratio noise. The control run’s exact ratio on one GPU is partial evidence, since its model is dense.</p>
+<p>Expert parallelism 8 was a choice, and memory did not force it.  With the distributed optimizer over 8 GPUs, I estimate the RL state at expert parallelism 1 at <span class="math-inline">\(13.7 + 27.4 + 10.3 \approx 51\)</span> GB per GPU.  The distributed optimizer shards the optimizer state across the GPUs.</p>
+<p>The three terms are the weights, the fp32 gradients and each GPU’s optimizer share. The inference buffer comes on top, and the estimate is unmeasured. RL at expert parallelism 1 would drop the 8-way all-to-all and test whether expert parallelism causes the ratio noise. The control run’s exact ratio on one GPU is partial evidence, since its model is dense.</p>
 <h3 id="4-cuda-graphs-and-shorter-rl-sequences">4. CUDA graphs and shorter RL sequences<a aria-hidden="true" class="anchor" href="#4-cuda-graphs-and-shorter-rl-sequences">#</a></h3>
 <p>My RL generation ran about 40× slower per GPU than PocketRL’s, with a 6× smaller active model.  Two causes are fixable:</p>
 <ul>
 <li><strong>Padding.</strong> RL rows were padded to 1,536 tokens against about 160 real ones, so about 90% of the routed tokens were padding.  Shorter sequences with a padding mask fix both the waste and the misleading MaxVio.</li>
-<li><strong>No CUDA graphs.</strong> Decoding ran at 68.3 ms per token for a single request.  Megatron refuses full recomputation with CUDA graphs, so my MoE needs a recomputation change first.</li>
+<li><strong>No CUDA graphs.</strong> Decoding ran at 68.3 ms per token for a single request.  Megatron allows full recomputation only with full-iteration CUDA graphs, so my MoE needs a recomputation change first.  Recomputation reruns parts of the forward pass during the backward pass to save memory.</li>
 </ul>
 <h3 id="5-asynchronous-rl">5. Asynchronous RL<a aria-hidden="true" class="anchor" href="#5-asynchronous-rl">#</a></h3>
-<p>My RL loop is synchronous: generating and grading took 57.5% of the logged time, and each step waits for its longest answer.  The longest answer per step had a median of 865 tokens, while the mean answer was 90 tokens.  Asynchronous RL generates and trains at the same time, so it can win back only the time a synchronous step wastes:</p>
+<p>My RL loop is synchronous. Generating and grading took 57.5% of the logged time, and each step waits for its longest answer.  The longest answer per step had a median of 865 tokens, while the mean answer was 90 tokens.  Asynchronous RL generates and trains at the same time, so it can win back only the time a synchronous step wastes:</p>
 <div class="math-display">\[\text{speed-up} \le \frac{1}{1 - x} \tag{4}\]</div>
-<p>In words: if a fraction <span class="math-inline">\(x\)</span> of each synchronous step is wasted waiting, removing all of it gives at most <span class="math-inline">\(1/(1-x)\)</span>. At <span class="math-inline">\(x = 20\%\)</span>, that is 1.25×.</p>
-<p>I measured <span class="math-inline">\(x\)</span> only in part, so the shorter sequences and CUDA graphs come first.  The order: Megatron’s own in-flight rollouts (a config change), then an asynchronous stack with rollout routing replay.  Neither vLLM nor SGLang supports my exact router as it stands, and any routing difference between engine and trainer becomes sampler–learner gap.  Routing replay records the engine’s expert choices and reuses them in training.</p>
-<p><strong>Also on the list:</strong> several seeds per RL arm, a Dr. GRPO arm beside GSPO, difficulty filtering at a larger scale, and rejection-sampling SFT on the model’s own correct answers.</p>
+<p>where <span class="math-inline">\(x\)</span> is the fraction of a synchronous step spent waiting.</p>
+<p>In words: asynchronous RL can at best remove all of that waiting, which gives a speed-up of <span class="math-inline">\(1/(1-x)\)</span>.</p>
+<p>At <span class="math-inline">\(x = 20\%\)</span>, that is 1.25×.</p>
+<p>I measured <span class="math-inline">\(x\)</span> only in part, so the shorter sequences and CUDA graphs come first.  After them come Megatron’s own in-flight rollouts, which need only a config change, and then an asynchronous stack with rollout routing replay.</p>
+<p>Neither vLLM nor SGLang supports my exact router as it stands. Any routing difference between engine and trainer then becomes a sampler–learner gap.  Routing replay records the engine’s expert choices and reuses them in training.</p>
+<p><strong>Also on the list:</strong> several seeds per RL arm, a Dr. GRPO arm beside GSPO, and difficulty filtering at a larger scale. So is rejection-sampling SFT, fine-tuning on the model’s own correct answers.</p>
 </section><section class="sec"><div class="kicker">// § 08</div><h2 id="what-this-project-does-not-show">What this project does not show<a aria-hidden="true" class="anchor" href="#what-this-project-does-not-show">#</a></h2>
 <ul>
 <li><strong>Training luck.</strong> Each RL arm of the main run ran once, and the control run ran once.</li>
@@ -382,7 +393,7 @@ So the next step is a stronger base, pretrained with math in the mix, before any
 </ul>
 </section><section class="sec run"><div class="kicker">// § 09</div><h2 id="run-it-yourself">Run it yourself<a aria-hidden="true" class="anchor" href="#run-it-yourself">#</a></h2>
 <p><strong>Hardware and time.</strong> The first checks run on a laptop’s CPU. The node’s infrastructure checks take about 5 minutes on 8×H100, before its first training run.</p>
-<p><strong>Before any GPU,</strong> check every launch script against Megatron’s parser, cross-flag checks and model config. Then run the unit tests: 541 test functions in 59 files.  Several guards in this post have their own tests, such as the shell-pipe, stall-guard and grader-timeout tests.</p>
+<p><strong>Before any GPU,</strong> check every launch script against Megatron’s parser, cross-flag checks and model config. Then run the unit tests, 541 test functions in 59 files.  Several guards in this post have their own tests, such as the shell-pipe, stall-guard and grader-timeout tests.</p>
 <pre class="code" data-lang="bash"><code>python<span class="w"> </span>-I<span class="w"> </span>code/scripts/megatron/check_flags.py<span class="w"> </span>--validate<span class="w"> </span><span class="s2">"</span><span class="nv">$MEGATRON_PATH</span><span class="s2">"</span>
 .venv/bin/python<span class="w"> </span>-m<span class="w"> </span>unittest<span class="w"> </span>discover<span class="w"> </span>-s<span class="w"> </span>code/tests
 </code></pre>
@@ -401,11 +412,11 @@ grep<span class="w"> </span><span class="s2">"Sampling defaults"</span><span cla
 <p><strong>Code.</strong> <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/megatron/check_flags.py" rel="noopener" target="_blank">code/scripts/megatron/check_flags.py</a>, <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/stall_guard.py" rel="noopener" target="_blank">code/scripts/stall_guard.py</a>, <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/gpu_health_check.py" rel="noopener" target="_blank">code/scripts/gpu_health_check.py</a>, <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/gspo_run_report.py" rel="noopener" target="_blank">code/scripts/gspo_run_report.py</a>, <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/learning_check.py" rel="noopener" target="_blank">code/scripts/learning_check.py</a>, <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/rl/rewards.py" rel="noopener" target="_blank">code/rl/rewards.py</a> (the grader’s guards), <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/tests/test_shell_pipes.py" rel="noopener" target="_blank">code/tests/test_shell_pipes.py</a> and <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/tests/test_score_boxed_guards.py" rel="noopener" target="_blank">code/tests/test_score_boxed_guards.py</a>. The <a href="/guide/">Guide</a> has the commands in order.</p>
 </section><section class="sec takeaways"><div class="kicker">// § 10</div><h2 id="what-to-take-away">What to take away<a aria-hidden="true" class="anchor" href="#what-to-take-away">#</a></h2>
 <ul>
-<li>Rehearse on the smallest hardware that runs the real code path. Then list what it cannot show, and the full-scale check for each item.</li>
-<li>The failures that hurt most are silent: make every run fail loudly at start-up, guard against silence, and read real outputs.</li>
-<li>The same weights do not always give the same numbers; measure your noise floor before you read a gain.</li>
-<li>With Adam, a small loss coefficient is not a small effect when the main gradient vanishes.</li>
-<li>RL needs a base that already finds the answer sometimes: check <span class="math-inline">\(1-(1-p)^G-p^G\)</span> before you plan the run.</li>
+<li><strong>Rehearse on the smallest hardware that runs the real code path.</strong> Then list what it cannot show, and the full-scale check for each item.</li>
+<li><strong>The failures that hurt most are silent.</strong> Make every run fail loudly at start-up, guard against silence, and read real outputs.</li>
+<li><strong>The same weights do not always give the same numbers.</strong> Measure your noise floor before you read a gain.</li>
+<li><strong>With Adam, a small loss coefficient is not a small effect</strong> when the main gradient vanishes.</li>
+<li><strong>RL needs a base that already finds the answer sometimes.</strong> Check <span class="math-inline">\(1-(1-p)^G-p^G\)</span> before you plan the run.</li>
 </ul>
 </section><section class="sec references"><h2 id="references">References<a aria-hidden="true" class="anchor" href="#references">#</a></h2>
 <ol>
