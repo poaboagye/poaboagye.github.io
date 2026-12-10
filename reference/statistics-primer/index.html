@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Statistics primer · Prince Osei Aboagye</title>
-<meta name="description" content="The tests in code/rl/stats.py and code/scripts/analyze_control.py, in plain words: each one&#39;s exact formula as the code computes it, a tiny illustrative example, when to use it, and where the project used it.">
+<meta name="description" content="The tests in code/rl/stats.py and code/scripts/analyze_control.py, explained in plain words. Each gets its exact formula as the code computes it, when to use it, and where the project used it. Most also get a tiny illustrative example.">
 <meta name="author" content="Prince Osei Aboagye">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Statistics primer">
-<meta property="og:description" content="The tests in code/rl/stats.py and code/scripts/analyze_control.py, in plain words: each one&#39;s exact formula as the code computes it, a tiny illustrative example, when to use it, and where the project used it.">
+<meta property="og:description" content="The tests in code/rl/stats.py and code/scripts/analyze_control.py, explained in plain words. Each gets its exact formula as the code computes it, when to use it, and where the project used it. Most also get a tiny illustrative example.">
 <meta property="og:url" content="https://poaboagye.github.io/reference/statistics-primer/">
 <meta name="twitter:card" content="summary">
 <link rel="alternate" type="application/rss+xml" title="Prince Osei Aboagye" href="/feed.xml">
@@ -50,14 +50,12 @@ document.documentElement.setAttribute('data-theme',t)})();
     <article class="article doc-article">
       <div class="post-kicker"><span class="sq" aria-hidden="true"></span>Reference</div>
       <h1 class="doc-title">Statistics primer</h1>
-      <p class="doc-sum">The tests in code/rl/stats.py and code/scripts/analyze_control.py, in plain words: each one&#39;s exact formula as the code computes it, a tiny illustrative example, when to use it, and where the project used it.</p>
+      <p class="doc-sum">The tests in code/rl/stats.py and code/scripts/analyze_control.py, explained in plain words. Each gets its exact formula as the code computes it, when to use it, and where the project used it. Most also get a tiny illustrative example.</p>
       <nav class="onpage" aria-label="On this page"><span class="toc-label">On this page</span>
         <a href="#which-test-for-which-question">Which test for which question</a><a href="#1-the-paired-difference">1. The paired difference</a><a href="#2-the-sign-flip-permutation-test">2. The sign-flip permutation test</a><a href="#3-the-bootstrap-percentile-interval">3. The bootstrap percentile interval</a><a href="#4-mcnemars-exact-test">4. McNemar’s exact test</a><a href="#5-welchs-t">5. Welch’s t</a><a href="#6-the-least-squares-slope">6. The least-squares slope</a><a href="#7-combining-test-sets">7. Combining test sets</a><a href="#8-the-wilson-interval">8. The Wilson interval</a><a href="#reading-a-result">Reading a result</a></nav>
-      <section class="sec intro"><p>Every p-value and interval on this site comes from two files: <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/rl/stats.py" rel="noopener" target="_blank"><code>code/rl/stats.py</code></a> and
-<a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/analyze_control.py" rel="noopener" target="_blank"><code>code/scripts/analyze_control.py</code></a>. Both are torch-free and run with a plain Python 3.
-This page gives each test’s exact formula, as the code computes it, with a tiny worked example.</p>
-<p>The worked examples are <strong>illustrative</strong>: made-up numbers, run through the project’s own functions. The “In the project” lines
-give real results.</p>
+      <section class="sec intro"><p>The tests on this site are the ones in two files, <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/rl/stats.py" rel="noopener" target="_blank"><code>code/rl/stats.py</code></a> and <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/analyze_control.py" rel="noopener" target="_blank"><code>code/scripts/analyze_control.py</code></a>. The main run’s p-values came from earlier scripts that compute the same tests. Neither file needs PyTorch, so both run with a plain Python 3.
+This page gives each test’s exact formula, as the code computes it, and most get a tiny worked example.</p>
+<p>The worked examples are <strong>illustrative</strong>. They use made-up numbers, run through the project’s own functions. The “In the project” lines give real results.</p>
 </section><section class="sec"><div class="kicker">// § 01</div><h2 id="which-test-for-which-question">Which test for which question<a aria-hidden="true" class="anchor" href="#which-test-for-which-question">#</a></h2>
 <div class="table-wrap"><table>
 <thead>
@@ -74,7 +72,7 @@ give real results.</p>
 <td>1</td>
 </tr>
 <tr>
-<td>Is that change bigger than chance, without assuming a distribution?</td>
+<td>Is that change bigger than chance, without assuming normality?</td>
 <td>Sign-flip permutation test</td>
 <td>2</td>
 </tr>
@@ -110,22 +108,20 @@ give real results.</p>
 </tr>
 </tbody>
 </table></div>
-<p><strong>Why paired.</strong> Before and after are evaluated on the same problems. Each problem then serves as its own control, which removes
-the large spread in difficulty between problems from the comparison.</p>
+<p><strong>Why paired.</strong> Before and after are evaluated on the same problems. A <strong>paired comparison</strong> uses each problem as its own control. That cancels out the large spread in difficulty between problems.</p>
 </section><section class="sec"><div class="kicker">// § 02</div><h2 id="1-the-paired-difference">1. The paired difference<a aria-hidden="true" class="anchor" href="#1-the-paired-difference">#</a></h2>
 <p>For each problem, take the score after minus the score before:</p>
-<div class="math-display">\[d_p = y_p^{\text{after}} - y_p^{\text{before}}, \qquad \bar{d} = \frac{1}{n}\sum_{p=1}^{n} d_p \tag{1}\]</div>
-<p>Here <span class="math-inline">\(y_p\)</span> is problem <span class="math-inline">\(p\)</span>’s score (for avg@8, its share of 8 samples right) and <span class="math-inline">\(n\)</span> is the number of problems.</p>
-<p>In words: the mean, over problems, of how much each problem’s score changed.</p>
-<div class="math-display">\[s_d = \sqrt{\frac{1}{n - 1}\sum_{p=1}^{n}\left(d_p - \bar{d}\right)^2}, \qquad \mathrm{SE} = \frac{s_d}{\sqrt{n}}, \qquad t = \frac{\bar{d}}{\mathrm{SE}} \tag{2}\]</div>
-<p>Here <span class="math-inline">\(s_d\)</span> is the sample standard deviation of the differences.</p>
-<p>In words: the standard error is the spread of the per-problem changes shrunk by the square root of the number of problems, and <span class="math-inline">\(t\)</span>
-says how many standard errors the mean change is from zero.</p>
-<div class="math-display">\[\bar{d} \pm t_{0.975,\,n-1}\,\mathrm{SE} \tag{3}\]</div>
-<p>Here <span class="math-inline">\(t_{0.975,\,n-1}\)</span> is the 97.5% quantile of Student’s <span class="math-inline">\(t\)</span> with <span class="math-inline">\(n - 1\)</span> degrees of freedom. The code approximates it by a
-Cornish–Fisher expansion, with an error below 1e-3 for 10 or more degrees of freedom.</p>
+<div class="math-display">\[d_i = a_i^{\text{after}} - a_i^{\text{before}}, \qquad \bar{d} = \frac{1}{N}\sum_{i=1}^{N} d_i \tag{1}\]</div>
+<p>Here <span class="math-inline">\(a_i\)</span> is problem <span class="math-inline">\(i\)</span>’s score (for avg@8, its share of 8 samples right), <span class="math-inline">\(d_i\)</span> its change and <span class="math-inline">\(N\)</span> the number of problems.</p>
+<p>In words: <span class="math-inline">\(\bar{d}\)</span> is the mean, over problems, of how much each problem’s score changed.</p>
+<div class="math-display">\[s_d = \sqrt{\frac{1}{N - 1}\sum_{i=1}^{N}\left(d_i - \bar{d}\right)^2}, \qquad \mathrm{SE}(\bar{d}) = \frac{s_d}{\sqrt{N}}, \qquad t = \frac{\bar{d}}{\mathrm{SE}(\bar{d})} \tag{2}\]</div>
+<p>Here <span class="math-inline">\(s_d\)</span> is the sample standard deviation of the differences. The <strong>standard error</strong> <span class="math-inline">\(\mathrm{SE}(\bar{d})\)</span> is the estimated standard deviation of <span class="math-inline">\(\bar{d}\)</span> over repeated draws of problems and their samples. The <strong>t statistic</strong> divides an estimate by its standard error.</p>
+<p>In words: the standard error is the spread of the changes divided by <span class="math-inline">\(\sqrt{N}\)</span>, and <span class="math-inline">\(t\)</span> is the mean change measured in standard errors.</p>
+<p>A <strong>95% confidence interval</strong> comes from a procedure that covers the true value in 95% of repeated experiments. For a mean, the usual one is the <span class="math-inline">\(t\)</span>-interval:</p>
+<div class="math-display">\[\bar{d} \pm t_{0.975,\,N-1}\,\mathrm{SE}(\bar{d}) \tag{3}\]</div>
+<p>Here <span class="math-inline">\(t_{0.975,\,N-1}\)</span> is the 97.5% quantile of Student’s <span class="math-inline">\(t\)</span> distribution with <span class="math-inline">\(N - 1\)</span> degrees of freedom. The code approximates it with a Cornish–Fisher expansion, a series in powers of <span class="math-inline">\(1/(N-1)\)</span> around the normal quantile 1.96. Its error is below 1e-3 for 10 or more degrees of freedom.</p>
 <p>In words: the 95% <span class="math-inline">\(t\)</span>-interval is the mean change plus or minus about two standard errors.</p>
-<p><strong>Worked example (illustrative).</strong> Six problems, each scored by its share of 8 samples right:</p>
+<p><strong>Worked example (illustrative).</strong> Take six problems, each scored by its share of 8 samples right:</p>
 <div class="table-wrap"><table>
 <thead>
 <tr>
@@ -158,7 +154,7 @@ Cornish–Fisher expansion, with an error below 1e-3 for 10 or more degrees of f
 <td>5/8</td>
 </tr>
 <tr>
-<td><span class="math-inline">\(d_p\)</span></td>
+<td><span class="math-inline">\(d_i\)</span></td>
 <td>+0.250</td>
 <td>+0.125</td>
 <td>0</td>
@@ -168,109 +164,82 @@ Cornish–Fisher expansion, with an error below 1e-3 for 10 or more degrees of f
 </tr>
 </tbody>
 </table></div>
-<p>The mean change is <span class="math-inline">\(\bar{d} = 0.75/6 = 0.125\)</span>, or +12.5 points. The spread is <span class="math-inline">\(s_d = 0.177\)</span>, so <span class="math-inline">\(\mathrm{SE} = 0.177/\sqrt{6} = 0.072\)</span>
-and <span class="math-inline">\(t = 1.73\)</span>.
-The code’s quantile for 5 degrees of freedom is 2.568, so the <span class="math-inline">\(t\)</span>-interval is <span class="math-inline">\([-0.060, +0.310]\)</span>: it includes 0.</p>
-<p><strong>When to use it.</strong> Two evaluations of the same problems, with a score per problem. The <span class="math-inline">\(t\)</span>-interval leans on the mean being close
-to normal, which holds better as <span class="math-inline">\(n\)</span> grows.</p>
-<p><strong>In the project.</strong> The control run’s MATH-500 avg@8 went from 21.77% to 53.95% at update 100: +32.17 points, SE 1.41, <span class="math-inline">\(t\)</span> 22.9,
-over 500 problems.</p>
+<p>The mean change is <span class="math-inline">\(\bar{d} = 0.75/6 = 0.125\)</span>, or +12.5 points. The spread is <span class="math-inline">\(s_d = 0.177\)</span>, so <span class="math-inline">\(\mathrm{SE}(\bar{d}) = 0.177/\sqrt{6} = 0.072\)</span> and <span class="math-inline">\(t = 1.73\)</span>.
+With 5 degrees of freedom the code’s quantile is 2.568, close to the exact 2.571, so the <span class="math-inline">\(t\)</span>-interval is <span class="math-inline">\([-0.060, +0.310]\)</span>. That interval includes 0.</p>
+<p><strong>When to use it.</strong> It fits any two evaluations of the same problems that give each problem a score. The <span class="math-inline">\(t\)</span>-interval relies on the sampling distribution of <span class="math-inline">\(\bar{d}\)</span> being close to normal. That holds better as <span class="math-inline">\(N\)</span> grows, by the central limit theorem.</p>
+<p><strong>In the project.</strong> On the control run, MATH-500 avg@8 rose from 21.77% for the base model to 53.95% at update 100. Over 500 problems, that is +32.17 points, with SE 1.41 and <span class="math-inline">\(t\)</span> 22.9.</p>
 </section><section class="sec"><div class="kicker">// § 03</div><h2 id="2-the-sign-flip-permutation-test">2. The sign-flip permutation test<a aria-hidden="true" class="anchor" href="#2-the-sign-flip-permutation-test">#</a></h2>
-<p>If training changed nothing, each problem’s difference would be as likely to be positive as negative. So flip each sign at random,
-many times, and see how often the flipped sum is as extreme as the real one:</p>
-<div class="math-display">\[p = \frac{h + 1}{F + 1}, \qquad h = \#\Big\{f \le F : \Big|\sum_{p} \sigma_{f,p}\, d_p\Big| \ge \Big|\sum_{p} d_p\Big|\Big\} \tag{4}\]</div>
-<p>Here <span class="math-inline">\(F\)</span> is the number of random flips (20,000, seed 0), <span class="math-inline">\(\sigma_{f,p}\)</span> is <span class="math-inline">\(+1\)</span> or <span class="math-inline">\(-1\)</span> with probability 1/2 each, and the sums run
-over the nonzero differences only.
+<p>A <strong>p-value</strong> is the probability, if there were no real effect, of a result at least as extreme as the one observed. The <strong>sign-flip test</strong> is a two-sided permutation test that estimates it for paired differences.</p>
+<p>If training changed nothing, each problem’s difference would be as likely to be positive as negative. So flip each sign at random, many times, and count how often the flipped sum is as extreme as the real one:</p>
+<div class="math-display">\[p = \frac{h + 1}{F + 1}, \qquad h = \#\Big\{f \le F : \Big|\sum_{i} \varepsilon_{f,i}\, d_i\Big| \ge \Big|\sum_{i} d_i\Big|\Big\} \tag{4}\]</div>
+<p>Here flip <span class="math-inline">\(f\)</span> is one of <span class="math-inline">\(F\)</span> random sign patterns (20,000, seed 0), and <span class="math-inline">\(h\)</span> counts those whose absolute sum reaches the observed one. Each sign <span class="math-inline">\(\varepsilon_{f,i}\)</span> is <span class="math-inline">\(+1\)</span> or <span class="math-inline">\(-1\)</span> with probability 1/2 each, and the sums run over the nonzero differences only.
 A zero difference cannot change a sum, so it is left out. The smallest possible p is <span class="math-inline">\(1/(F+1) = 1/20{,}001\)</span>, about 0.00005.</p>
-<p>In words: the p-value is the share of random sign flips, counting the observed signs as one of them, whose total is at least as
-large as the observed total.</p>
-<p><strong>Worked example (illustrative).</strong> Take the five nonzero differences above, in eighths: +2, +1, +3, −1, +1. Their sum is 6. Of the
-<span class="math-inline">\(2^5 = 32\)</span> sign patterns, 8 give a total of at least 6 in size, so the exact p is <span class="math-inline">\(8/32 = 0.25\)</span>.
+<p>In words: <span class="math-inline">\(p\)</span> is the share of sign patterns, the observed one included, whose total is at least as extreme as the observed total.</p>
+<p><strong>Worked example (illustrative).</strong> The five nonzero differences above, in eighths, are +2, +1, +3, −1 and +1, which sum to 6. Of the <span class="math-inline">\(2^5 = 32\)</span> sign patterns, 8 give a total of at least 6 in size, so the exact p is <span class="math-inline">\(8/32 = 0.25\)</span>.
 The code’s 20,000 random flips give 0.2498.</p>
-<p><strong>When to use it.</strong> Paired differences, with no assumption about their distribution. It suits small samples and lumpy scores such
-as avg@8, which moves in steps of 1/8.</p>
-<p><strong>In the project.</strong> GSPO-A against SFT on the main run’s six test sets: avg@8 +0.58 points, sign-flip p = 0.002.
+<p><strong>When to use it.</strong> It works on paired differences and needs no normality assumption. It assumes only that, with no effect, each difference’s sign is a coin flip. It suits small samples and lumpy scores such as avg@8, which moves in steps of 1/8.</p>
+<p><strong>In the project.</strong> On the main run’s six test sets, GSPO-A’s avg@8 was +0.58 points above SFT’s, with sign-flip p = 0.002.
 The control run’s MATH-500 gains report p = 0.00005, the smallest value 20,000 flips can give.</p>
 </section><section class="sec"><div class="kicker">// § 04</div><h2 id="3-the-bootstrap-percentile-interval">3. The bootstrap percentile interval<a aria-hidden="true" class="anchor" href="#3-the-bootstrap-percentile-interval">#</a></h2>
-<p>Resample the problems with replacement, recompute the mean change each time, and read the interval off the sorted means:</p>
+<p>The <strong>bootstrap</strong> approximates an estimate’s sampling distribution by resampling the observed data with replacement. For the <strong>percentile interval</strong>, resample the problems, recompute the mean change each time, and read the interval off the sorted means:</p>
 <div class="math-display">\[\left[\ \bar{d}^{*}_{(\lfloor 0.025R \rfloor + 1)},\ \ \bar{d}^{*}_{(\lfloor 0.975R \rfloor)}\ \right] \tag{5}\]</div>
-<p>Here <span class="math-inline">\(\bar{d}^{*}_{(j)}\)</span> is the <span class="math-inline">\(j\)</span>-th smallest of <span class="math-inline">\(R\)</span> resampled means, each the mean of <span class="math-inline">\(n\)</span> differences drawn with replacement.
-With <span class="math-inline">\(R = 10{,}000\)</span> and seed 0, the code reads the 251st and the 9,750th values.</p>
+<p>Here <span class="math-inline">\(\bar{d}^{*}_{(r)}\)</span> is the <span class="math-inline">\(r\)</span>-th smallest of <span class="math-inline">\(R\)</span> resampled means, and <span class="math-inline">\(\lfloor\cdot\rfloor\)</span> rounds down to a whole number. Each resampled mean averages <span class="math-inline">\(N\)</span> differences drawn with replacement. With <span class="math-inline">\(R = 10{,}000\)</span> and seed 0, the code reads the 251st and the 9,750th values.</p>
 <p>In words: the 95% interval runs from the 2.5th to the 97.5th percentile of the mean change over many resampled sets of problems.</p>
-<p><strong>Worked example (illustrative).</strong> For the six differences of section 1, the bootstrap interval is <span class="math-inline">\([0.000, +0.250]\)</span>, or 0 to +25
-points.
-With six problems it is lumpy: a resampled mean can only take a few values, and it cannot reach past the observed extremes.</p>
-<p><strong>When to use it.</strong> An interval with no normality assumption. It covers evaluation noise, the choice of problems, but not the
-randomness of training itself.
-When items share a cluster, such as conversations with the same first prompt, <code>cluster_paired_ci</code> resamples whole clusters instead,
-because resampling the items one by one understates the uncertainty.</p>
-<p><strong>In the project.</strong> Control run, MATH-500 avg@8 at update 100: <span class="math-inline">\([+29.45, +35.00]\)</span> points. On the laptop, Run 3b’s final-answer
-gain: <span class="math-inline">\([+2.44, +6.50]\)</span>.</p>
+<p><strong>Worked example (illustrative).</strong> For the six differences of section 1, the bootstrap interval is <span class="math-inline">\([0.000, +0.250]\)</span>, or 0 to +25 points.
+With six problems it is lumpy. A resampled mean can take only a few values, and it cannot reach past the observed extremes.</p>
+<p><strong>When to use it.</strong> It gives an interval without assuming normality. The interval covers evaluation noise, meaning which problems and which samples were drawn. It does not cover the randomness of training itself.</p>
+<p>When items share a cluster, such as conversations with the same first prompt, <code>cluster_paired_ci</code> resamples whole clusters instead. Resampling such items one by one understates the uncertainty.</p>
+<p><strong>In the project.</strong> On the control run, the interval for MATH-500 avg@8 at update 100 is <span class="math-inline">\([+29.45, +35.00]\)</span> points. For Run 3b’s final-answer gain on the laptop, it is <span class="math-inline">\([+2.44, +6.50]\)</span>.</p>
 </section><section class="sec"><div class="kicker">// § 05</div><h2 id="4-mcnemars-exact-test">4. McNemar’s exact test<a aria-hidden="true" class="anchor" href="#4-mcnemars-exact-test">#</a></h2>
-<p>For a yes/no outcome per problem, only the problems that changed carry information. Under no effect, each change is equally
-likely to go either way:</p>
-<div class="math-display">\[p = \min\left(1,\ \frac{2}{2^{\,n}}\sum_{i=0}^{k}\binom{n}{i}\right), \qquad n = b + c, \quad k = \min(b, c) \tag{6}\]</div>
-<p>Here <span class="math-inline">\(b\)</span> counts the problems that went wrong → right, <span class="math-inline">\(c\)</span> those that went right → wrong, and <span class="math-inline">\(p = 1\)</span> when <span class="math-inline">\(n = 0\)</span>.</p>
-<p>In words: the two-sided chance of a split at least this lopsided, if each changed problem had gone up or down by a coin flip.</p>
-<p><strong>Worked example (illustrative).</strong> Nine problems went wrong → right and two went right → wrong, so <span class="math-inline">\(n = 11\)</span> and <span class="math-inline">\(k = 2\)</span>. The tail is
-<span class="math-inline">\(\binom{11}{0} + \binom{11}{1} + \binom{11}{2} = 1 + 11 + 55 = 67\)</span>, and <span class="math-inline">\(p = 2 \times 67/2{,}048 = 0.065\)</span>.</p>
-<p><strong>When to use it.</strong> Greedy correctness or pass@8 on the same problems before and after. The problems that stayed right or stayed
-wrong drop out.</p>
-<p><strong>In the project.</strong> SVAMP pass@8, SFT → GSPO-A: 33 up and 12 down, p = 0.0025.
-Control run, MATH-500 greedy, base → update 100: 194 up and 18 down, p = 1.86e-38.</p>
+<p><strong>McNemar’s exact test</strong> compares paired yes/no outcomes, such as greedy right or wrong before and after. Only the problems that changed carry information. Under no effect, each change is equally likely to go either way:</p>
+<div class="math-display">\[p = \min\left(1,\ \frac{2}{2^{\,m}}\sum_{j=0}^{\min(b,\,c)}\binom{m}{j}\right), \qquad m = b + c \tag{6}\]</div>
+<p>Here <span class="math-inline">\(b\)</span> counts the problems that went wrong → right, <span class="math-inline">\(c\)</span> those that went right → wrong, and <span class="math-inline">\(m\)</span> those that changed. With no effect and <span class="math-inline">\(m\)</span> fixed, <span class="math-inline">\(b\)</span> follows a binomial distribution with <span class="math-inline">\(m\)</span> trials and chance 1/2. The binomial coefficient <span class="math-inline">\(\binom{m}{j}\)</span> counts the ways to pick <span class="math-inline">\(j\)</span> of them, and <span class="math-inline">\(p = 1\)</span> when <span class="math-inline">\(m = 0\)</span>.</p>
+<p>In words: <span class="math-inline">\(p\)</span> is the two-sided chance of a split at least this lopsided if each change were a coin flip.</p>
+<p><strong>Worked example (illustrative).</strong> Nine problems went wrong → right and two went right → wrong, so <span class="math-inline">\(m = 11\)</span> and <span class="math-inline">\(\min(b, c) = 2\)</span>. The tail is <span class="math-inline">\(\binom{11}{0} + \binom{11}{1} + \binom{11}{2} = 1 + 11 + 55 = 67\)</span>, and <span class="math-inline">\(p = 2 \times 67/2{,}048 = 0.065\)</span>.</p>
+<p><strong>When to use it.</strong> It fits greedy correctness, or pass@8 (at least one of 8 samples right), on the same problems before and after. Problems that stayed right or stayed wrong drop out.</p>
+<p><strong>In the project.</strong> From SFT to GSPO-A, SVAMP pass@8 had 33 problems go up and 12 go down, giving p = 0.0025.
+From the control run’s base model to update 100, MATH-500 greedy had 194 up and 18 down, giving p = 1.86e-38.</p>
 </section><section class="sec"><div class="kicker">// § 06</div><h2 id="5-welchs-t">5. Welch’s t<a aria-hidden="true" class="anchor" href="#5-welchs-t">#</a></h2>
-<p>Two independent groups of values, such as the per-update solve rates of the first and second halves of training:</p>
-<div class="math-display">\[\Delta = \bar{y}_b - \bar{y}_a, \qquad v_a = \frac{s_a^2}{n_a}, \quad v_b = \frac{s_b^2}{n_b}, \qquad t = \frac{\Delta}{\sqrt{v_a + v_b}} \tag{7}\]</div>
-<p>In words: the difference of the two means, divided by the standard error of that difference, with no assumption that the two
-groups are equally noisy.</p>
-<div class="math-display">\[\nu = \frac{\left(v_a + v_b\right)^2}{\dfrac{v_a^2}{n_a - 1} + \dfrac{v_b^2}{n_b - 1}} \tag{8}\]</div>
-<p>Here <span class="math-inline">\(\bar{y}_a\)</span>, <span class="math-inline">\(s_a^2\)</span> and <span class="math-inline">\(n_a\)</span> are the first group’s mean, sample variance and size, and likewise for <span class="math-inline">\(b\)</span>.</p>
-<p>In words: the Welch–Satterthwaite degrees of freedom, which fall below <span class="math-inline">\(n_a + n_b - 2\)</span> when the two groups differ in spread or size.</p>
-<p><strong>Worked example (illustrative).</strong> First block <span class="math-inline">\(a = (0.20, 0.25, 0.22, 0.27)\)</span>, second block <span class="math-inline">\(b = (0.30, 0.35, 0.28, 0.33)\)</span>. Then
-<span class="math-inline">\(\Delta = 0.08\)</span>, the standard error is 0.022, <span class="math-inline">\(t = 3.64\)</span> and <span class="math-inline">\(\nu = 6.0\)</span>: equal spreads and sizes give <span class="math-inline">\(n_a + n_b - 2\)</span>.</p>
-<p><strong>When to use it.</strong> Unpaired samples. In GSPO, each step draws fresh problems from the same pool, so the steps are independent
-samples.</p>
-<p><strong>In the project.</strong> The control run’s solve rate rose from 29.27% over updates 1–50 to 48.59% over 51–100: Welch <span class="math-inline">\(t\)</span> 11.95, with
-97.4 degrees of freedom.
-GSPO-A’s halves gave <span class="math-inline">\(t\)</span> 1.68, suggestive but not significant.</p>
+<p><strong>Welch’s t-test</strong> compares the means of two independent groups of values without assuming equal variances. A typical pair is the per-update solve rates of the first and second halves of training:</p>
+<div class="math-display">\[v_1 = \frac{s_1^2}{n_1}, \quad v_2 = \frac{s_2^2}{n_2}, \qquad t = \frac{\bar{y}_2 - \bar{y}_1}{\sqrt{v_1 + v_2}} \tag{7}\]</div>
+<p>Here <span class="math-inline">\(\bar{y}_1\)</span>, <span class="math-inline">\(s_1^2\)</span> and <span class="math-inline">\(n_1\)</span> are the first group’s mean, sample variance and size, and likewise for group 2. The terms <span class="math-inline">\(v_1\)</span> and <span class="math-inline">\(v_2\)</span> are the squared standard errors of the two means.</p>
+<p>In words: <span class="math-inline">\(t\)</span> is the difference of the two means divided by its standard error, without assuming the groups are equally noisy.</p>
+<div class="math-display">\[\nu = \frac{\left(v_1 + v_2\right)^2}{\dfrac{v_1^2}{n_1 - 1} + \dfrac{v_2^2}{n_2 - 1}} \tag{8}\]</div>
+<p>Here <span class="math-inline">\(\nu\)</span> is the degrees of freedom of the Student’s <span class="math-inline">\(t\)</span> distribution that <span class="math-inline">\(t\)</span> is compared with.</p>
+<p>In words: these Welch–Satterthwaite degrees of freedom never exceed <span class="math-inline">\(n_1 + n_2 - 2\)</span>, which they reach when the groups have equal spreads and sizes.</p>
+<p><strong>Worked example (illustrative).</strong> Take a first block of <span class="math-inline">\((0.20, 0.25, 0.22, 0.27)\)</span> and a second block of <span class="math-inline">\((0.30, 0.35, 0.28, 0.33)\)</span>. Then <span class="math-inline">\(\bar{y}_2 - \bar{y}_1 = 0.08\)</span>, the standard error is 0.022, <span class="math-inline">\(t = 3.64\)</span> and <span class="math-inline">\(\nu = 6.0\)</span>. The two blocks have equal spreads and sizes, which gives <span class="math-inline">\(\nu = n_1 + n_2 - 2\)</span>.</p>
+<p><strong>When to use it.</strong> It is for unpaired samples. In GSPO, each step draws fresh problems from the same pool, so the steps are independent samples.</p>
+<p><strong>In the project.</strong> The control run’s solve rate rose from 29.27% over updates 1–50 to 48.59% over 51–100. Welch’s <span class="math-inline">\(t\)</span> was 11.95, with 97.4 degrees of freedom.
+GSPO-A’s halves gave <span class="math-inline">\(t\)</span> 1.68, a suggestive result short of significance.</p>
 </section><section class="sec"><div class="kicker">// § 07</div><h2 id="6-the-least-squares-slope">6. The least-squares slope<a aria-hidden="true" class="anchor" href="#6-the-least-squares-slope">#</a></h2>
-<p>Fit a straight line to a metric against the update number:</p>
+<p>The <strong>least-squares slope</strong> is the slope of the straight line that minimizes the sum of squared vertical distances to the points. Here the line fits a metric against the update number:</p>
 <div class="math-display">\[\hat{\beta} = \frac{\sum_{u}\left(x_u - \bar{x}\right)\left(y_u - \bar{y}\right)}{S_{xx}}, \qquad S_{xx} = \sum_{u}\left(x_u - \bar{x}\right)^2 \tag{9}\]</div>
+<p>Here <span class="math-inline">\(x_u\)</span> is the update number, <span class="math-inline">\(y_u\)</span> the metric at that update, and a bar marks a mean over all updates.</p>
 <p>In words: the slope is the change in the metric per update that best fits the points.</p>
-<div class="math-display">\[\mathrm{SE}\left(\hat{\beta}\right) = \sqrt{\frac{\sum_u\left(y_u - \bar{y} - \hat{\beta}\left(x_u - \bar{x}\right)\right)^2}{(n - 2)\, S_{xx}}}, \qquad t = \frac{\hat{\beta}}{\mathrm{SE}\left(\hat{\beta}\right)} \tag{10}\]</div>
-<p>Here <span class="math-inline">\(x_u\)</span> is the update number, <span class="math-inline">\(y_u\)</span> the metric at that update, and <span class="math-inline">\(n\)</span> the number of updates (at least 3).</p>
-<p>In words: the slope’s standard error comes from how far the points sit from the line, with two degrees of freedom spent on the
-line itself.</p>
-<p><strong>Worked example (illustrative).</strong> Updates 1–5 with solve rates 0.20, 0.22, 0.25, 0.24 and 0.29. The slope is 0.02, or 2 points per
-update, with a standard error of 0.0045 and <span class="math-inline">\(t = 4.47\)</span>.</p>
-<p><strong>When to use it.</strong> To ask whether a metric trends over training, using every update instead of two blocks. It assumes a straight
-line and independent scatter around it.</p>
+<div class="math-display">\[\mathrm{SE}\left(\hat{\beta}\right) = \sqrt{\frac{\sum_u\left(y_u - \bar{y} - \hat{\beta}\left(x_u - \bar{x}\right)\right)^2}{(U - 2)\, S_{xx}}}, \qquad t = \frac{\hat{\beta}}{\mathrm{SE}\left(\hat{\beta}\right)} \tag{10}\]</div>
+<p>Here <span class="math-inline">\(U\)</span> is the number of updates (at least 3), and the numerator sums the squared residuals, each point’s vertical distance from the line.</p>
+<p>In words: the slope’s standard error grows with the points’ scatter around the line, and the line itself uses two degrees of freedom.</p>
+<p><strong>Worked example (illustrative).</strong> Take updates 1–5 with solve rates 0.20, 0.22, 0.25, 0.24 and 0.29. The slope is 0.02, or 2 points per update, with a standard error of 0.0045 and <span class="math-inline">\(t = 4.47\)</span>.</p>
+<p><strong>When to use it.</strong> It asks whether a metric trends over training, using every update instead of two blocks. It assumes a straight line and independent scatter around it.</p>
 <p><strong>In the project.</strong> The control run’s solve rate rose +0.361 points per update (SE 0.024, <span class="math-inline">\(t\)</span> 14.81, 100 updates).</p>
 </section><section class="sec"><div class="kicker">// § 08</div><h2 id="7-combining-test-sets">7. Combining test sets<a aria-hidden="true" class="anchor" href="#7-combining-test-sets">#</a></h2>
-<p>Each test set gives its own paired difference and standard error. The sets hold different problems, so their errors are
-independent, and a weighted mean combines them:</p>
+<p>Each test set gives its own paired difference and standard error. The sets hold different problems, so their errors are independent. A <strong>weighted mean</strong> of the per-set differences combines them:</p>
 <div class="math-display">\[\Delta = \sum_{s} w_s \Delta_s, \qquad \mathrm{SE}(\Delta) = \sqrt{\sum_{s}\left(w_s\,\mathrm{SE}_s\right)^2} \tag{11}\]</div>
-<p>Here <span class="math-inline">\(\Delta_s\)</span> and <span class="math-inline">\(\mathrm{SE}_s\)</span> are set <span class="math-inline">\(s\)</span>’s difference and standard error. PocketRL’s six-set mean uses <span class="math-inline">\(w_s = 1/6\)</span>; the pooled
-mean uses <span class="math-inline">\(w_s = n_s/n\)</span>, each set’s share of all problems.</p>
-<p>In words: the combined change is a weighted mean of the per-set changes, and its error adds the per-set errors in quadrature.</p>
-<p><strong>Example (from the control run).</strong> The six per-set standard errors were 1.41, 2.17, 1.35, 4.22, 1.24 and 0.89 points. With
-<span class="math-inline">\(w_s = 1/6\)</span> they combine to 0.89, so the six-set gain of +13.54 points has <span class="math-inline">\(t\)</span> = 15.2.</p>
+<p>Here <span class="math-inline">\(\Delta_s\)</span> and <span class="math-inline">\(\mathrm{SE}_s\)</span> are set <span class="math-inline">\(s\)</span>’s difference and standard error, and <span class="math-inline">\(w_s\)</span> is its weight. PocketRL’s six-set mean uses <span class="math-inline">\(w_s = 1/6\)</span>. The pooled mean uses <span class="math-inline">\(w_s = N_s/N\)</span>, where set <span class="math-inline">\(s\)</span> holds <span class="math-inline">\(N_s\)</span> of the <span class="math-inline">\(N\)</span> problems.</p>
+<p>In words: the combined change is a weighted mean of the per-set changes, and its standard error adds the weighted per-set errors in quadrature.</p>
+<p><strong>Example (from the control run).</strong> The six per-set standard errors were 1.41, 2.17, 1.35, 4.22, 1.24 and 0.89 points. With <span class="math-inline">\(w_s = 1/6\)</span> they combine to 0.89, so the six-set gain of +13.54 points has <span class="math-inline">\(t\)</span> = 15.2.</p>
 </section><section class="sec"><div class="kicker">// § 09</div><h2 id="8-the-wilson-interval">8. The Wilson interval<a aria-hidden="true" class="anchor" href="#8-the-wilson-interval">#</a></h2>
-<p>For a proportion <span class="math-inline">\(k/n\)</span> from a small sample, the plain normal interval can leave <span class="math-inline">\([0, 1]\)</span>. The Wilson interval does not:</p>
+<p>The <strong>Wilson score interval</strong> is a confidence interval for a proportion, built by inverting the score test. For a proportion <span class="math-inline">\(k/n\)</span> from a small sample, the plain normal (Wald) interval can reach outside <span class="math-inline">\([0, 1]\)</span>. The Wilson interval stays inside it:</p>
 <div class="math-display">\[\tilde{p} = \frac{\hat{p} + \frac{z^2}{2n}}{1 + \frac{z^2}{n}}, \qquad \delta = \frac{z}{1 + \frac{z^2}{n}}\sqrt{\frac{\hat{p}(1 - \hat{p})}{n} + \frac{z^2}{4n^2}}, \qquad \left[\tilde{p} - \delta,\ \tilde{p} + \delta\right] \tag{12}\]</div>
-<p>Here <span class="math-inline">\(\hat{p} = k/n\)</span>, <span class="math-inline">\(z = 1.96\)</span>, <span class="math-inline">\(\tilde{p}\)</span> is the interval’s centre and <span class="math-inline">\(\delta\)</span> its half-width. The bounds are exactly 0 when <span class="math-inline">\(k = 0\)</span> and exactly 1 when <span class="math-inline">\(k = n\)</span>.</p>
-<p>In words: a 95% interval for a proportion, centred a little toward one half, that stays usable at 0 of <span class="math-inline">\(n\)</span> or <span class="math-inline">\(n\)</span> of <span class="math-inline">\(n\)</span>.</p>
-<p><strong>In the project.</strong> The blind check of the final SFT labels found 0 of 50 wrong. The Wilson interval’s upper bound on the error rate is 7.13%; the notebook’s exact interval gives 7.1%.</p>
+<p>Here <span class="math-inline">\(k\)</span> of the <span class="math-inline">\(n\)</span> sampled items have the property, <span class="math-inline">\(\hat{p} = k/n\)</span>, and <span class="math-inline">\(z = 1.96\)</span> is the standard normal’s 97.5% quantile. The interval’s centre is <span class="math-inline">\(\tilde{p}\)</span> and its half-width is <span class="math-inline">\(\delta\)</span>. The bounds are exactly 0 when <span class="math-inline">\(k = 0\)</span> and exactly 1 when <span class="math-inline">\(k = N\)</span>.</p>
+<p>In words: a 95% interval for a proportion, centred slightly toward one half, that stays usable at 0 of <span class="math-inline">\(n\)</span> or <span class="math-inline">\(n\)</span> of <span class="math-inline">\(n\)</span>.</p>
+<p><strong>In the project.</strong> The blind check of the final SFT labels found 0 of 50 wrong. The Wilson interval’s upper bound on the error rate is 7.13%. The notebook’s exact interval gives 7.1%.</p>
 </section><section class="sec"><div class="kicker">// § 10</div><h2 id="reading-a-result">Reading a result<a aria-hidden="true" class="anchor" href="#reading-a-result">#</a></h2>
 <ul>
-<li><strong>Check the noise floor first.</strong> In the control run, the same weights evaluated twice moved MATH-500 avg@8 by −0.33 points
-(SE 0.86, sign-flip p 0.72).</li>
-<li><strong>Correct for several tests.</strong> GSPO-A’s pooled pass@8 gain had p = 0.038; with two pooled measures, a Bonferroni correction makes
-it 0.075, borderline.</li>
-<li><strong>Prefer the metric that uses more of the data.</strong> avg@8 uses all 8 samples; pass@8 keeps one bit per problem. The same comparison
-gave p = 0.002 by avg@8 and 0.038 by pass@8.</li>
-<li><strong>Know what the interval covers.</strong> A bootstrap over problems says nothing about a different training seed. Only the laptop studies
-had three seeds.</li>
+<li><strong>Check the noise floor first.</strong> The noise floor is how far a score moves between two evaluations of the same weights. On the control run, evaluating the same weights twice moved MATH-500 avg@8 by −0.33 points (SE 0.86, sign-flip p 0.72).</li>
+<li><strong>Correct for several tests.</strong> A <strong>Bonferroni correction</strong> multiplies each p-value by the number of tests. GSPO-A’s pooled pass@8 gain had p = 0.0377. With two pooled measures, the correction makes it 0.075, which is borderline.</li>
+<li><strong>Prefer the metric that uses more of the data.</strong> The avg@8 score uses all 8 samples, while pass@8 keeps one bit per problem. The same comparison gave p = 0.002 by avg@8 and 0.038 by pass@8.</li>
+<li><strong>Know what the interval covers.</strong> A bootstrap over problems says nothing about a different training seed. Only the laptop studies had three seeds.</li>
 </ul>
 </section>
     </article>

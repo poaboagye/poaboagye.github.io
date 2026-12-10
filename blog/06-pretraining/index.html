@@ -121,7 +121,7 @@ document.documentElement.setAttribute('data-theme',t)})();
 </tr>
 <tr>
 <td>Memory</td>
-<td>full activation recomputation (activations are recomputed in the backward pass instead of stored)</td>
+<td>full activation recomputation (only each layer’s input is stored, and the rest is recomputed in the backward pass)</td>
 </tr>
 <tr>
 <td>Seed</td>
@@ -132,7 +132,7 @@ document.documentElement.setAttribute('data-theme',t)})();
 </section><section class="sec"><div class="kicker">// § 03</div><h2 id="routing-and-balance">Routing and balance<a aria-hidden="true" class="anchor" href="#routing-and-balance">#</a></h2>
 <h3 id="what-the-router-does">What the router does<a aria-hidden="true" class="anchor" href="#what-the-router-does">#</a></h3>
 <p>In a mixture-of-experts (MoE) layer, the feed-forward block is split into smaller feed-forward networks, the <em>experts</em>. A small <em>router</em> picks a few of them for each token. Mine keeps DeepSeek V4’s scores [2]:</p>
-<div class="math-display">\[s_{t,j} = \sqrt{\operatorname{softplus}(z_{t,j})}, \qquad \mathcal{K}_t = \operatorname{TopK}_{j}\big(s_{t,j} + b_j,\; k\big), \qquad g_{t,j} = \gamma \, \frac{s_{t,j}}{\sum_{i \in \mathcal{K}_t} s_{t,i}} \tag{5}\]</div>
+<div class="math-display">\[\begin{gathered} s_{t,j} = \sqrt{\operatorname{softplus}(z_{t,j})}, \qquad \mathcal{K}_t = \operatorname{TopK}_{j}\big(s_{t,j} + b_j,\; k\big), \\ g_{t,j} = \gamma \, \frac{s_{t,j}}{\sum_{i \in \mathcal{K}_t} s_{t,i}} \end{gathered} \tag{5}\]</div>
 <p>where <span class="math-inline">\(z_{t,j}\)</span> is the router’s <em>logit</em> for token <span class="math-inline">\(t\)</span> and expert <span class="math-inline">\(j\)</span>, a linear function of the token’s hidden state, and <span class="math-inline">\(\operatorname{softplus}(z) = \ln(1 + e^{z})\)</span>. <span class="math-inline">\(b_j\)</span> is a per-expert bias used only to select (zero if the recipe has none). <span class="math-inline">\(\operatorname{TopK}_j(\cdot, k)\)</span> returns the <span class="math-inline">\(k\)</span> experts with the largest values, so <span class="math-inline">\(\mathcal{K}_t\)</span> is the set of <span class="math-inline">\(k = 8\)</span> chosen experts. <span class="math-inline">\(g_{t,j}\)</span> is expert <span class="math-inline">\(j\)</span>’s output weight, scaled by <span class="math-inline">\(\gamma = 2.5\)</span>.</p>
 <p>In words: each token goes to the 8 highest-scoring experts, and their outputs are mixed in proportion to those scores, times 2.5.</p>
 <p>The aux-loss variant below uses Megatron’s default softmax scores instead.</p>
@@ -161,7 +161,7 @@ document.documentElement.setAttribute('data-theme',t)})();
 <p>In words: each underloaded expert’s bias rises by <span class="math-inline">\(u\)</span> per step and each overloaded one’s falls by <span class="math-inline">\(u\)</span>, however far from the mean.</p>
 <p>So after <span class="math-inline">\(S\)</span> steps a bias has moved at most <span class="math-inline">\(S u\)</span>, which is 0.04 by step 40 at a rate of 1e-3.</p>
 <p><strong>Quantile balancing</strong> keeps a per-expert bias but solves for it every step instead of nudging it [1, 5]. For the <span class="math-inline">\(m\)</span> tokens of a micro-batch, with logits <span class="math-inline">\(z_{t,j}\)</span> and current bias <span class="math-inline">\(\beta_j\)</span>, Megatron computes:</p>
-<div class="math-display">\[\mathcal{K}_t = \operatorname{TopK}_j\big(z_{t,j} - \beta_j,\; k\big), \qquad \alpha_t = \operatorname{top}_{k+1}\big\{ z_{t,j} - \beta_j \big\}_{j=1}^{E}, \qquad q_j = \operatorname{top}_{C+1}\big\{ z_{t,j} - \alpha_t \big\}_{t=1}^{m} \tag{10}\]</div>
+<div class="math-display">\[\begin{gathered} \mathcal{K}_t = \operatorname{TopK}_j\big(z_{t,j} - \beta_j,\; k\big), \qquad \alpha_t = \operatorname{top}_{k+1}\big\{ z_{t,j} - \beta_j \big\}_{j=1}^{E}, \\ q_j = \operatorname{top}_{C+1}\big\{ z_{t,j} - \alpha_t \big\}_{t=1}^{m} \end{gathered} \tag{10}\]</div>
 <p>where <span class="math-inline">\(\operatorname{top}_r\)</span> is the <span class="math-inline">\(r\)</span>-th largest value of a set and <span class="math-inline">\(\alpha_t\)</span> is token <span class="math-inline">\(t\)</span>’s threshold. <span class="math-inline">\(q_j\)</span> is expert <span class="math-inline">\(j\)</span>’s <em>quantile</em>, the value that exactly <span class="math-inline">\(C\)</span> tokens exceed, and <span class="math-inline">\(C = mk/E\)</span> is an even share of tokens per expert.</p>
 <p>In words: tokens pick their top 8 after the bias, and each expert’s new bias is the bar that exactly its fair share clears.</p>
 <p>Once per global batch, Megatron averages the <span class="math-inline">\(q_j\)</span> over micro-batches and GPUs into <span class="math-inline">\(\bar q_j\)</span>, blends and re-centres:</p>
@@ -528,7 +528,7 @@ python<span class="w"> </span>-I<span class="w"> </span>code/scripts/eval_budget
 <ul>
 <li><strong>Judge a router over a hundred steps or more.</strong> In this recipe every router starts collapsed, and they differ only in how fast they recover.</li>
 <li><strong>Read balance from token counts.</strong> The collapsed V4 run had a lower loss than the perfectly balanced one.</li>
-<li><strong>A fixed-step bias is rate-limited.</strong> After <span class="math-inline">\(S\)</span> steps it has moved at most <span class="math-inline">\(S u\)</span>, while balance here needed biases of ±4–6 logits.</li>
+<li><strong>A fixed-step bias is rate-limited.</strong> After <span class="math-inline">\(S\)</span> steps it has moved at most <span class="math-inline">\(S u\)</span>, while balance here needed biases of about ±1.5 in score units (±4–6 logits).</li>
 <li><strong>Write the decision rule before the data.</strong> Here it turned an abort, the plan’s rule for two broken routers, into one 15-minute test and a working run.</li>
 <li><strong>Read the step time over many steps.</strong> An idle GPU points to the host, here the data loader.</li>
 </ul>

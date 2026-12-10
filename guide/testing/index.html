@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Testing the pipeline · Prince Osei Aboagye</title>
-<meta name="description" content="How to run the 541 unit tests, what the known-answer tests and the planted-bug checks are, how to check every launch script&#39;s flags without a GPU, and the rehearsal checklist for one H100.">
+<meta name="description" content="How to run the 541 unit tests, and what the known-answer tests and planted-bug checks are. This guide also covers checking every launch script&#39;s flags without a GPU, and the rehearsal checklist for one H100.">
 <meta name="author" content="Prince Osei Aboagye">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Testing the pipeline">
-<meta property="og:description" content="How to run the 541 unit tests, what the known-answer tests and the planted-bug checks are, how to check every launch script&#39;s flags without a GPU, and the rehearsal checklist for one H100.">
+<meta property="og:description" content="How to run the 541 unit tests, and what the known-answer tests and planted-bug checks are. This guide also covers checking every launch script&#39;s flags without a GPU, and the rehearsal checklist for one H100.">
 <meta property="og:url" content="https://poaboagye.github.io/guide/testing/">
 <meta name="twitter:card" content="summary">
 <link rel="alternate" type="application/rss+xml" title="Prince Osei Aboagye" href="/feed.xml">
@@ -50,17 +50,18 @@ document.documentElement.setAttribute('data-theme',t)})();
     <article class="article doc-article">
       <div class="post-kicker"><span class="sq" aria-hidden="true"></span>Guide</div>
       <h1 class="doc-title">Testing the pipeline</h1>
-      <p class="doc-sum">How to run the 541 unit tests, what the known-answer tests and the planted-bug checks are, how to check every launch script&#39;s flags without a GPU, and the rehearsal checklist for one H100.</p>
+      <p class="doc-sum">How to run the 541 unit tests, and what the known-answer tests and planted-bug checks are. This guide also covers checking every launch script&#39;s flags without a GPU, and the rehearsal checklist for one H100.</p>
       <nav class="onpage" aria-label="On this page"><span class="toc-label">On this page</span>
         <a href="#what-you-will-do">What you will do</a><a href="#hardware">Hardware</a><a href="#1-the-unit-tests">1. The unit tests</a><a href="#2-known-answer-tests">2. Known-answer tests</a><a href="#3-planted-bug-checks">3. Planted-bug checks</a><a href="#4-the-flag-check">4. The flag check</a><a href="#5-the-rehearsal-on-one-h100">5. The rehearsal on one H100</a><a href="#read-more">Read more</a></nav>
       <section class="sec"><div class="kicker">// § 01</div><h2 id="what-you-will-do">What you will do<a aria-hidden="true" class="anchor" href="#what-you-will-do">#</a></h2>
 <ul>
-<li>Run the unit tests on a CPU.</li>
-<li>Understand the two kinds of tests that matter most here: known-answer tests and planted-bug checks.</li>
-<li>Check every launch script’s flags against Megatron’s own parser and config, without a GPU.</li>
-<li>Rehearse every stage on one H100 with shrunk models, row by row.</li>
+<li><strong>Unit tests.</strong> Run the unit tests, fast automated tests of small pieces of code, on a CPU.</li>
+<li><strong>Two kinds of test.</strong> Learn the two kinds of test that matter most here, known-answer tests and planted-bug checks.</li>
+<li><strong>Flag checks.</strong> Check every launch script’s flags against the parser and config of Megatron-LM, NVIDIA’s training
+library, without a GPU.</li>
+<li><strong>The rehearsal.</strong> Rehearse every stage on one H100 with shrunk models, row by row.</li>
 </ul>
-<p>The order matters. Each layer catches what the one before cannot, and each needs more hardware and time.</p>
+<p>Do them in this order. Each layer catches what the one before cannot, and each needs more hardware and time.</p>
 </section><section class="sec"><div class="kicker">// § 02</div><h2 id="hardware">Hardware<a aria-hidden="true" class="anchor" href="#hardware">#</a></h2>
 <div class="table-wrap"><table>
 <thead>
@@ -76,7 +77,7 @@ document.documentElement.setAttribute('data-theme',t)})();
 </tr>
 <tr>
 <td>flag checks</td>
-<td>a CPU and a Megatron-LM checkout at our commit; Transformer Engine’s version checks wait for the GPU machine</td>
+<td>a CPU and a Megatron-LM checkout at my pinned commit. Transformer Engine is NVIDIA’s GPU library for transformers, and its version checks wait for the GPU machine.</td>
 </tr>
 <tr>
 <td>rehearsal</td>
@@ -85,15 +86,20 @@ document.documentElement.setAttribute('data-theme',t)})();
 </tbody>
 </table></div>
 </section><section class="sec"><div class="kicker">// § 03</div><h2 id="1-the-unit-tests">1. The unit tests<a aria-hidden="true" class="anchor" href="#1-the-unit-tests">#</a></h2>
-<p>From the repository root:</p>
+<p>Run this from the repository root:</p>
 <pre class="code" data-lang="bash"><code>.venv/bin/python<span class="w"> </span>-m<span class="w"> </span>unittest<span class="w"> </span>discover<span class="w"> </span>-s<span class="w"> </span>code/tests
 </code></pre>
-<p>The suite holds 541 test functions in 59 files, all written with Python’s standard <code>unittest</code>, and it runs from any
-directory.
+<p>The suite holds 541 test functions in 59 files, all written with Python’s standard <code>unittest</code> module, and it runs from
+any directory.
 Some tests skip themselves when an optional package is missing.</p>
-<p>It grew with every fix, because each bug found got a test that fails on it. It had 106 tests when a fresh clone first
-reproduced our laptop setup, and 283 after the GSPO patch. It had 442 at the end of the rehearsal, and 511 after the
-control run’s build.</p>
+<p>The suite grew with every fix, because each bug got a test that fails on it. It had 106 tests when a fresh clone first
+reproduced my laptop setup, and 283 after my GSPO patch. GSPO (Group Sequence Policy Optimization) is the
+reinforcement learning (RL) algorithm whose loss my patch adds to Megatron. The suite had 442 tests at the end of the
+rehearsal, and 511 after the build for <a href="/guide/control-run/">the control run</a>.</p>
+<p>GSPO’s loss gives each sampled answer one ratio, which says how much the model’s probability of that answer changed
+since sampling, per token. The loss clips that ratio to a narrow window. Each answer’s advantage, its reward relative
+to the other answers to the same prompt, sets which way the update pushes it. A KL term penalizes drift from a
+reference model.</p>
 <div class="table-wrap"><table>
 <thead>
 <tr>
@@ -106,64 +112,65 @@ control run’s build.</p>
 <tr>
 <td>The GSPO loss</td>
 <td><code>test_gspo.py</code> (12)</td>
-<td>the loss against its formula; the ratio is 1 on the first mini-batch; the clip stops the gradient in the right direction; the KL term</td>
+<td>the loss against its formula, a ratio of 1 on the first mini-batch, a clip that stops the gradient in the right direction, and the KL term</td>
 </tr>
 <tr>
-<td>Our Megatron patch</td>
+<td>My Megatron patch</td>
 <td><code>test_megatron_gspo_patch.py</code> (16)</td>
-<td>the patched loss and gradient equal our tested <code>gspo.py</code>; the comparison really exercises the clip; the ratio is exactly 1 when the policy equals the old one</td>
+<td>the patched loss and gradient equal my tested <code>gspo.py</code>, the comparison really exercises the clip, and the ratio is exactly 1 when the policy equals the old one</td>
 </tr>
 <tr>
 <td>Rewards and graders</td>
 <td><code>test_boxed_grader.py</code> (7), <code>test_checker_audit.py</code> (11), <code>test_score_boxed_guards.py</code> (4)</td>
-<td>the vendored grader is unchanged; mutated answers are refused; a grader that spins forever is stopped</td>
+<td>the vendored grader (a third-party copy kept in my repository) is unchanged, mutated answers are refused, and a grader that spins forever is stopped</td>
 </tr>
 <tr>
 <td>Statistics</td>
 <td><code>test_stats.py</code> (12)</td>
-<td>t quantiles against published tables, McNemar’s exact test, the sign-flip test, Welch’s t, a least-squares slope</td>
+<td>t quantiles against published tables, McNemar’s exact test for paired right-or-wrong results, the sign-flip test (a permutation test of paired differences), Welch’s t for unequal variances, a least-squares slope</td>
 </tr>
 <tr>
 <td>Conversion</td>
 <td><code>test_convert_qwen2_hf.py</code> (8)</td>
-<td>Megatron reads the fused QKV as Hugging Face’s heads; Megatron’s SwiGLU on the stacked weights is Hugging Face’s MLP</td>
+<td>Megatron reads the fused QKV (the query, key and value weights in one matrix) as Hugging Face’s heads, and Megatron’s SwiGLU on the stacked weights is Hugging Face’s MLP</td>
 </tr>
 <tr>
 <td>Infrastructure</td>
 <td><code>test_stall_guard.py</code> (4), <code>test_shell_pipes.py</code> (2), <code>test_metrics_report.py</code> (2)</td>
-<td>a quiet run is stopped; no early-exiting reader under <code>pipefail</code>; every reference metric has a producer (this one skips itself in the public repository, which lacks the metrics reference)</td>
+<td>a quiet run is stopped, no script pipes into an early-exiting reader under <code>pipefail</code> (which fails a pipeline if any command in it fails), and every reference metric has a producer (this test skips itself in the public repository, which lacks the metrics reference)</td>
 </tr>
 </tbody>
 </table></div>
 </section><section class="sec"><div class="kicker">// § 04</div><h2 id="2-known-answer-tests">2. Known-answer tests<a aria-hidden="true" class="anchor" href="#2-known-answer-tests">#</a></h2>
-<p>A known-answer test runs code on an input whose correct output is known some other way, and compares. Four kinds
-carried this project:</p>
+<p>A known-answer test runs code on an input whose correct output is known by other means, and compares the two. Four
+kinds carried this project:</p>
 <ul>
 <li>
-<p><strong>Against a tested reference.</strong> Before our GSPO patch to Megatron ran on any GPU, its loss and gradient were
-checked against our laptop-tested <code>gspo.py</code>. They were equal in 3 seeds, with the KL term on and off.</p>
-<p>The first version never clipped an answer in its advantage’s direction, so it “passed” without testing the clip.
-Now every batch forces a clip in each direction, and a test checks that it happens.</p>
+<p><strong>Against a tested reference.</strong> Before my GSPO patch to Megatron ran on any GPU, its loss and gradient were
+checked against my laptop-tested <code>gspo.py</code>. They were equal in 3 seeds, with the KL term on and off.</p>
 </li>
 <li>
-<p><strong>Against a published original.</strong> The control run’s grader is PocketRL’s, vendored, and a test checks the file is
-byte for byte theirs.</p>
+<p><strong>Against a published original.</strong> The control run uses the grader from a published study, PocketRL, vendored into
+my repository. A test checks that the file is byte for byte theirs.</p>
 </li>
 <li>
-<p><strong>Against mathematics.</strong> The rollout engine was tested on a toy model with known logits. A chi-square test checked
-its draws, and its recorded log-probability was checked at every step.</p>
+<p><strong>Against mathematics.</strong> The rollout engine, the code that samples answers, was tested on a toy model with known
+logits. A chi-square test checked its draws, and its recorded log-probability was checked at every step.</p>
 </li>
 <li>
-<p><strong>Against mutated answers.</strong> The answer checker was audited with deliberately wrong variants of every gold answer.
-It rejected none of the 23,226 gold answers and accepted no junk answer and no wrong numeric answer. On LaTeX
-answers, 35 wrong answers passed on 28 of 2,698 problems (6 of them real holes), so all 28 were kept out of
-training and scoring.</p>
+<p><strong>Against mutated answers.</strong> The answer checker, audited with deliberately wrong variants of every gold (reference)
+answer, rejected none of the 23,226 gold answers. It accepted no junk answer and no wrong numeric answer, but on
+LaTeX answers 35 wrong answers passed on 28 of 2,698 problems. Of those problems, 6 had real holes, and all 28 were
+kept out of training and scoring.</p>
 </li>
 </ul>
+<p>The first version of the <code>gspo.py</code> comparison never clipped an answer in its advantage’s direction, so it “passed”
+without testing the clip. Now every batch forces a clip in each direction, and a test checks that it happens.</p>
 <p>Two rules came out of the mistakes. Never assert a value against itself, and make every check able to fail.</p>
 </section><section class="sec"><div class="kicker">// § 05</div><h2 id="3-planted-bug-checks">3. Planted-bug checks<a aria-hidden="true" class="anchor" href="#3-planted-bug-checks">#</a></h2>
-<p>A test suite is only as good as the bugs it catches. So in each code review, deliberate bugs were planted in the code
-to count how many the tests caught. Each survivor got a new test.</p>
+<p>Planted-bug checks measure the tests themselves. In each code review, deliberate bugs were planted in the code
+to count how many the tests caught. This is mutation testing, and a planted bug that passes every test is a survivor.
+Each survivor got a new test.</p>
 <div class="table-wrap"><table>
 <thead>
 <tr>
@@ -191,12 +198,12 @@ to count how many the tests caught. Each survivor got a new test.</p>
 <tr>
 <td>the memory probe</td>
 <td>15</td>
-<td>14 caught at once; the new test found a real bug; then 15 of 15</td>
+<td>14 caught at once, then 15 of 15 after a new test, which also found a real bug</td>
 </tr>
 <tr>
 <td>the memory-saving code, first round</td>
 <td>54</td>
-<td>8 caught, 5 equivalent changes, 41 survived</td>
+<td>8 caught, 5 equivalent changes (edits with no effect on behaviour), 41 survived</td>
 </tr>
 <tr>
 <td>the memory-saving code, second round</td>
@@ -205,39 +212,49 @@ to count how many the tests caught. Each survivor got a new test.</p>
 </tr>
 </tbody>
 </table></div>
-<p>The first rounds are the lesson: tests that pass prove little until you have watched them fail.</p>
+<p>The first rounds make the point. Tests that pass prove little until you have watched them fail.</p>
 </section><section class="sec"><div class="kicker">// § 06</div><h2 id="4-the-flag-check">4. The flag check<a aria-hidden="true" class="anchor" href="#4-the-flag-check">#</a></h2>
-<p>Megatron checks a launch’s arguments in three places: its parser, <code>validate_args</code>, and the <code>TransformerConfig</code> it
-builds before the model. Some refusals live only in the last.
-<a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/megatron/check_flags.py" rel="noopener" target="_blank">code/scripts/megatron/check_flags.py</a> runs every launch script with
-<code>DRY_RUN=1</code>, and puts the printed arguments through all three, at the run’s own world size. Nothing trains and no GPU
-is used.</p>
+<p>Megatron checks a launch’s arguments in three places. Its argument parser rejects unknown flags, wrong types and
+invalid choices, and <code>validate_args</code> checks flags against each other. The <code>TransformerConfig</code>, which Megatron builds
+before the model, makes further checks, and some refusals live only there.</p>
+<p>The script <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/megatron/check_flags.py" rel="noopener" target="_blank">code/scripts/megatron/check_flags.py</a> runs every launch
+script with <code>DRY_RUN=1</code>, so each prints its arguments instead of launching. It puts those arguments through all three
+checks, at the run’s own world size, the number of GPU processes. Nothing trains and no GPU is used.</p>
 <pre class="code" data-lang="bash"><code>python<span class="w"> </span>-I<span class="w"> </span>code/scripts/megatron/check_flags.py<span class="w"> </span>--validate<span class="w"> </span><span class="s2">"</span><span class="nv">$MEGATRON_PATH</span><span class="s2">"</span>
 python<span class="w"> </span>-I<span class="w"> </span>code/scripts/megatron/check_flags.py<span class="w"> </span>--validate<span class="w"> </span>--rehearsal<span class="w"> </span><span class="s2">"</span><span class="nv">$MEGATRON_PATH</span><span class="s2">"</span><span class="w">     </span><span class="c1"># the one-H100 settings</span>
 </code></pre>
-<p>It also reports a flag given twice, since argparse silently keeps the last value.
-And it refuses the combinations that broke our runs, which neither of Megatron’s checks catches:</p>
+<p>The script also reports a flag given twice, since argparse, Python’s argument parser, silently keeps the last value.</p>
+<p>And it refuses the combinations that broke my runs, which neither <code>validate_args</code> nor the <code>TransformerConfig</code> catches:</p>
 <ul>
-<li><code>--check-for-spiky-loss</code> in an RL run;</li>
-<li>an RL micro-batch above 1;</li>
-<li>expert parallelism in an RL run without <code>--moe-pad-experts-for-cuda-graph-inference</code>;</li>
-<li><code>--log-max-attention-logit</code> in an inference-only run;</li>
-<li><code>--finetune</code> with <code>--load</code> equal to <code>--save</code>;</li>
-<li>a run that must load a checkpoint, without <code>--exit-on-missing-checkpoint</code>;</li>
-<li>a warm-up not shorter than the decay, or a missing <code>--lr</code>.</li>
+<li><strong>The spiky-loss check in RL.</strong> An RL run with <code>--check-for-spiky-loss</code> stops at its first update, because Megatron’s
+RL loop calls a function that Megatron does not define.</li>
+<li><strong>An RL micro-batch above 1.</strong> Megatron’s RL forward pass holds one row, so a second row fails after the first
+rollouts, the answers the model samples.</li>
+<li><strong>Expert parallelism without padding.</strong> An RL run with expert parallelism, which spreads each layer’s expert networks
+across GPUs, needs <code>--moe-pad-experts-for-cuda-graph-inference</code>. Megatron’s RL inference always switches to local
+CUDA graphs, which record GPU work once and replay it. With expert parallelism, that setting requires the padding
+unless <code>--transformer-impl</code> is <code>inference_optimized</code>.</li>
+<li><strong>Attention-logit logging without training.</strong> An inference-only run with <code>--log-max-attention-logit</code> fails, because
+with no training forward pass there is no logit to log.</li>
+<li><strong>Fine-tuning onto its own checkpoint.</strong> A run with <code>--finetune</code> and <code>--load</code> equal to <code>--save</code> would restart from
+its own checkpoint at iteration 0, without the optimizer state.</li>
+<li><strong>Loading without a safety exit.</strong> A run that must load a checkpoint needs <code>--exit-on-missing-checkpoint</code>. Without
+it, a wrong path makes Megatron start from random weights and exit 0.</li>
+<li><strong>A broken learning-rate schedule.</strong> A warm-up not shorter than the decay, or a missing <code>--lr</code>, makes Megatron’s
+scheduler fail.</li>
 </ul>
-<p>The setup script runs the same check on the GPU machine. On our 8-GPU node it ended “all 24 runs: parser,
+<p>The setup script runs the same check on the GPU machine. On my 8-GPU node it ended with “all 24 runs: parser,
 validate_args and TransformerConfig OK (24 configs built)”.</p>
 </section><section class="sec"><div class="kicker">// § 07</div><h2 id="5-the-rehearsal-on-one-h100">5. The rehearsal on one H100<a aria-hidden="true" class="anchor" href="#5-the-rehearsal-on-one-h100">#</a></h2>
-<p>The full model does not fit one GPU, so the rehearsal shrinks it, then runs every stage for minutes:</p>
+<p>The full model does not fit on one GPU, so the rehearsal shrinks it, then runs every stage for minutes:</p>
 <pre class="code" data-lang="bash"><code><span class="nv">SHRINK</span><span class="o">=</span><span class="s2">"--num-layers 2 --hidden-size 512 --ffn-hidden-size 2048 --num-attention-heads 8 --num-query-groups 2"</span>
 <span class="nb">export</span><span class="w"> </span><span class="nv">NPROC</span><span class="o">=</span><span class="m">1</span><span class="w"> </span><span class="nv">EXTRA_ARGS</span><span class="o">=</span><span class="s2">"</span><span class="nv">$SHRINK</span><span class="s2"> --num-experts 8 --moe-ffn-hidden-size 256 --moe-router-topk 2 \</span>
 <span class="s2">  --expert-model-parallel-size 1 --micro-batch-size 2 --global-batch-size 16"</span><span class="w">                    </span><span class="c1"># MoE runs</span>
 <span class="nv">RL_EXTRA</span><span class="o">=</span><span class="s2">"</span><span class="nv">$SHRINK</span><span class="s2"> --num-experts 8 --moe-ffn-hidden-size 256 --moe-router-topk 2 --expert-model-parallel-size 1"</span>
 <span class="nv">DENSE_EXTRA</span><span class="o">=</span><span class="s2">"</span><span class="nv">$SHRINK</span><span class="s2"> --micro-batch-size 1 --global-batch-size 16"</span><span class="w">                               </span><span class="c1"># dense runs</span>
 </code></pre>
-<p>The RL rows take <code>EXTRA_ARGS="$RL_EXTRA"</code> and keep their own batch: GSPO shrinks with <code>PROMPTS_PER_STEP=8</code> instead,
-64 rollouts and still 4 updates per step.</p>
+<p>The RL rows take <code>EXTRA_ARGS="$RL_EXTRA"</code> and keep their own batch settings. GSPO shrinks through
+<code>PROMPTS_PER_STEP=8</code> instead, which gives 64 rollouts per step and still 4 updates.</p>
 <div class="table-wrap"><table>
 <thead>
 <tr>
@@ -251,50 +268,50 @@ validate_args and TransformerConfig OK (24 configs built)”.</p>
 <tr>
 <td>1</td>
 <td>every pretraining script runs</td>
-<td><code>EXTRA_ARGS="$DENSE_EXTRA" run r_dense bash $M/dense_baseline.sh</code>, then the MoE arms</td>
+<td><code>EXTRA_ARGS="$DENSE_EXTRA" run r_dense bash $M/dense_baseline.sh</code>, then the MoE (mixture-of-experts) arms, the short runs of the router study in <a href="/guide/pretraining/">the pretraining guide</a></td>
 <td>each starts, trains, and stops at its exit interval</td>
 </tr>
 <tr>
 <td>2, 12</td>
-<td>save, reload, resume; save time</td>
+<td>save, reload and resume, and the save time</td>
 <td><code>run r_pre bash $M/moe_pretrain.sh</code> with <code>--save-interval 20 --exit-interval 40</code> appended, twice</td>
 <td>the second launch resumes at 40</td>
 </tr>
 <tr>
 <td>14</td>
-<td>the time-limit safety net; arms save weights only</td>
+<td>the time-limit safety net, and arms that save weights only</td>
 <td><code>EXIT_MINS=2</code> on a pretraining run</td>
-<td>it saves and exits; an arm’s folder holds <code>tokens_per_expert/</code> and a small checkpoint</td>
+<td>it saves and exits, and an arm’s folder holds <code>tokens_per_expert/</code> and a small checkpoint</td>
 </tr>
 <tr>
 <td>10</td>
-<td>SFT trains, masks and packs</td>
+<td>SFT (supervised fine-tuning) trains, masks and packs</td>
 <td><code>PRETRAIN_CKPT=&lt;ckpt&gt; run r_sft bash $M/sft.sh</code></td>
-<td>the loss falls; no assertion on masks or reset flags</td>
+<td>the loss falls, with no assertion on masks or reset flags</td>
 </tr>
 <tr>
 <td>17</td>
 <td>the RL prompt is the SFT user turn</td>
 <td><code>check_prompt_tokens.py</code>, then one generation</td>
-<td><code>finish_reason</code> “stop”, not “length”</td>
+<td><code>finish_reason</code> “stop”, meaning generation ended at the end-of-text token. The failure value “length” means it hit the token limit.</td>
 </tr>
 <tr>
 <td>3, 19</td>
 <td><code>eval.sh</code> and generation speed</td>
 <td><code>EXTRA_ARGS="$RL_EXTRA" EVAL_CKPT=&lt;sft&gt; EVAL_CONFIG=code/rl/curriculum_env.yaml EVAL_PROMPTS=20 run r_eval bash $M/eval.sh</code></td>
-<td><code>eval_results.jsonl</code> has rows; no weights change</td>
+<td><code>eval_results.jsonl</code> has rows, and no weights change</td>
 </tr>
 <tr>
 <td>13</td>
-<td>the rate calibration</td>
+<td>the learning-rate calibration</td>
 <td><code>CALIBRATION=1</code> with <code>PROMPTS_PER_STEP=8</code>, then <code>gspo_calibration_report.py</code></td>
-<td>one GSPO step, nothing saved, a value of C</td>
+<td>one GSPO step, nothing saved, and a value of C, the share of answers in updates 2 to 4 clipped in their advantage’s direction</td>
 </tr>
 <tr>
 <td>4, 5, 18</td>
 <td>GSPO’s invariants</td>
 <td><code>gspo.sh</code> with <code>PROMPTS_PER_STEP=8 EXIT_MINS=10</code></td>
-<td>first update: ratio exactly 1, KL 0; no BOS; <code>curriculum_state.json</code> written</td>
+<td>a first update with ratio exactly 1 and KL 0, no BOS (beginning-of-sequence) token, and <code>curriculum_state.json</code> written</td>
 </tr>
 <tr>
 <td>7</td>
@@ -312,33 +329,36 @@ validate_args and TransformerConfig OK (24 configs built)”.</p>
 <td>20</td>
 <td>serving</td>
 <td><code>serve_bench.sh</code> with 16 and 4 requests of 32 tokens</td>
-<td>every answer exactly 32 tokens; a KV cache of 1 KiB per token</td>
+<td>every answer exactly 32 tokens, and a KV cache (the stored attention keys and values) of 1 KiB per token</td>
 </tr>
 <tr>
 <td>22, 23</td>
-<td>4-bit and distillation stages</td>
+<td>the 4-bit stages (weights quantized to 4 bits) and the distillation stages (a small student model trained on a teacher’s outputs)</td>
 <td><code>qat_4bit.sh</code> and <code>distill.sh</code> on the shrunk models</td>
-<td>32 expert weight quantizers; bf16’s KL 0; the students’ losses</td>
+<td>32 expert weight quantizers, a KL of 0 for bf16, and the students’ losses</td>
 </tr>
 </tbody>
 </table></div>
-<p><strong>What our rehearsal showed:</strong> every stage ran end to end and recorded its metrics. The first update’s ratio was
-exactly 1 with KL exactly 0, the restart resumed, and GSPO learned from a real signal against a control run.</p>
-<p>It also found faults that would have wasted hours of the 8-GPU run. Among them: missing packages, a metric measured
-against zeros, an evaluation of random weights that exited 0, and a crashed run that hung. They are all in
-<a href="/guide/troubleshooting/">the troubleshooting table</a>, marked “rehearsal”.</p>
-<p><strong>What one GPU cannot test.</strong> Anything that needs several GPUs: expert parallelism’s own checks, NVLink, and races
-between ranks.
-On our 8-GPU node those produced five faults the rehearsal could not reach:</p>
+<p><strong>What my rehearsal showed:</strong> every stage ran end to end and recorded its metrics. The first update’s ratio was
+exactly 1 with a KL of exactly 0, and the restart resumed. GSPO also learned from a real signal, measured against a
+zero-advantage check, the same run with every advantage at 0.</p>
+<p>The rehearsal also found faults that would have wasted hours of the 8-GPU run. They included missing packages, a
+metric measured against zeros, an evaluation of random weights that exited 0, and a crashed run that hung. An exit
+status of 0 signals success, so that evaluation failed silently. All of them are in <a href="/guide/troubleshooting/">the troubleshooting table</a>, marked “rehearsal”.</p>
+<p><strong>What one GPU cannot test.</strong> Anything that needs several GPUs is out of reach, such as expert parallelism’s own
+checks, NVLink (the direct GPU-to-GPU links) and races between ranks. A rank is the process that drives one GPU.</p>
+<p>On my 8-GPU node those produced five faults the rehearsal could not reach:</p>
 <ul>
-<li>the NVLink check failing with NVLink present;</li>
-<li>a W&amp;B checkpoint hook racing the tracker file across ranks;</li>
-<li>a monitor rule comparing one GPU’s MaxVio with another’s;</li>
-<li>a CUDA-graph padding flag that Megatron requires only with expert parallelism;</li>
-<li>a first update whose ratio was not exactly 1.</li>
+<li><strong>A false NVLink failure.</strong> The NVLink check failed with NVLink present.</li>
+<li><strong>A rank race.</strong> Megatron’s checkpoint hook for W&amp;B (Weights &amp; Biases, an experiment tracker) raced the tracker file
+across ranks. The tracker file names the latest checkpoint.</li>
+<li><strong>False MaxVio alarms.</strong> A monitor rule compared one GPU’s MaxVio with another GPU’s. MaxVio measures how far the
+busiest expert’s load sits above an even share, as a multiple of that share.</li>
+<li><strong>A missing padding flag.</strong> Megatron requires a CUDA-graph padding flag, but only with expert parallelism.</li>
+<li><strong>An inexact first update.</strong> The first update’s ratio was not exactly 1.</li>
 </ul>
 <p>For those, check the full-size configuration on the CPU first. Then read the code the first full-size run will take,
-looking for conditions on the number of GPUs.</p>
+and look for conditions on the number of GPUs.</p>
 </section><section class="sec"><div class="kicker">// § 08</div><h2 id="read-more">Read more<a aria-hidden="true" class="anchor" href="#read-more">#</a></h2>
 <ul>
 <li><a href="/blog/15-lessons/">Part 15: lessons</a> discusses what each layer of testing caught.</li>

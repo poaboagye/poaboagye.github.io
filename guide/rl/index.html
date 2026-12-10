@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Reinforcement learning with GSPO · Prince Osei Aboagye</title>
-<meta name="description" content="How to run GSPO with Megatron-LM&#39;s own RL loop on 8×H100: the rate calibration, the first-update checks, the run and what to watch, the optional difficulty filter, and the laptop experiments that came first.">
+<meta name="description" content="How to run GSPO with Megatron-LM&#39;s own RL loop on 8×H100, after the laptop experiments that came first. It covers the rate calibration, the first-update checks, the run, what to watch, and an optional difficulty filter.">
 <meta name="author" content="Prince Osei Aboagye">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Reinforcement learning with GSPO">
-<meta property="og:description" content="How to run GSPO with Megatron-LM&#39;s own RL loop on 8×H100: the rate calibration, the first-update checks, the run and what to watch, the optional difficulty filter, and the laptop experiments that came first.">
+<meta property="og:description" content="How to run GSPO with Megatron-LM&#39;s own RL loop on 8×H100, after the laptop experiments that came first. It covers the rate calibration, the first-update checks, the run, what to watch, and an optional difficulty filter.">
 <meta property="og:url" content="https://poaboagye.github.io/guide/rl/">
 <meta name="twitter:card" content="summary">
 <link rel="alternate" type="application/rss+xml" title="Prince Osei Aboagye" href="/feed.xml">
@@ -50,27 +50,36 @@ document.documentElement.setAttribute('data-theme',t)})();
     <article class="article doc-article">
       <div class="post-kicker"><span class="sq" aria-hidden="true"></span>Guide</div>
       <h1 class="doc-title">Reinforcement learning with GSPO</h1>
-      <p class="doc-sum">How to run GSPO with Megatron-LM&#39;s own RL loop on 8×H100: the rate calibration, the first-update checks, the run and what to watch, the optional difficulty filter, and the laptop experiments that came first.</p>
+      <p class="doc-sum">How to run GSPO with Megatron-LM&#39;s own RL loop on 8×H100, after the laptop experiments that came first. It covers the rate calibration, the first-update checks, the run, what to watch, and an optional difficulty filter.</p>
       <nav class="onpage" aria-label="On this page"><span class="toc-label">On this page</span>
         <a href="#what-you-will-do">What you will do</a><a href="#hardware-and-time">Hardware and time</a><a href="#phase-0-on-the-laptop">Phase 0 on the laptop</a><a href="#on-8h100">On 8×H100</a><a href="#what-to-expect">What to expect</a><a href="#check-that-it-worked">Check that it worked</a><a href="#common-problems">Common problems</a><a href="#read-more">Read more</a></nav>
       <section class="sec"><div class="kicker">// § 01</div><h2 id="what-you-will-do">What you will do<a aria-hidden="true" class="anchor" href="#what-you-will-do">#</a></h2>
 <ul>
-<li>On the laptop: reproduce the Phase 0 GSPO experiments on MiniMind’s 64M dense model.</li>
-<li>On 8×H100: calibrate the learning rate with three one-step runs, and check the first update.</li>
-<li>Run GSPO from the SFT model, watch its signals, and evaluate the result.</li>
-<li>Optionally: keep only the problems the SFT model can sometimes solve, and run GSPO on those.</li>
+<li><strong>On the laptop.</strong> Reproduce the GSPO experiments of Phase 0, the project’s laptop stage. GSPO is a reinforcement
+learning (RL) method. Those experiments ran on MiniMind’s 64M dense model, a small open-source model with 64 million
+parameters and no experts.</li>
+<li><strong>On 8×H100.</strong> Calibrate the learning rate with three one-step runs on a node of eight H100 GPUs, and check the first
+update.</li>
+<li><strong>The main run.</strong> Run GSPO from the SFT model, the output of <a href="/guide/sft/">supervised fine-tuning</a>. Then watch its
+signals and evaluate the result.</li>
+<li><strong>Optional.</strong> Keep only the problems the SFT model can sometimes solve, and run GSPO on those.</li>
 </ul>
-<p><strong>GSPO in one paragraph.</strong> For each prompt, the model samples a group of <span class="math-inline">\(G\)</span> answers, and a grader scores them. Each
-answer’s advantage is its reward relative to its group. The update raises the probability of the better answers, and
-a clip stops any answer’s probability from moving too far in one update. GSPO (group sequence policy optimization)
-applies that clip to a whole answer’s probability ratio, not to each token’s.</p>
-<div class="math-display">\[s_i(\theta) = \left( \frac{\pi_\theta(o_i \mid q)}{\pi_{\text{old}}(o_i \mid q)} \right)^{1/|o_i|}\]</div>
-<p>where <span class="math-inline">\(q\)</span> is the prompt, <span class="math-inline">\(o_i\)</span> the <span class="math-inline">\(i\)</span>-th sampled answer, <span class="math-inline">\(|o_i|\)</span> its length in tokens, <span class="math-inline">\(\pi_\theta\)</span> the model being
-updated, and <span class="math-inline">\(\pi_{\text{old}}\)</span> the model that sampled the answers.</p>
+<p><strong>GSPO in one paragraph.</strong> For each prompt, the model, called the policy in RL, samples a group of <span class="math-inline">\(G\)</span> answers, and a
+grader scores each one. An answer’s <strong>advantage</strong> is its reward minus its group’s mean reward, divided by the group’s
+standard deviation. The update raises the better answers’ probabilities, and a clip stops pushing an answer once it
+moves past a limit in its advantage’s direction.</p>
+<p>GSPO (Group Sequence Policy Optimization) clips each whole answer’s probability ratio, where GRPO, the method it builds
+on, clips each token’s. For answer <span class="math-inline">\(i\)</span>, that ratio is:</p>
+<div class="math-display">\[s_i(\theta) = \left( \frac{\pi_\theta(o_i \mid q)}{\pi_{\text{old}}(o_i \mid q)} \right)^{1/|o_i|} \tag{1}\]</div>
+<p>where <span class="math-inline">\(q\)</span> is the prompt, <span class="math-inline">\(o_i\)</span> the <span class="math-inline">\(i\)</span>-th sampled answer and <span class="math-inline">\(|o_i|\)</span> its length in tokens. The model being updated,
+with weights <span class="math-inline">\(\theta\)</span>, gives that answer the probability <span class="math-inline">\(\pi_\theta(o_i \mid q)\)</span>. The model that sampled the answers is
+<span class="math-inline">\(\pi_{\text{old}}\)</span>.</p>
 <p>In words: <span class="math-inline">\(s_i\)</span> is how much the answer’s probability has changed since it was sampled, per token on average.</p>
-<p>The clip keeps <span class="math-inline">\(s_i\)</span> within <span class="math-inline">\([1 - \varepsilon_{\text{low}},\, 1 + \varepsilon_{\text{high}}]\)</span>, which the GSPO paper sets
-to <span class="math-inline">\(3 \times 10^{-4}\)</span> and <span class="math-inline">\(4 \times 10^{-4}\)</span>.
-Before the first update nothing has changed, so <span class="math-inline">\(s_i\)</span> must be exactly 1. That is the most useful check in this guide.</p>
+<p>The clip stops pushing an answer once <span class="math-inline">\(s_i\)</span> leaves <span class="math-inline">\([1 - \varepsilon_{\text{low}},\, 1 + \varepsilon_{\text{high}}]\)</span> in
+the direction its advantage favours. The GSPO paper sets the widths <span class="math-inline">\(\varepsilon_{\text{low}}\)</span> and
+<span class="math-inline">\(\varepsilon_{\text{high}}\)</span> to <span class="math-inline">\(3 \times 10^{-4}\)</span> and <span class="math-inline">\(4 \times 10^{-4}\)</span>.
+Before the first update the weights have not changed, so <span class="math-inline">\(s_i\)</span> must be exactly 1. That is the most useful check in
+this guide.</p>
 </section><section class="sec"><div class="kicker">// § 02</div><h2 id="hardware-and-time">Hardware and time<a aria-hidden="true" class="anchor" href="#hardware-and-time">#</a></h2>
 <div class="table-wrap"><table>
 <thead>
@@ -84,11 +93,11 @@ Before the first update nothing has changed, so <span class="math-inline">\(s_i\
 <tr>
 <td>A laptop RTX 3060 (6 GB)</td>
 <td>GSPO on MiniMind’s 64M dense model, 300 steps</td>
-<td>about 75 min for Run 3b; about 5 h for the three-seed batch</td>
+<td>about 75 min for Run 3b, and about 5 h for the four runs of arms A and B</td>
 </tr>
 <tr>
 <td>One H100</td>
-<td>the rehearsal: GSPO on the shrunk model, 64 answers per step</td>
+<td>the rehearsal, which ran every stage on a shrunk model, here GSPO with 64 answers per step</td>
 <td>10 minutes of training per test</td>
 </tr>
 <tr>
@@ -98,43 +107,46 @@ Before the first update nothing has changed, so <span class="math-inline">\(s_i\
 </tr>
 </tbody>
 </table></div>
-<p>The mixture of experts does not fit RL on the 6 GB card: its rollout runs out of memory, not its update.</p>
+<p>MiniMind’s mixture-of-experts (MoE) model cannot run RL on the 6 GB card. An MoE layer sends each token to one or a
+few of several expert networks. The model’s update fits, but generating its rollouts, the sampled answers to be
+scored, runs out of memory.</p>
 </section><section class="sec"><div class="kicker">// § 03</div><h2 id="phase-0-on-the-laptop">Phase 0 on the laptop<a aria-hidden="true" class="anchor" href="#phase-0-on-the-laptop">#</a></h2>
-<p>The laptop experiments found the numerical bugs that shaped everything after them. From <code>code/</code>, after
-<a href="/guide/setup/">the laptop setup</a>:</p>
+<p>The laptop experiments found the numerical bugs that shaped everything after them. Run 3b repeats Run 3, an earlier
+laptop run, with seed 1 and every fix. Step 3 then runs on-policy GSPO, which samples every answer from the model
+being trained, in two arms that differ in learning rate. From <code>code/</code>, after <a href="/guide/setup/">the laptop setup</a>, run:</p>
 <pre class="code" data-lang="bash"><code>bash<span class="w"> </span>scripts/run3b.sh<span class="w">                 </span><span class="c1"># Run 3b: GSPO on MiniMind's 64M dense SFT model, 300 steps, about 75 min</span>
 bash<span class="w"> </span>scripts/step3.sh<span class="w"> </span>ab<span class="w">              </span><span class="c1"># on-policy GSPO: arm A (1e-7, seeds 0 1 2) and arm B (3e-7); about 5 h</span>
 </code></pre>
-<p><strong>What the public repository lacks.</strong> Both scripts check their runs against our own saved Phase 0 logs, and those
-logs are not in the public repository. <code>run3b.sh</code> first runs 10 steps and compares them with our Run 2 log
-(<code>logs/minimind_gspo_lr_sweep_1e-6.jsonl</code>); without that file it stops there. Its final analysis also reads our Run 3
-log.
+<p><strong>What the public repository lacks.</strong> Both scripts check their runs against my saved Phase 0 logs, which the public
+repository does not include. The script <code>run3b.sh</code> first runs 10 steps and compares them with my Run 2 log, from the
+learning-rate sweep (<code>logs/minimind_gspo_lr_sweep_1e-6.jsonl</code>). Without that file it stops there.</p>
+<p>The final analysis of <code>run3b.sh</code> also reads my Run 3 log.
 To train Run 3b without those comparisons, run its training line yourself, from <code>code/</code>:</p>
 <pre class="code" data-lang="bash"><code>../.venv/bin/python<span class="w"> </span>-u<span class="w"> </span>rl/minimind_gspo.py<span class="w"> </span>--tag<span class="w"> </span>run3b_1e-6<span class="w"> </span>--from_weight<span class="w"> </span>full_sft<span class="w"> </span>--batch_size<span class="w"> </span><span class="m">16</span><span class="w"> </span>--lr_warmup_updates<span class="w"> </span><span class="m">5</span><span class="w"> </span><span class="se">\</span>
 <span class="w">    </span>--learning_rate<span class="w"> </span>1e-6<span class="w"> </span>--adjust_every<span class="w"> </span><span class="m">20</span><span class="w"> </span>--start_tier<span class="w"> </span>warmup<span class="w"> </span>--steps<span class="w"> </span><span class="m">300</span><span class="w"> </span>--seed<span class="w"> </span><span class="m">1</span><span class="w"> </span>--eval_every<span class="w"> </span><span class="m">50</span><span class="w"> </span>--eval_n<span class="w"> </span><span class="m">200</span><span class="w"> </span><span class="se">\</span>
 <span class="w">    </span>--eval_samples<span class="w"> </span><span class="m">8</span><span class="w"> </span>--save_eval_answers<span class="w"> </span>--save_eval_weights<span class="w"> </span>--save_weight<span class="w"> </span>gspo_run3b<span class="w"> </span>--deterministic<span class="w"> </span>on
 </code></pre>
-<p>It writes <code>logs/minimind_gspo_run3b_1e-6.jsonl</code> and the held-out answers beside it. <code>step3.sh</code> needs no saved log of
-ours to train, but its final analysis compares with that Run 3b log, so run this first.</p>
+<p>It writes <code>logs/minimind_gspo_run3b_1e-6.jsonl</code>, with the answers on the held-out problems beside it. Training never
+sees those problems. The script <code>step3.sh</code> trains without any saved log of mine. Its final analysis compares with that
+Run 3b log, though, so train Run 3b first.</p>
 <ul>
-<li>
-<p><strong>What to expect.</strong> On-policy GSPO at 1e-7 raised held-out final-answer accuracy in 3 of 3 seeds, from 0.81% to
-5.9%, 5.9% and 5.4%.</p>
-</li>
-<li>
-<p><strong>Read it carefully.</strong> The grader reads only the final number, and the three seeds share one held-out set.</p>
-</li>
-<li>
-<p><strong>What it taught.</strong> Old, new and reference log-probabilities must come from identical mini-batches; otherwise the
-ratio moves with no learning at all. The sampler must also be the untruncated policy at temperature 1, or every
-update is off-policy.</p>
-</li>
+<li><strong>What to expect.</strong> On-policy GSPO at a rate of 1e-7 raised held-out final-answer accuracy in 3 of 3 seeds, from
+0.81% to 5.9%, 5.9% and 5.4%.</li>
+<li><strong>Read it carefully.</strong> The grader reads only the final number, and the three seeds share one held-out set. So “3 of
+3” covers training randomness only.</li>
+<li><strong>What it taught.</strong> The old, new and reference log-probabilities must come from identical mini-batches, or the ratio
+moves with no learning at all. Here the reference is a frozen copy of the starting model. The sampler must also be
+the untruncated policy at temperature 1, or every update is off-policy, trained on answers from another
+distribution.</li>
 </ul>
 <p>The rest of this page runs the full model.</p>
 </section><section class="sec"><div class="kicker">// § 04</div><h2 id="on-8h100">On 8×H100<a aria-hidden="true" class="anchor" href="#on-8h100">#</a></h2>
 <h3 id="the-settings">The settings<a aria-hidden="true" class="anchor" href="#the-settings">#</a></h3>
-<p><a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/megatron/gspo.sh" rel="noopener" target="_blank">code/scripts/megatron/gspo.sh</a> runs Megatron’s own RL loop (<code>train_rl.py</code>)
-with our patch and our curriculum agent.</p>
+<p>The script <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/megatron/gspo.sh" rel="noopener" target="_blank">code/scripts/megatron/gspo.sh</a> runs Megatron’s own RL loop
+(<code>train_rl.py</code>) with my patch and my curriculum agent.
+Megatron-LM is NVIDIA’s library for training large transformers across many GPUs. Among other changes, my patch adds
+GSPO’s sequence-level ratio and the correctness filter to it. My curriculum agent serves the training problems by
+difficulty tier and scores the answers with my reward.</p>
 <div class="table-wrap"><table>
 <thead>
 <tr>
@@ -145,7 +157,7 @@ with our patch and our curriculum agent.</p>
 <tbody>
 <tr>
 <td>Ratio</td>
-<td>sequence level, clipped per answer; KL penalty β = 0.01 to the SFT model; no entropy term</td>
+<td>sequence level and clipped per answer, with a KL penalty of β = 0.01 toward the SFT model and no entropy bonus</td>
 </tr>
 <tr>
 <td>Groups</td>
@@ -153,40 +165,44 @@ with our patch and our curriculum agent.</p>
 </tr>
 <tr>
 <td>Sampling</td>
-<td>temperature 1, no top-k, no top-p, no BOS token, no sequence packing</td>
+<td>temperature 1 with no top-k or top-p cut, no BOS (beginning-of-sequence) token, and no sequence packing</td>
 </tr>
 <tr>
 <td>Length</td>
-<td>a hard stop at 1,536 tokens for prompt plus answer; the reward’s penalty starts at 768 tokens and reaches −1 at 1,024</td>
+<td>a hard stop at 1,536 tokens for prompt plus answer, and a reward penalty that starts at 768 tokens and reaches −1 at 1,024</td>
 </tr>
 <tr>
 <td>Optimizer</td>
-<td>Adam, constant rate after a 5-update warm-up; micro-batch 1; gradient clip 1</td>
+<td>Adam, a constant rate after a 5-update warm-up, micro-batch 1 and a gradient-norm clip of 1</td>
 </tr>
 <tr>
 <td>Router</td>
-<td>the main run’s router with its balancing frozen (<code>ROUTER_MAIN_RL</code>)</td>
+<td>the main run’s router, which picks each token’s experts, with its load balancing frozen (<code>ROUTER_MAIN_RL</code>)</td>
 </tr>
 <tr>
 <td>Saves</td>
-<td>full checkpoints with the optimizer state every 50 GSPO steps; the curriculum state every step</td>
+<td>full checkpoints with the optimizer state every 50 GSPO steps, and the curriculum state every step</td>
 </tr>
 </tbody>
 </table></div>
-<p>The reference model is the SFT checkpoint. Megatron loads it at the start and keeps it fixed for the whole run, also
-after a restart.
-Micro-batch 1 is not a choice: Megatron’s RL forward pass holds exactly one answer, and <code>check_flags.py</code> refuses more.</p>
-<p><strong>Batch sizes.</strong> Megatron counts RL iterations in optimizer updates, so every interval is a multiple of the updates per
-step:</p>
-<div class="math-display">\[B_{\text{global}} = \frac{P \times G}{U}\]</div>
-<p>where <span class="math-inline">\(P\)</span> is the prompts per GSPO step, <span class="math-inline">\(G\)</span> the answers per prompt, <span class="math-inline">\(U\)</span> the optimizer updates per step, and
-<span class="math-inline">\(B_{\text{global}}\)</span> the answers in one update.</p>
+<p>The <strong>KL penalty</strong> keeps the policy near a fixed reference model. It adds β times their Kullback–Leibler (KL)
+divergence to the loss.
+The KL divergence measures how far one probability distribution sits from another.</p>
+<p>The reference model is the SFT checkpoint. Megatron loads it at the start and keeps it fixed for the whole run, even
+after a restart.</p>
+<p>A <strong>micro-batch</strong> is the set of rows in one forward pass. Megatron’s RL forward pass holds exactly one answer, so
+micro-batch 1 is forced, and <code>check_flags.py</code> refuses more.</p>
+<p><strong>Batch sizes.</strong> A GSPO step is one batch of rollouts and the updates made on it. Megatron counts RL iterations in
+optimizer updates, so every interval must be a multiple of the updates per step:</p>
+<div class="math-display">\[B_{\text{global}} = \frac{P \times G}{U} \tag{2}\]</div>
+<p>where <span class="math-inline">\(P\)</span> is the number of prompts per GSPO step, <span class="math-inline">\(G\)</span> the answers per prompt and <span class="math-inline">\(U\)</span> the optimizer updates per step.
+The global batch <span class="math-inline">\(B_{\text{global}}\)</span> is the number of answers in one update.</p>
 <p>In words: one step’s rollouts are split evenly across its updates.</p>
-<p>Our main run used <span class="math-inline">\(P = 16\)</span>, <span class="math-inline">\(G = 32\)</span> and <span class="math-inline">\(U = 4\)</span>: 512 rollouts per step and 128 answers per update.</p>
+<p>My main run used <span class="math-inline">\(P = 16\)</span>, <span class="math-inline">\(G = 32\)</span> and <span class="math-inline">\(U = 4\)</span>, which gives 512 rollouts per step and 128 answers per update.</p>
 <p>So “every 50 GSPO steps” is every 200 iterations, for saves and in-run evaluations alike.</p>
 <h3 id="1-calibrate-the-learning-rate">1. Calibrate the learning rate<a aria-hidden="true" class="anchor" href="#1-calibrate-the-learning-rate">#</a></h3>
-<p>Each calibration run is one GSPO step, its 4 updates, from the SFT weights. Nothing is saved.</p>
-<p>Set our main run’s group settings first; they stay set for every step below:</p>
+<p>Each calibration run makes one GSPO step, with its 4 updates, from the SFT weights, and saves nothing.</p>
+<p>First set my main run’s group settings, which stay set for every step below:</p>
 <pre class="code" data-lang="bash"><code><span class="nb">export</span><span class="w"> </span><span class="nv">GROUP_SIZE</span><span class="o">=</span><span class="m">32</span><span class="w"> </span><span class="nv">PROMPTS_PER_STEP</span><span class="o">=</span><span class="m">16</span><span class="w"> </span><span class="nv">RL_ENV_CONFIG</span><span class="o">=</span>code/rl/curriculum_env_medium.yaml
 <span class="k">for</span><span class="w"> </span>lr<span class="w"> </span><span class="k">in</span><span class="w"> </span>1e-7<span class="w"> </span>3e-7<span class="w"> </span>1e-6<span class="p">;</span><span class="w"> </span><span class="k">do</span>
 <span class="w">  </span><span class="nv">CALIBRATION</span><span class="o">=</span><span class="m">1</span><span class="w"> </span><span class="nv">GSPO_LR</span><span class="o">=</span><span class="nv">$lr</span><span class="w"> </span><span class="nv">SFT_CKPT</span><span class="o">=</span>/workspace/ckpt/sft<span class="w"> </span>run<span class="w"> </span>cal_<span class="nv">$lr</span><span class="w"> </span>bash<span class="w"> </span><span class="nv">$M</span>/gspo.sh
@@ -194,41 +210,47 @@ step:</p>
 python<span class="w"> </span>-I<span class="w"> </span>code/scripts/gspo_calibration_report.py<span class="w"> </span>--run<span class="w"> </span>1e-7<span class="o">=</span>/workspace/runs/cal_1e-7<span class="w"> </span><span class="se">\</span>
 <span class="w">    </span>--run<span class="w"> </span>3e-7<span class="o">=</span>/workspace/runs/cal_3e-7<span class="w"> </span>--run<span class="w"> </span>1e-6<span class="o">=</span>/workspace/runs/cal_1e-6<span class="w">        </span><span class="c1"># prints the chosen GSPO_LR</span>
 </code></pre>
-<p><code>curriculum_env_medium.yaml</code> starts at the medium tier and holds it there.
-The default tier, easy, gave our SFT model almost no mixed groups (see <a href="/guide/sft/">the SFT gate</a>).
-The report’s rule picks the highest rate whose clipped share <span class="math-inline">\(C\)</span> stays at or below 0.30. <span class="math-inline">\(C\)</span> counts answers clipped in
-the direction their advantage pushes, on the updates after the first.</p>
-<p><strong>Our calibration.</strong> The three runs took 375 s, 357 s and 421 s.
-<span class="math-inline">\(C\)</span> was 13.0%, 12.0% and 4.2% at 1e-7, 3e-7 and 1e-6. It fell as the rate rose tenfold, so it measured noise, not the
-rate. The rule chose 1e-6.</p>
+<p>The config <code>curriculum_env_medium.yaml</code> starts at the medium tier of the curriculum and holds it there.
+The default tier, easy, gave my SFT model almost no mixed groups, the groups with both right and wrong answers (see
+<a href="/guide/sft/">the SFT gate</a>).</p>
+<p>The report’s rule picks the highest rate whose clipped share <span class="math-inline">\(C\)</span> stays at or below 0.30. The share <span class="math-inline">\(C\)</span> counts answers
+clipped in the direction their advantage pushes, on the updates after the first.</p>
+<p><strong>My calibration.</strong> The three runs took 375 s, 357 s and 421 s.
+At 1e-7, 3e-7 and 1e-6, the clipped share <span class="math-inline">\(C\)</span> was 13.0%, 12.0% and 4.2%. It fell as the rate rose tenfold, so noise
+drove it, and the rule chose 1e-6.</p>
 <h3 id="2-check-the-gate-and-the-first-update">2. Check the gate and the first update<a aria-hidden="true" class="anchor" href="#2-check-the-gate-and-the-first-update">#</a></h3>
-<p>Read the first calibration run before anything else:</p>
+<p>The gate, from <a href="/guide/sft/">the SFT guide</a>, decides whether RL can start. Read the first calibration run before
+anything else:</p>
 <pre class="code" data-lang="bash"><code>python<span class="w"> </span>-I<span class="w"> </span>code/scripts/gspo_run_report.py<span class="w"> </span>/workspace/runs/cal_1e-7
 </code></pre>
 <ul>
 <li>
-<p><strong>Group signal:</strong> at least 30% of the step’s groups must be mixed (<code>step_stats.jsonl</code>). Ours read 43.8% of 16 groups
-on the first calibration run, with a solve rate of 2.73%: PASS.
-The other two runs’ first steps, sampled from the same SFT weights, read 31.3% and 12.5%. One batch of 16 groups is a
-noisy gate, and the third draw alone would have failed it, so read all three.</p>
+<p><strong>Group signal:</strong> the share of the step’s groups that are mixed, recorded in <code>step_stats.jsonl</code>, must be at least
+30%. My first calibration run had 43.8% of its 16 groups mixed, with 2.73% of answers right, a PASS.
+The other two runs’ first steps, sampled from the same SFT weights, read 31.3% and 12.5%. One batch of 16 groups is
+a noisy gate, which the third draw alone would have failed, so read all three.</p>
 </li>
 <li>
-<p><strong>Loss and gradients finite:</strong> ours passed.</p>
+<p><strong>Loss and gradients finite:</strong> this check passed on my run.</p>
 </li>
 <li>
-<p><strong>The first update’s ratio:</strong> exactly 1, and the KL to the reference about 0. On one GPU both held exactly, in the
-rehearsal and in the control run.
-On 8 GPUs they did not: before any weight change, the median <span class="math-inline">\(|\log s_i|\)</span> was 0.0049 (p99 0.034), and the KL was
-0.0027.</p>
+<p><strong>The first update’s ratio:</strong> exactly 1, with the KL to the reference about 0. On one GPU both held exactly, in the
+rehearsal and in <a href="/guide/control-run/">the control run</a>.
+On 8 GPUs they did not hold. Before any weight change, the median <span class="math-inline">\(|\log s_i|\)</span> was 0.0049 (p99, the 99th percentile,
+0.034), and the KL was 0.0027.</p>
 </li>
 </ul>
-<p>The cause is numerical: Megatron’s no-gradient log-prob pass and its training pass differ slightly at expert
-parallelism 8. Routing, batch composition and dropout were ruled out from the code.
-Megatron’s batch-invariant mode would fix it, but it needs FlashAttention 3 or 4, which our image lacked.</p>
-<p>That noise is 16× the paper’s clip. At the paper’s clip it alone clipped 19.5%, 13.3% and 3.9% of the first update’s
-answers in the three runs.
-So I set the clip just above it: <code>GSPO_CLIP_LOW=2e-2 GSPO_CLIP_HIGH=2.7e-2</code>, which noise clipped 0% of the time.</p>
-<p>On 8 GPUs, measure your own noise first and set the clip above it.</p>
+<p>The likely cause is numerical. At expert parallelism 8, which spreads each layer’s experts over 8 GPUs, Megatron’s
+no-gradient log-prob pass and its training pass may differ slightly. Reading the code ruled out routing, batch
+composition and dropout. This remaining explanation is untested.</p>
+<p>Megatron’s batch-invariant mode uses batch-invariant kernels and combines the experts’ outputs in a fixed order. If
+that explanation is right, the mode should make the first update’s ratio exactly 1. It needs FlashAttention, a library
+of fused attention kernels, at version 3 or 4, and my container image had only 2.7.4.</p>
+<p>That noise is 16× the paper’s clip. At the paper’s clip, the noise alone clipped 19.5%, 13.3% and 3.9% of the first
+update’s answers in the three runs.</p>
+<p>So I widened the clip to <code>GSPO_CLIP_LOW=2e-2 GSPO_CLIP_HIGH=2.7e-2</code>. An offline recomputation from the logged ratios
+shows that the noise would have clipped none of the first update’s answers.
+On 8 GPUs, measure your own noise first and set the clip above it.</p>
 <h3 id="3-run-gspo">3. Run GSPO<a aria-hidden="true" class="anchor" href="#3-run-gspo">#</a></h3>
 <pre class="code" data-lang="bash"><code><span class="nb">export</span><span class="w"> </span><span class="nv">GROUP_SIZE</span><span class="o">=</span><span class="m">32</span><span class="w"> </span><span class="nv">PROMPTS_PER_STEP</span><span class="o">=</span><span class="m">16</span><span class="w"> </span><span class="nv">RL_ENV_CONFIG</span><span class="o">=</span>code/rl/curriculum_env_medium.yaml<span class="w"> </span><span class="se">\</span>
 <span class="w">       </span><span class="nv">GSPO_CLIP_LOW</span><span class="o">=</span>2e-2<span class="w"> </span><span class="nv">GSPO_CLIP_HIGH</span><span class="o">=</span><span class="m">2</span>.7e-2
@@ -237,39 +259,49 @@ So I set the clip just above it: <code>GSPO_CLIP_LOW=2e-2 GSPO_CLIP_HIGH=2.7e-2<
 <span class="w">  </span><span class="nv">EXIT_MINS</span><span class="o">=</span><span class="m">85</span><span class="w"> </span>run<span class="w"> </span>gspo<span class="w"> </span>bash<span class="w"> </span><span class="nv">$M</span>/gspo.sh
 <span class="nb">unset</span><span class="w"> </span>EXTRA_ARGS
 </code></pre>
-<p><code>GSPO_LR=1e-6</code> and <code>EXIT_MINS=85</code> were our calibrated rate and time limit; use yours. With <code>--load</code> empty at the first
-launch, Megatron starts from the SFT checkpoint by itself. Do not add <code>--finetune</code>, or a restart starts over.</p>
+<p>The values <code>GSPO_LR=1e-6</code> and <code>EXIT_MINS=85</code> were my calibrated rate and time limit, so use your own. With <code>--load</code>
+empty at the first launch, Megatron starts from the SFT checkpoint by itself. Do not add <code>--finetune</code>, which loads the
+weights alone and resets the iteration to 0, or a restart starts over.</p>
 <h3 id="4-watch-it">4. Watch it<a aria-hidden="true" class="anchor" href="#4-watch-it">#</a></h3>
 <ul>
-<li>The agent’s line every step: solve rate, mixed groups, answer length, tier. The same numbers go to
+<li><strong>The agent’s line.</strong> Every step, the curriculum agent prints the solve rate, the share of mixed groups, the answer
+length and the tier. The solve rate is the share of answers graded right. The same numbers go to
 <code>step_stats.jsonl</code>.</li>
-<li>In W&amp;B: <code>rl/clipped_sequences</code>, <code>rl/seq_kl</code>, <code>rl/sampler_learner_gap</code>, Megatron’s own <code>mean_inf_train_prob_abs_diff</code>,
-and the timers.</li>
-<li>The run report, at any time (KL mean, median and p99; clipping by mini-batch; the alarms):</li>
+<li><strong>W&amp;B.</strong> Weights &amp; Biases (W&amp;B), the experiment tracker, logs the timers and four signals. Two are the share of
+clipped answers (<code>rl/clipped_sequences</code>) and the KL per answer (<code>rl/seq_kl</code>). The other two,
+<code>rl/sampler_learner_gap</code> and Megatron’s own <code>mean_inf_train_prob_abs_diff</code>, measure how far the generating engine’s
+token probabilities sit from the trainer’s.</li>
+<li><strong>The run report.</strong> Run it at any time for the KL’s mean, median and p99, the clipping by mini-batch, and the
+alarms:</li>
 </ul>
 <pre class="code" data-lang="bash"><code>python<span class="w"> </span>-I<span class="w"> </span>code/scripts/gspo_run_report.py<span class="w"> </span>/workspace/runs/gspo
 python<span class="w"> </span><span class="nv">$GIST_DIR</span>/router_watch.py<span class="w"> </span>counts<span class="w"> </span>/workspace/ckpt/gspo/tokens_per_expert<span class="w"> </span><span class="nv">$RW</span><span class="w"> </span>&gt;<span class="w"> </span>/workspace/runs/gspo/maxvio.jsonl
 </code></pre>
-<p>The second line reads MaxVio every GSPO step, with step 1 as the baseline. Nothing rebalances the experts during RL,
-so the alarm is MaxVio above twice its step-1 value.
-If it fires, raise β from 0.01 to 0.05, then halve the rate.
-Our MaxVio read 6.29–6.41 at every step, flat. That level is padding: rows are padded to 1,536 tokens, and the RL
-training forward routes the padding too.
-At step 50 (iteration 200), compare the dev split’s greedy solve rate with step 0, and read the KL’s median and p99.</p>
-<p><strong>How long a step takes.</strong> In synchronous RL the trainer waits while the model generates, so:</p>
-<div class="math-display">\[t_{\text{step}} \approx t_{\text{rollout}} + t_{\text{logprob}} + n_{\text{upd}} \, t_{\text{update}}\]</div>
-<p>where <span class="math-inline">\(t_{\text{rollout}}\)</span> is the time to generate all <span class="math-inline">\(P \times G\)</span> answers (set by the longest one),
-<span class="math-inline">\(t_{\text{logprob}}\)</span> the old and reference log-probability passes, <span class="math-inline">\(n_{\text{upd}}\)</span> the timed updates, and
-<span class="math-inline">\(t_{\text{update}}\)</span> one update.</p>
+<p>The second line reads MaxVio every GSPO step, with step 1 as the baseline. MaxVio is the busiest expert’s load
+divided by the mean load, minus 1, so 0 is perfectly even. Nothing rebalances the experts during RL, so the alarm is
+MaxVio above twice its step-1 value.
+If it fires, raise β from 0.01 to 0.05, then halve the rate.</p>
+<p>My MaxVio read 6.29–6.41 at every step, flat. Padding sets that level, because rows are padded to 1,536 tokens and
+the RL training forward routes the padding too.</p>
+<p>At step 50 (iteration 200), compare the dev split’s greedy solve rate with step 0, and read the KL’s median and p99.</p>
+<p>Greedy decoding always takes the most likely next token, and the dev split holds curriculum problems kept out of
+training.</p>
+<p><strong>How long a step takes.</strong> In synchronous RL each phase waits for the one before it, so the trainer sits idle while
+the model generates:</p>
+<div class="math-display">\[t_{\text{step}} \approx t_{\text{rollout}} + t_{\text{logprob}} + U \, t_{\text{update}} \tag{3}\]</div>
+<p>where <span class="math-inline">\(t_{\text{step}}\)</span> is one GSPO step’s time, and <span class="math-inline">\(t_{\text{rollout}}\)</span> the time to generate all <span class="math-inline">\(P \times G\)</span>
+answers, set by the longest one. The log-prob passes, which compute the old and reference log-probabilities, take
+<span class="math-inline">\(t_{\text{logprob}}\)</span>. Each of the <span class="math-inline">\(U\)</span> updates per step, as in (2), takes <span class="math-inline">\(t_{\text{update}}\)</span>.</p>
 <p>In words: generation dominates, and it lasts as long as the longest answer in the batch.</p>
-<p>Our first step was the slowest, at 346 s. Over the 44 complete steps the median step took 111 s: one rollout
-iteration (generation, grading, scoring and the first update), then three more updates of about 8.5 s each.
-Generation and grading took 57.5% of the logged time, scoring 11.8% and the four updates 30.7%.
-Over the whole run, 45 steps took 5,277 s, an average of about 117 s per step.
+<p>My first step was the slowest, at 346 s, and the median of the 44 complete steps was 111 s. A step is one rollout
+iteration followed by three more updates of about 8.5 s each. The rollout iteration covers generation, grading, the
+log-prob passes and the first update. Generation and grading took 57.5% of the logged time, the log-prob passes 11.8%
+and the four updates and overheads 30.7%.</p>
+<p>Over the whole run, 45 steps took 5,277 s, an average of about 117 s per step.
 To plan a run, divide your time limit by a step time measured on your own first steps.</p>
 <h3 id="5-after-gspo">5. After GSPO<a aria-hidden="true" class="anchor" href="#5-after-gspo">#</a></h3>
-<p>The router’s change during RL, the counts, the routing at the end of RL, the forgetting check, and the after-GSPO
-evaluation:</p>
+<p>These commands record the router’s change during RL, the expert counts and the routing at the end of RL. Then they
+run the forgetting check and the after-GSPO evaluation:</p>
 <pre class="code" data-lang="bash"><code>python<span class="w"> </span>-I<span class="w"> </span>code/scripts/checkpoint_router_bias.py<span class="w"> </span><span class="s2">"</span><span class="nv">$MEGATRON_PATH</span><span class="s2">"</span><span class="w"> </span>/workspace/ckpt/gspo<span class="w"> </span>--all<span class="w"> </span><span class="se">\</span>
 <span class="w">    </span>--base<span class="w"> </span>/workspace/ckpt/sft<span class="w"> </span>&gt;<span class="w"> </span>/workspace/runs/gspo/router_bias.jsonl
 cp<span class="w"> </span>-r<span class="w"> </span>/workspace/ckpt/gspo/tokens_per_expert<span class="w"> </span>/workspace/runs/gspo/
@@ -286,11 +318,13 @@ python<span class="w"> </span>-I<span class="w"> </span>code/scripts/gspo_run_re
 python<span class="w"> </span>-I<span class="w"> </span>code/scripts/eval_budget.py<span class="w"> </span>--name<span class="w"> </span>eval_gspo<span class="w"> </span>--ckpt<span class="w"> </span>/workspace/ckpt/gspo<span class="w"> </span><span class="se">\</span>
 <span class="w">    </span>--config<span class="w"> </span>code/rl/heldout_eval_env.yaml<span class="w"> </span>--budget-min<span class="w"> </span><span class="m">15</span>
 </code></pre>
-<p>The <code>gspo_end</code> run is one calibration step from the final weights, only to record their routing.</p>
-<p>With the balancing frozen, expect the router-bias report to show no change.</p>
+<p>The <code>gspo_end</code> run makes one calibration step from the final weights, only to record their routing.</p>
+<p>The router-bias report gives each layer’s mean absolute change in its per-expert biases since the SFT checkpoint. With
+the balancing frozen, expect it to show no change.</p>
+<p>The forgetting check measures perplexity, the exponential of the average per-token loss, on held-out pretraining text.</p>
 <h3 id="6-optional-train-only-on-learnable-problems">6. Optional: train only on learnable problems<a aria-hidden="true" class="anchor" href="#6-optional-train-only-on-learnable-problems">#</a></h3>
-<p>GSPO learns nothing from a problem whose answers are all wrong. Our GSPO-B run first asked the SFT model each
-medium-tier problem 16 times, kept the problems with between 1 and 15 right answers, and ran GSPO on those.</p>
+<p>GSPO learns nothing from a problem whose answers are all wrong. My GSPO-B run first asked the SFT model each
+medium-tier problem 16 times. It kept the problems with between 1 and 15 right answers, and ran GSPO on those.</p>
 <pre class="code" data-lang="bash"><code><span class="nv">STALL_MIN</span><span class="o">=</span><span class="m">30</span><span class="w"> </span><span class="nv">EVAL_CKPT</span><span class="o">=</span>/workspace/ckpt/sft<span class="w"> </span><span class="nv">EVAL_CONFIG</span><span class="o">=</span>code/rl/medium_filter_env.yaml<span class="w"> </span><span class="nv">EVAL_PROMPTS</span><span class="o">=</span><span class="m">5000</span><span class="w"> </span><span class="se">\</span>
 <span class="w">    </span>run<span class="w"> </span>medium_filter<span class="w"> </span>bash<span class="w"> </span><span class="nv">$M</span>/eval.sh
 <span class="nv">LEARN</span><span class="o">=</span>/dev/shm/data/curriculum_learnable
@@ -298,18 +332,22 @@ python<span class="w"> </span>-I<span class="w"> </span>code/scripts/build_learn
 <span class="nv">CURRICULUM_DIR</span><span class="o">=</span><span class="nv">$LEARN</span><span class="w"> </span><span class="nv">GSPO_LR</span><span class="o">=</span>1e-6<span class="w"> </span><span class="nv">EXIT_MINS</span><span class="o">=</span><span class="m">85</span><span class="w"> </span><span class="nv">SFT_CKPT</span><span class="o">=</span>/workspace/ckpt/sft<span class="w"> </span><span class="nv">CKPT_DIR</span><span class="o">=</span>/workspace/ckpt/gspo_filtered<span class="w"> </span><span class="se">\</span>
 <span class="w">    </span>run<span class="w"> </span>gspo_filtered<span class="w"> </span>bash<span class="w"> </span><span class="nv">$M</span>/gspo.sh
 </code></pre>
-<p><code>build_learnable_tier.py</code> copies every other file of the curriculum unchanged.
-<strong>Specific to our machines:</strong> <code>LEARN</code> was a folder in RAM beside our staged data; any folder works.</p>
+<p>The script <code>build_learnable_tier.py</code> copies every other file of the curriculum unchanged.
+<strong>Specific to my machines:</strong> <code>LEARN</code> was a folder in RAM beside my staged data, and any folder works.</p>
 </section><section class="sec"><div class="kicker">// § 05</div><h2 id="what-to-expect">What to expect<a aria-hidden="true" class="anchor" href="#what-to-expect">#</a></h2>
-<p><strong>GSPO-A</strong> (the main run): 45 GSPO steps, 177 updates, stopped by the 85-minute limit.</p>
+<p><strong>GSPO-A</strong>, the main run, made 45 GSPO steps and 177 updates before the 85-minute limit stopped it.</p>
 <ul>
-<li><strong>Training.</strong> The solve rate went from 2.25% (first 22 steps) to 2.79% (last 23): suggestive, not significant
-(Welch t 1.68).</li>
-<li><strong>The policy moved steadily.</strong> The KL to SFT rose from 0.0024, the noise floor, to 0.028 by step 39; 0–1.6% of
-answers were clipped per update; 97–99% of answers kept the format.</li>
-<li><strong>No forgetting.</strong> Hold-out perplexity 22.76, against 22.74 after SFT.</li>
+<li><strong>Training.</strong> The solve rate went from 2.25% over the first 22 steps to 2.79% over the last 23. Welch’s t-test,
+which compares two means without assuming equal variances, gave t = 1.68. That is suggestive but short of
+significance.</li>
+<li><strong>The policy moved steadily.</strong> The KL to SFT rose from 0.0024, the noise floor, to 0.028 by step 39. Each update
+clipped 0–1.6% of answers, and 97–99% of answers kept the required format.</li>
+<li><strong>No forgetting.</strong> The hold-out perplexity was 22.76, against 22.74 after SFT.</li>
 </ul>
-<p><strong>The held-out evaluation</strong>, paired on the same 1,178 problems as after SFT:</p>
+<p><strong>The held-out evaluation</strong> compared GSPO-A with SFT on the same 1,178 problems from six math test sets. The metric
+pass@8 is the share of problems with at least one right answer among 8 samples. A p-value is the chance of a
+difference at least this large if nothing had changed. Each p in the table comes from McNemar’s exact two-sided test,
+which compares the problems that flipped each way:</p>
 <div class="table-wrap"><table>
 <thead>
 <tr>
@@ -321,13 +359,13 @@ answers were clipped per update; 97–99% of answers kept the format.</li>
 </thead>
 <tbody>
 <tr>
-<td>Greedy accuracy, pooled</td>
+<td>Greedy accuracy, pooled over the six sets</td>
 <td>1.9%</td>
 <td>2.6%</td>
 <td>0.24</td>
 </tr>
 <tr>
-<td>pass@8, pooled</td>
+<td>pass@8, pooled over the six sets</td>
 <td>10.5%</td>
 <td>13.2%</td>
 <td>0.038</td>
@@ -346,26 +384,29 @@ answers were clipped per update; 97–99% of answers kept the format.</li>
 </tr>
 </tbody>
 </table></div>
-<p>In avg@8, the share of right answers among 8 samples, the six-set mean went from 1.46% to 2.04%, a paired +0.58
-points with p = 0.002.
-GSPO-A improved the sets nearest its training tier, while GSM8K and MATH did not move.</p>
-<p><strong>GSPO-B</strong> (learnable problems only): 418 of 1,905 medium-tier problems were learnable, 22%; it ran 46 steps in
-5,182 s.
-It learned its own pool much faster, a solve rate of 4.89% → 7.31% (t 4.24), but on the held-out tests it could not
-be told apart from GSPO-A (greedy p = 0.31, pass@8 p = 0.22).</p>
-<p><strong>The router through RL:</strong> the mean router z-loss went from 25.3 to 25.9 (+2.4%), and the entropy of the 8 selected
-weights from 1.996 to 1.989 nats. The routing did not drift.</p>
-<p>Our model’s gain was small, and <a href="/guide/control-run/">the control run</a> shows why: the same pipeline on a stronger base
-model matched a published result.</p>
+<p>In avg@8, the share of right answers among 8 samples, the six-set mean went from 1.46% to 2.04%. That is a paired
+gain of +0.58 points, with p = 0.002.
+GSPO-A improved the sets nearest its training tier, while the harder GSM8K and MATH did not move.</p>
+<p><strong>GSPO-B</strong> trained on learnable problems only. Of 1,905 medium-tier problems, 418 (22%) were learnable, and the run
+made 46 steps in 5,182 s.
+It learned its own pool much faster, with a solve rate rising from 4.89% to 7.31% (t 4.24). On the held-out tests,
+though, it could not be told apart from GSPO-A (greedy p = 0.31, pass@8 p = 0.22).</p>
+<p><strong>The router through RL:</strong> the router z-loss, averaged over the layers, went from 25.3 to 25.9 (+2.4%). The z-loss is
+the squared log-sum-exp of the router’s logits, its raw outputs, averaged over tokens, so it grows with their size.
+The entropy of the 8 chosen experts’ weights, at most ln 8 = 2.079 nats, went from 1.996 to 1.989. The routing did not
+drift.</p>
+<p>My model’s gain was small, and <a href="/guide/control-run/">the control run</a> shows why. There, the same pipeline on a
+stronger base model matched a published result. So the small gain came from my base model.</p>
 </section><section class="sec"><div class="kicker">// § 06</div><h2 id="check-that-it-worked">Check that it worked<a aria-hidden="true" class="anchor" href="#check-that-it-worked">#</a></h2>
 <ul>
-<li>On one GPU, the first update’s ratio is exactly 1 and the KL 0. On 8 GPUs, record the noise and set the clip above
-it.</li>
-<li>The KL to SFT rises slowly; the 10-step mean stays under 0.1.</li>
-<li>On updates 2–4, the clipped share stays under 0.30.</li>
-<li>At least 30% of groups stay mixed, and format compliance stays above 90%.</li>
-<li>MaxVio stays under twice its step-1 value.</li>
-<li>The held-out evaluation is compared with SFT’s on the same problems, with a paired test.</li>
+<li><strong>First update.</strong> On one GPU, the first update’s ratio is exactly 1 and the KL is 0. On 8 GPUs, record the noise and
+set the clip above it.</li>
+<li><strong>KL.</strong> The KL to SFT rises slowly, and its 10-step mean stays under 0.1.</li>
+<li><strong>Clipping.</strong> On updates 2–4 of each step, the clipped share stays under 0.30.</li>
+<li><strong>Signal and format.</strong> At least 30% of groups stay mixed, and format compliance, the share of answers in the
+required format, stays above 90%.</li>
+<li><strong>Balance.</strong> MaxVio stays under twice its step-1 value.</li>
+<li><strong>Evaluation.</strong> Compare the held-out evaluation with SFT’s on the same problems, using a paired test.</li>
 </ul>
 </section><section class="sec"><div class="kicker">// § 07</div><h2 id="common-problems">Common problems<a aria-hidden="true" class="anchor" href="#common-problems">#</a></h2>
 <div class="table-wrap"><table>
@@ -378,38 +419,38 @@ it.</li>
 </thead>
 <tbody>
 <tr>
-<td><code>RuntimeError: expected 3D tensor</code> in Transformer Engine’s fused RoPE after the rollouts</td>
-<td>micro-batch above 1: Megatron’s RL forward holds one row</td>
-<td>micro-batch 1; <code>check_flags.py</code> refuses more</td>
+<td><code>RuntimeError: expected 3D tensor</code> in Transformer Engine’s fused RoPE (rotary position embedding) kernel after the rollouts</td>
+<td>a micro-batch above 1, while Megatron’s RL forward holds one row</td>
+<td>micro-batch 1, and <code>check_flags.py</code> refuses more</td>
 </tr>
 <tr>
 <td>a crashed run sits at 0% GPU holding memory</td>
-<td>the inference coordinator was not a daemon process</td>
-<td>our patch makes it one; the stall guard stops any quiet run</td>
+<td>the inference coordinator ran as a non-daemon process, so Python’s exit waited for it</td>
+<td>my patch makes it a daemon, and the stall guard stops any run that goes quiet</td>
 </tr>
 <tr>
 <td><code>AttributeError</code> at the first update</td>
 <td><code>--check-for-spiky-loss</code> calls a method Megatron lacks</td>
-<td>off for RL runs (<code>LOG_RL</code>)</td>
+<td>the flag is off for RL runs (<code>LOG_RL</code>)</td>
 </tr>
 <tr>
 <td><code>ModuleNotFoundError: openai</code>, or no web backend</td>
-<td>the image lacks the RL loop’s packages</td>
-<td>the setup script installs them at Megatron’s lock versions</td>
+<td>the container image lacks the RL loop’s packages</td>
+<td>the setup script installs them at the versions in Megatron’s lock file</td>
 </tr>
 <tr>
 <td>the restart loads its own checkpoint “at iteration 0”</td>
 <td><code>--finetune</code> on a restart</td>
-<td>leave it out; Megatron starts from the SFT checkpoint by itself</td>
+<td>leave it out, and the first launch starts from the SFT checkpoint while a restart resumes its own</td>
 </tr>
 <tr>
 <td>“–moe-pad-experts-for-cuda-graph-inference must be set” on 8 GPUs</td>
-<td>Megatron’s RL inference always uses CUDA graphs with expert parallelism</td>
-<td><code>rl_common.sh</code> adds the flag to every RL launch</td>
+<td>with expert parallelism, Megatron’s RL inference requires the flag, because the loop selects CUDA graphs, recorded kernel sequences replayed in one launch</td>
+<td><code>rl_common.sh</code> adds the flag to every RL launch of an MoE model</td>
 </tr>
 <tr>
 <td>the policy drifts with every advantage 0</td>
-<td>the router’s bias rule and balance loss still produce gradients</td>
+<td>the router’s bias rule still moves the routing, and its balance loss still produces gradients</td>
 <td><code>ROUTER_MAIN_RL</code> freezes both</td>
 </tr>
 <tr>
@@ -419,8 +460,8 @@ it.</li>
 </tr>
 <tr>
 <td>the first update’s ratio is not 1 on 8 GPUs</td>
-<td>numerical noise between two passes at expert parallelism 8</td>
-<td>measure it, set the clip above it</td>
+<td>likely numerical noise between two passes at expert parallelism 8 (untested)</td>
+<td>measure it, then set the clip above it</td>
 </tr>
 </tbody>
 </table></div>

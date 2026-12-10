@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Data and model cards · Prince Osei Aboagye</title>
-<meta name="description" content="Sources, licences as recorded in my notebook, uses and limitations of every dataset and base model in the project, followed by a card for each of my checkpoints with its training, evaluation, intended use and limitations.">
+<meta name="description" content="Where each dataset and base model came from, its licence as my notebook records it, what I used it for and its limits. Each of my checkpoints then gets a card with its training, evaluation, intended use and limitations.">
 <meta name="author" content="Prince Osei Aboagye">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Data and model cards">
-<meta property="og:description" content="Sources, licences as recorded in my notebook, uses and limitations of every dataset and base model in the project, followed by a card for each of my checkpoints with its training, evaluation, intended use and limitations.">
+<meta property="og:description" content="Where each dataset and base model came from, its licence as my notebook records it, what I used it for and its limits. Each of my checkpoints then gets a card with its training, evaluation, intended use and limitations.">
 <meta property="og:url" content="https://poaboagye.github.io/reference/data-and-model-cards/">
 <meta name="twitter:card" content="summary">
 <link rel="alternate" type="application/rss+xml" title="Prince Osei Aboagye" href="/feed.xml">
@@ -50,12 +50,20 @@ document.documentElement.setAttribute('data-theme',t)})();
     <article class="article doc-article">
       <div class="post-kicker"><span class="sq" aria-hidden="true"></span>Reference</div>
       <h1 class="doc-title">Data and model cards</h1>
-      <p class="doc-sum">Sources, licences as recorded in my notebook, uses and limitations of every dataset and base model in the project, followed by a card for each of my checkpoints with its training, evaluation, intended use and limitations.</p>
+      <p class="doc-sum">Where each dataset and base model came from, its licence as my notebook records it, what I used it for and its limits. Each of my checkpoints then gets a card with its training, evaluation, intended use and limitations.</p>
       <nav class="onpage" aria-label="On this page"><span class="toc-label">On this page</span>
         <a href="#datasets-at-a-glance">Datasets at a glance</a><a href="#pretraining-data-fineweb-edu">Pretraining data: FineWeb-Edu</a><a href="#the-tokenizer-llama-32">The tokenizer: Llama 3.2</a><a href="#sft-data-openmathinstruct-2-augmented-gsm8k">SFT data: OpenMathInstruct-2 augmented_gsm8k</a><a href="#the-rl-curriculum-and-the-six-test-sets">The RL curriculum and the six test sets</a><a href="#the-control-runs-data-pocketrls">The control run’s data (PocketRL’s)</a><a href="#base-models">Base models</a><a href="#my-checkpoints">My checkpoints</a></nav>
-      <section class="sec intro"><p>This page lists every dataset and base model the project used, then gives a card for each of my checkpoints. “Licence” gives what
-my notebook’s data entries record. Where it says <strong>not recorded</strong>, I did not record a licence; check the source’s own card before
-reusing it.</p>
+      <section class="sec intro"><p>This page lists every dataset and base model I used, then gives a card for each of my checkpoints. In the Base models
+section, a base model is a released model that one of my runs started from. A <strong>model card</strong> is a standard summary of a
+model’s training data, evaluation, intended use and limitations. A <strong>checkpoint</strong> is a saved copy of a model’s weights at one point in training.</p>
+<p>My own model is a <strong>mixture of experts (MoE)</strong>. In each layer, a router sends each token to 8 of 64 small feed-forward
+networks, called experts. A token passes through only 1.22B of the model’s 6.86B parameters, its <strong>active</strong> parameters.</p>
+<p>Its training began with pretraining on web text, then <strong>supervised fine-tuning (SFT)</strong> on worked math solutions.
+<strong>Reinforcement learning (RL)</strong> came last, training the model on its own sampled answers and rewarding the correct ones. The
+<strong>control run</strong> ran my RL pipeline on Qwen2.5-Math-1.5B, as a check against PocketRL, a recent paper with a similar recipe.</p>
+<p>In the tables, a <strong>pinned</strong> source is fixed to one exact revision, commit or SHA-256 file hash, a fingerprint of the file’s
+bytes. Licences are as my notebook’s data entries record them. Where one says <strong>not recorded</strong>, I did not record a licence,
+so check the source’s own card before reusing it.</p>
 </section><section class="sec"><div class="kicker">// § 01</div><h2 id="datasets-at-a-glance">Datasets at a glance<a aria-hidden="true" class="anchor" href="#datasets-at-a-glance">#</a></h2>
 <div class="table-wrap"><table>
 <thead>
@@ -71,18 +79,18 @@ reusing it.</p>
 <td>FineWeb-Edu <code>sample/10BT</code></td>
 <td><code>HuggingFaceFW/fineweb-edu</code>, files 000–004, SHA-256 checked</td>
 <td>ODC-By</td>
-<td>Pretraining and its 1% hold-out</td>
+<td>Pretraining, and its 1% hold-out kept out of training</td>
 </tr>
 <tr>
 <td>OpenMathInstruct-2 <code>augmented_gsm8k</code></td>
 <td><code>nvidia/OpenMathInstruct-2</code>, revision 469216e3</td>
-<td>CC BY 4.0; the teacher’s outputs fall under the Llama 3.1 licence’s §1.b.i</td>
+<td>CC BY 4.0. The outputs of its teacher, the model that wrote its solutions, fall under §1.b.i of the Llama 3.1 licence</td>
 <td>SFT</td>
 </tr>
 <tr>
 <td>MAWPS, MultiArith, ASDiv, SVAMP, MATH, GSM8K</td>
 <td>Hugging Face datasets at pinned revisions (below)</td>
-<td>MATH, GSM8K, SVAMP: MIT; ASDiv: CC BY-NC 4.0; MAWPS, MultiArith: not recorded</td>
+<td>MIT for MATH, GSM8K and SVAMP. CC BY-NC 4.0 for ASDiv. Not recorded for MAWPS and MultiArith</td>
 <td>The RL curriculum and the six test sets</td>
 </tr>
 <tr>
@@ -94,81 +102,93 @@ reusing it.</p>
 <tr>
 <td>PocketRL’s MATH training set and six test sets</td>
 <td>Raw files at pinned SHA-256, from PocketRL commit 82ffdcc5’s source list</td>
-<td>PocketRL’s code: Apache-2.0; the data: not recorded</td>
+<td>PocketRL’s code is Apache-2.0. The data’s licence is not recorded</td>
 <td>The control run</td>
 </tr>
 <tr>
 <td>MiniMind’s data</td>
 <td>Dataset revision 312afb4f</td>
 <td>Not recorded</td>
-<td>The laptop’s smoke tests</td>
+<td>The laptop’s smoke tests, short end-to-end checks of the code</td>
 </tr>
 </tbody>
 </table></div>
 </section><section class="sec"><div class="kicker">// § 02</div><h2 id="pretraining-data-fineweb-edu">Pretraining data: FineWeb-Edu<a aria-hidden="true" class="anchor" href="#pretraining-data-fineweb-edu">#</a></h2>
 <ul>
-<li><strong>Source.</strong> <code>HuggingFaceFW/fineweb-edu</code>, subset <code>sample/10BT</code>. I downloaded files 000–004 of its 14 and checked each against
-Hugging Face’s listed size and SHA-256.</li>
-<li><strong>Licence.</strong> ODC-By, from the dataset card.</li>
-<li><strong>Preparation</strong> (<code>code/scripts/prepare_pretrain_data.py</code>), per document:
+<li><strong>Source.</strong> <code>HuggingFaceFW/fineweb-edu</code>, Hugging Face’s corpus of educational web pages, subset <code>sample/10BT</code>. I downloaded
+files 000–004 of its 14 and checked each against the size and SHA-256 that Hugging Face lists.</li>
+<li><strong>Licence.</strong> ODC-By, the Open Data Commons Attribution License, from the dataset card.</li>
+<li><strong>Preparation</strong> (<code>code/scripts/prepare_pretrain_data.py</code>) handles each document as follows:
 <ul>
-<li>mask e-mail addresses and IPv4 addresses;</li>
-<li>drop it if any 10 consecutive words occur in a question of any of the six test sets (212,854 10-grams);</li>
-<li>put it in validation if a hash of its id falls in 1 of 100 buckets;</li>
-<li>tokenize it with the Llama 3.2 tokenizer and append <code>&lt;|end_of_text|&gt;</code>.</li>
+<li><strong>Masking.</strong> Each e-mail address and IPv4 address is masked, replaced by a fixed placeholder.</li>
+<li><strong>Decontamination.</strong> A document is dropped if any 10 consecutive words, a 10-gram, occur in a question of any of the six
+test sets. The test questions hold 212,854 such 10-grams.</li>
+<li><strong>Validation split.</strong> A document goes to the held-out validation set if a hash of its id falls in 1 of 100 buckets.</li>
+<li><strong>Tokenization.</strong> The Llama 3.2 tokenizer splits the text into tokens, units of text with integer ids, and
+<code>&lt;|end_of_text|&gt;</code> is appended.</li>
 </ul>
 </li>
-<li><strong>Result.</strong> 2,600,591,645 training tokens from 2,594,765 documents, and 26,012,769 validation tokens from 26,094 documents. 1,141
-documents were dropped (0.044%), and 75,946 e-mails and 21,665 IP addresses were masked.
-Files 000–002 and part of 003 were used.</li>
+<li><strong>Result.</strong> The training split holds 2,600,591,645 tokens from 2,594,765 documents, and validation 26,012,769 tokens from
+26,094 documents. Decontamination dropped 1,141 documents (0.044%), and masking caught 75,946 e-mails and 21,665 IP
+addresses.  Only files 000–002 and part of 003 were used.</li>
 <li><strong>Limitations.</strong>
 <ul>
-<li>It is general educational web text, with no math corpus.</li>
-<li>2.6B tokens is about a tenth of the compute-optimal amount for 1.2B active parameters.</li>
-<li>The 10-gram rule over-drops pages that contain stock number runs, such as “0 1 2 3 4 5 6 7 8 9”. In the pilot it removed
-0.033% of documents.</li>
-<li>The masking covers e-mail and IPv4 addresses only.</li>
+<li><strong>General text only.</strong> It is educational web text, with no math corpus.</li>
+<li><strong>Well below compute-optimal.</strong> 2.6B tokens is about a tenth of the compute-optimal amount for 1.2B active parameters.
+A compute-optimal run balances model size and token count to reach the lowest loss for its training compute.</li>
+<li><strong>Over-dropping.</strong> The 10-gram rule over-drops pages that contain stock number runs, such as “0 1 2 3 4 5 6 7 8 9”. In
+the pilot run it removed 0.033% of documents.</li>
+<li><strong>Narrow masking.</strong> Only e-mail and IPv4 addresses are masked.</li>
 </ul>
 </li>
 </ul>
 </section><section class="sec"><div class="kicker">// § 03</div><h2 id="the-tokenizer-llama-32">The tokenizer: Llama 3.2<a aria-hidden="true" class="anchor" href="#the-tokenizer-llama-32">#</a></h2>
 <ul>
-<li><strong>Source.</strong> The copy in <code>unsloth/Llama-3.2-1B</code>, the ungated copy the HF MoE handbook uses, with the same vocabulary and token IDs
-as Meta’s. 128,256 tokens; <code>&lt;|end_of_text|&gt;</code> has id 128001.</li>
-<li><strong>Licence.</strong> The Llama 3.2 Community License. Its §1.b.i, identical in the Llama 3.1 licence, applies when a model built with
-Llama materials or their outputs is distributed or made available. Its name must then begin with “Llama”, and the clause also
-asks for “Built with Llama” and a copy of the agreement.
-“Llama Materials” covers “any portion” of Llama 3.2, so the tokenizer arguably brings that obligation already.</li>
-<li><strong>Use.</strong> Every stage of my own model.</li>
-<li><strong>Measured.</strong> 0.9804 Llama tokens per GPT-2 token on a 1,000-document FineWeb-Edu sample.</li>
+<li><strong>Source.</strong> The copy in <code>unsloth/Llama-3.2-1B</code>, which Hugging Face’s <em>Ultimate MoE Training Handbook</em> uses. It is
+ungated, so it downloads without an access request, and it has the same vocabulary and token IDs as Meta’s. The vocabulary
+holds 128,256 tokens, and <code>&lt;|end_of_text|&gt;</code> has id 128001.</li>
+<li><strong>Licence.</strong> The Llama 3.2 Community License. Its §1.b.i, identical in the Llama 3.1 licence, applies when a model built
+with Llama materials or their outputs is distributed or made available. Such a model’s name must begin with “Llama”, and
+the clause also asks for “Built with Llama” and a copy of the agreement.</li>
+<li><strong>Scope.</strong> “Llama Materials” covers “any portion” of Llama 3.2, so the tokenizer arguably brings that obligation already.</li>
+<li><strong>Use.</strong> My own model uses it at every stage.</li>
+<li><strong>Measured.</strong> On a 1,000-document FineWeb-Edu sample, it gives 0.9804 Llama tokens per GPT-2 token.</li>
 </ul>
 </section><section class="sec"><div class="kicker">// § 04</div><h2 id="sft-data-openmathinstruct-2-augmented-gsm8k">SFT data: OpenMathInstruct-2 <code>augmented_gsm8k</code><a aria-hidden="true" class="anchor" href="#sft-data-openmathinstruct-2-augmented-gsm8k">#</a></h2>
 <ul>
-<li><strong>Source.</strong> <code>nvidia/OpenMathInstruct-2</code>, Hub revision 469216e3 (Toshniwal et al., arXiv:2410.01560). The <code>augmented_gsm8k</code> part
-holds 73,643 new questions with 2,111,683 teacher solutions, written by Llama-3.1-405B-Instruct.</li>
-<li><strong>Licence.</strong> CC BY 4.0, from the dataset card. The solutions are Llama 3.1 outputs, so §1.b.i above applies to any distributed
-model trained on them.</li>
-<li><strong>Use.</strong> Build 5 is the final SFT set: 55,083 questions (53,970 train, 1,113 validation), one checked solution each, in the
-<code>&lt;think&gt;…&lt;/think&gt;&lt;answer&gt;…&lt;/answer&gt;</code> format. It holds 5.92M response tokens, 107.5 per answer on average.
-For Megatron, the examples are packed about 24 to a 4,096-token line, 2,210 lines in all.</li>
-<li><strong>Checks.</strong> A fresh blind check of 50 labels found 0 wrong, a 95% upper bound of 7.1%.</li>
+<li><strong>Source.</strong> The <code>nvidia/OpenMathInstruct-2</code> dataset, Hub revision 469216e3 (Toshniwal et al., arXiv:2410.01560). Its
+<code>augmented_gsm8k</code> part holds 73,643 new questions with 2,111,683 teacher solutions, written by Llama-3.1-405B-Instruct. A
+teacher is a larger model whose outputs become another model’s training data.</li>
+<li><strong>Licence.</strong> CC BY 4.0, the Creative Commons Attribution licence, from the dataset card. The solutions are Llama 3.1
+outputs, so §1.b.i above applies to any distributed model trained on them.</li>
+<li><strong>Use.</strong> The final SFT set, build 5, has 55,083 questions (53,970 train, 1,113 validation), each with one checked solution
+in the <code>&lt;think&gt;…&lt;/think&gt;&lt;answer&gt;…&lt;/answer&gt;</code> format. It holds 5.92M response tokens, 107.5 per answer on average.
+For Megatron, NVIDIA’s training framework, the examples are packed about 24 to a 4,096-token line, 2,210 lines in all.</li>
+<li><strong>Checks.</strong> A fresh blind check of 50 labels, the reference answers, found 0 wrong. That puts a 95% upper bound of 7.1% on
+the label error rate.</li>
 <li><strong>Limitations.</strong>
 <ul>
-<li>The new questions’ labels are majority votes among the teacher’s 32 generations, not ground truth.</li>
-<li>About 11% had no exact answer: I dropped 7,997 of 73,643, where at least half of the teacher’s solutions had to round.</li>
-<li>NVIDIA’s decontamination keeps changed-number copies of test questions. 78 questions share a 10-word run with my test sets, and
-2 of 10 sampled were template copies of GSM8K test questions.
-My build adds a 10-word check with every number masked and an embedding search for the nearest test question.</li>
-<li>The validation split comes from the same source, so its loss measures the fit, not generalization.</li>
-<li>Math-only SFT raised hold-out perplexity on general text from 20.97 to 22.74 (+8.4%).</li>
+<li><strong>Majority-vote labels.</strong> The new questions have no ground truth. Each label is the majority answer among the teacher’s
+32 generations.</li>
+<li><strong>Questions without an exact answer.</strong> About 11% had none. I dropped those 7,997 of 73,643 questions, where at least
+half of the teacher’s solutions had to round.</li>
+<li><strong>Leaky decontamination.</strong> NVIDIA’s decontamination keeps changed-number copies of test questions. 78 questions share a
+10-word run with my test sets, and 2 of 10 sampled were template copies of GSM8K test questions.</li>
+<li><strong>What my build adds.</strong> It runs the 10-word check again with every number masked. It also searches for each question’s
+nearest test question by sentence embeddings, vectors that place texts of similar meaning close together.</li>
+<li><strong>Same-source validation.</strong> The validation split comes from the same source as the training data. Its loss therefore
+measures the fit to that distribution, while the test sets measure generalization.</li>
+<li><strong>Forgetting of general text.</strong> Math-only SFT raised the hold-out perplexity on general text from 20.97 to 22.74
+(+8.4%). Perplexity is the exponential of the mean per-token loss, so lower is better.</li>
 </ul>
 </li>
-<li><strong>Also used:</strong> <code>sentence-transformers/multi-qa-MiniLM-L6-cos-v1</code> (revision b2073673), the retriever the dataset’s paper names, in
-my near-duplicate check. Licence: not recorded.</li>
+<li><strong>Also used:</strong> <code>sentence-transformers/multi-qa-MiniLM-L6-cos-v1</code> (revision b2073673), the retriever named in the dataset’s
+paper, for my near-duplicate check. A retriever is an embedding model that finds the stored texts closest to a query. Its
+licence is not recorded.</li>
 </ul>
 </section><section class="sec"><div class="kicker">// § 05</div><h2 id="the-rl-curriculum-and-the-six-test-sets">The RL curriculum and the six test sets<a aria-hidden="true" class="anchor" href="#the-rl-curriculum-and-the-six-test-sets">#</a></h2>
-<p>Every Hugging Face dataset is loaded at a pinned revision, and an offline rebuild at those revisions reproduced all 11 curriculum
-files byte for byte.</p>
+<p>The <strong>RL curriculum</strong> is my pool of RL training problems, sorted into tiers by difficulty. Every Hugging Face dataset is
+loaded at a pinned revision. An offline rebuild at those revisions reproduced all 11 curriculum files byte for byte.</p>
 <div class="table-wrap"><table>
 <thead>
 <tr>
@@ -224,39 +244,51 @@ files byte for byte.</p>
 </tbody>
 </table></div>
 <ul>
-<li><strong>Tiers.</strong> Easy 1,195, medium 1,905, hard 10,391 after 9 LaTeX problems were dropped, and warm-up 2,000.</li>
-<li><strong>Licence.</strong> MATH, GSM8K and SVAMP: MIT. ASDiv: CC BY-NC 4.0, which does not allow commercial use. MAWPS and
-MultiArith: not recorded.</li>
-<li><strong>Use.</strong> The main run’s GSPO trained on the medium tier only; the six test sets are the held-out evaluation.</li>
+<li><strong>Tiers.</strong> The tiers hold 1,195 easy, 1,905 medium and 10,391 hard problems, plus 2,000 warm-up problems. The hard count
+is after 9 LaTeX problems were dropped.  MATH rates
+each problem’s difficulty from level 1 to level 5.</li>
+<li><strong>Licence.</strong> MATH, GSM8K and SVAMP are under MIT. ASDiv is under CC BY-NC 4.0, which does not allow commercial use. For
+MAWPS and MultiArith, the licence is not recorded.</li>
+<li><strong>Use.</strong> In the main run, the full model’s training on 8×H100, GSPO trained on the medium tier only. <strong>GSPO</strong> (Group
+Sequence Policy Optimization) compares each sampled answer with the others for the same problem, and clips its update per
+whole answer. The six test sets are the held-out evaluation.</li>
 <li><strong>Limitations.</strong>
 <ul>
-<li>The datasets overlap. MultiArith is part of MAWPS, and SVAMP builds several variations of each ASDiv problem.
+<li><strong>Overlapping datasets.</strong> MultiArith is part of MAWPS, and SVAMP builds several variations of each ASDiv problem.
 The build removed 59 duplicates and 1,316 overlaps with the held-out sets.</li>
-<li>The 10-word rule errs toward removing too much.</li>
-<li>28 MATH problems were flagged by the grader audit: 9 dropped from training, 19 excluded from the MATH test score.</li>
-<li>Always giving each set’s most common answer scores up to 8.33% (SVAMP): the floor any gain must beat.</li>
+<li><strong>A cautious filter.</strong> The 10-word rule errs toward removing too much.</li>
+<li><strong>Flagged MATH problems.</strong> An audit of my grader, the program that checks each answer, flagged 28 MATH problems. I
+dropped 9 from training and excluded 19 from the MATH test score.</li>
+<li><strong>A free-score floor.</strong> Always giving a set’s most common answer scores up to 8.33%, the figure for SVAMP. Any gain must
+beat that floor.</li>
 </ul>
 </li>
 </ul>
 </section><section class="sec"><div class="kicker">// § 06</div><h2 id="the-control-runs-data-pocketrls">The control run’s data (PocketRL’s)<a aria-hidden="true" class="anchor" href="#the-control-runs-data-pocketrls">#</a></h2>
 <ul>
-<li><strong>Source.</strong> The same raw files and SHA-256 digests as PocketRL’s own source list (commit 82ffdcc5).
+<li><strong>Source.</strong> The same raw files and SHA-256 digests as PocketRL’s own source list, at commit 82ffdcc5.
 <ul>
-<li>MATH training problems: <code>rasbt/math_full_minus_math500</code>.</li>
-<li>MATH-500: <code>rasbt/reasoning-from-scratch</code>.</li>
-<li>AIME 2024, AIME 2025, AMC 2023, Minerva Math and OlympiadBench: <code>stephen-chung-mh/thinker-task</code>.</li>
-<li>PocketRL’s own list of held-out ids.</li>
+<li><strong>MATH training problems:</strong> <code>rasbt/math_full_minus_math500</code>.</li>
+<li><strong>MATH-500:</strong> <code>rasbt/reasoning-from-scratch</code>, a 500-problem subset of the MATH test set.</li>
+<li><strong>The other five test sets:</strong> AIME 2024, AIME 2025, AMC 2023, Minerva Math and OlympiadBench, all from
+<code>stephen-chung-mh/thinker-task</code>.</li>
+<li><strong>Held-out ids:</strong> PocketRL’s own list of problems kept out of training.</li>
 </ul>
 </li>
-<li><strong>Licence.</strong> My preparation script ports PocketRL’s pipeline, and its grader is vendored unchanged; PocketRL is Apache-2.0. The
-problems come from MATH, which is MIT-licensed; the repackaged files’ own terms and the other five test sets’ licences
-are not recorded.</li>
-<li><strong>Use.</strong> 8,552 training problems: MATH levels 3–5, minus PocketRL’s held-out ids and every MATH-500 problem. The six test sets
-hold 500, 30, 30, 40, 272 and 675 problems, 1,547 in all.</li>
-<li><strong>Limitations.</strong> The AIME sets have 30 problems each, so one problem is 3.3 points.
+<li><strong>Licence.</strong> My preparation script ports the pipeline of PocketRL, which is under Apache-2.0, and PocketRL’s grader is
+vendored, copied into my code unchanged. The problems come from MATH, which is MIT-licensed. The repackaged files’ own
+terms and the other five test sets’ licences are not recorded.</li>
+<li><strong>Use.</strong> The training set holds 8,552 problems, MATH levels 3–5 minus PocketRL’s held-out ids and every MATH-500 problem.
+About 2% of them, 166 problems, formed my <strong>dev split</strong>, kept out of training and scored greedily during the run. The six
+test sets hold 500, 30, 30, 40, 272 and 675 problems, 1,547 in all.</li>
+<li><strong>Limitations.</strong> The AIME sets have 30 problems each, so one problem moves the score by 3.3 points.
 Training is math only.</li>
 </ul>
 </section><section class="sec"><div class="kicker">// § 07</div><h2 id="base-models">Base models<a aria-hidden="true" class="anchor" href="#base-models">#</a></h2>
+<p>In the shape rows, the <strong>hidden size</strong> is the width of the vector that carries each token between layers. FFN, for
+feed-forward network, gives the inner width of each feed-forward block. Key-value groups mean <strong>grouped-query attention</strong>,
+where several query heads share one key and value head. RoPE base sets the frequencies of the rotary position embedding,
+and tied embeddings use one matrix for input and output.</p>
 <h3 id="minimind-64m-dense-laptop-studies">MiniMind 64M dense (laptop studies)<a aria-hidden="true" class="anchor" href="#minimind-64m-dense-laptop-studies">#</a></h3>
 <div class="table-wrap"><table>
 <thead>
@@ -268,11 +300,11 @@ Training is math only.</li>
 <tbody>
 <tr>
 <td>Source</td>
-<td>MiniMind code at commit 858008e; the released SFT weights <code>full_sft_768.pth</code> from <code>jingyaogong/minimind-3-pytorch</code>, model revision edba70ec</td>
+<td>MiniMind, an open-source project for training small language models, at code commit 858008e. The released SFT weights <code>full_sft_768.pth</code> come from <code>jingyaogong/minimind-3-pytorch</code>, model revision edba70ec</td>
 </tr>
 <tr>
 <td>Shape</td>
-<td>63.91M parameters: hidden 768, 8 layers</td>
+<td>63.91M parameters, dense (no experts), hidden size 768, 8 layers</td>
 </tr>
 <tr>
 <td>Licence</td>
@@ -284,7 +316,7 @@ Training is math only.</li>
 </tr>
 <tr>
 <td>Limitations</td>
-<td>MiniMind’s own data is Chinese, and my smoke-test model answered in Chinese; its results say nothing about the 6.86B model</td>
+<td>MiniMind’s own data is Chinese, and my smoke-test model answered in Chinese. Its results say nothing about the 6.86B model</td>
 </tr>
 </tbody>
 </table></div>
@@ -303,11 +335,11 @@ Training is math only.</li>
 </tr>
 <tr>
 <td>Shape</td>
-<td>28 layers, hidden 1,536, FFN 8,960, 12 heads in 2 key-value groups of 128 dims; RoPE base 10,000; tied embeddings</td>
+<td>28 layers, hidden size 1,536, FFN 8,960. 12 query heads in 2 key-value groups, 128 dims per head. RoPE base 10,000, tied embeddings</td>
 </tr>
 <tr>
 <td>Vocabulary</td>
-<td>151,665 tokens, padded by Megatron to 151,680; the converter keeps the embedding’s first 151,680 of 151,936 rows</td>
+<td>151,665 tokens, which Megatron pads to 151,680. The converter keeps the first 151,680 of the embedding’s 151,936 rows</td>
 </tr>
 <tr>
 <td>Licence</td>
@@ -315,23 +347,28 @@ Training is math only.</li>
 </tr>
 <tr>
 <td>Used for</td>
-<td>The control run’s base model, converted to Megatron by my own converter</td>
+<td>The control run’s base model, converted to Megatron’s format by my own converter</td>
 </tr>
 <tr>
 <td>Conversion check</td>
-<td>Teacher-forced log-probs against Hugging Face: mean absolute difference 0.034 nats, 0.92% of tokens over 0.5; re-tested on the engine’s own token ids: 0.009 nats, 0.007%</td>
+<td>Teacher-forced log-probabilities against Hugging Face’s implementation, which scored each answer’s re-tokenized text. Mean absolute difference 0.034 nats (natural-log units), with 0.92% of tokens over 0.5. Re-tokenizing inflated both figures. A retest on the engine’s own token ids gave 0.009 nats and 0.007%</td>
 </tr>
 <tr>
 <td>Limitations</td>
-<td>Its <code>generation_config.json</code> (do_sample false) made Megatron decode greedily, so my tokenizer copy leaves that file out. Its pad token equals its end token, so my copy pads with <code>&lt;|vision_pad|&gt;</code> (151654)</td>
+<td>Its <code>generation_config.json</code> (do_sample false) made Megatron decode greedily, always taking the most likely token. So my tokenizer copy leaves that file out. Its pad token equals its end token, so my copy pads with <code>&lt;|vision_pad|&gt;</code> (151654)</td>
 </tr>
 </tbody>
 </table></div>
-<p>Thinking Machines avoided Qwen2.5 and Qwen3 when measuring RL, because those models were “pretrained on data that improves their
-math performance” (<a href="https://thinkingmachines.ai/blog/lora/" rel="noopener" target="_blank">LoRA Without Regret</a>).</p>
+<p>Thinking Machines avoided Qwen2.5 and Qwen3 in RL measurements, because those models were “pretrained on data that
+improves their math performance” (<a href="https://thinkingmachines.ai/blog/lora/" rel="noopener" target="_blank">LoRA Without Regret</a>).</p>
 </section><section class="sec"><div class="kicker">// § 08</div><h2 id="my-checkpoints">My checkpoints<a aria-hidden="true" class="anchor" href="#my-checkpoints">#</a></h2>
-<p>The weights-only checkpoints of my model are bf16, in Megatron’s <code>torch_dist</code> format. Every stage that loads them must use the
-main run’s router flags (<code>MAIN_ROUTER=qb</code>): the score function and the balancing bias are part of the routing.</p>
+<p>My model’s weights-only checkpoints are saved in Megatron’s <code>torch_dist</code> format, with the weights in bf16, a 16-bit
+floating-point type. Weights-only means they leave out the optimizer and random-number states. Every stage that loads them must
+use the main run’s router flags (<code>MAIN_ROUTER=qb</code>). The score function and the balancing bias are part of the routing.</p>
+<p>The cards use three accuracy measures, which the <a href="/reference/metrics-glossary/">metrics glossary</a> defines in full. Greedy
+accuracy scores one greedy answer per problem. A model’s <strong>pass@8</strong> is the share of problems solved by at least one of 8
+sampled answers. Its <strong>avg@8</strong> is the share of all those sampled answers that are right.</p>
+<p>Each p in the cards is a <strong>p-value</strong>, the chance of a difference at least this large if the two models were equally good.</p>
 <h3 id="pretrained-base-main-run-iteration-1240">Pretrained base (main run, iteration 1,240)<a aria-hidden="true" class="anchor" href="#pretrained-base-main-run-iteration-1240">#</a></h3>
 <div class="table-wrap"><table>
 <thead>
@@ -343,11 +380,11 @@ main run’s router flags (<code>MAIN_ROUTER=qb</code>): the score function and 
 <tbody>
 <tr>
 <td>Architecture</td>
-<td>16 layers, hidden 2,048; 32 query heads in 4 key-value groups of 64 dims; QK-norm; RoPE base 500,000; 64 routed experts per layer (FFN 1,024), top-8, no shared expert; SwiGLU clamped at 10; tied embeddings</td>
+<td>16 layers, hidden size 2,048, RoPE base 500,000 and tied embeddings. 32 query heads in 4 key-value groups of 64 dims, with QK-norm, which normalizes queries and keys before attention. 64 routed experts per layer (FFN 1,024), top-8, and no shared expert, one that every token would use. SwiGLU, a gated activation, clamped at 10</td>
 </tr>
 <tr>
 <td>Router</td>
-<td>sqrt-softplus scores, quantile balancing, routed scaling 2.5</td>
+<td>Sqrt-softplus scores, the square root of the softplus of each router logit. Quantile balancing, which re-solves each expert’s bias every step so that each expert gets an even share of tokens. Routed scaling 2.5, which multiplies the chosen experts’ gate weights by 2.5</td>
 </tr>
 <tr>
 <td>Size</td>
@@ -355,11 +392,11 @@ main run’s router flags (<code>MAIN_ROUTER=qb</code>): the score function and 
 </tr>
 <tr>
 <td>Training</td>
-<td>1,240 steps of 512 × 4,096 tokens: 2.6B tokens of FineWeb-Edu, 4.09 h on 8×H100</td>
+<td>1,240 steps of 512 × 4,096 tokens, 2.6B tokens of FineWeb-Edu in all. It took 4.09 h on 8×H100</td>
 </tr>
 <tr>
 <td>Evaluation</td>
-<td>Validation loss 3.046 (perplexity 21.0); hold-out perplexity 20.97; 0 on all six test sets; no rogue expert (largest mean output norm 3.47× its layer’s median)</td>
+<td>Validation loss 3.046 (perplexity 21.0) on the run’s evaluation batches. Hold-out perplexity 20.97, over the whole hold-out. It scored 0 on all six test sets. No rogue expert, one whose mean output norm exceeds 10× its layer’s median, and the largest was 3.47×</td>
 </tr>
 <tr>
 <td>Files</td>
@@ -367,11 +404,11 @@ main run’s router flags (<code>MAIN_ROUTER=qb</code>): the score function and 
 </tr>
 <tr>
 <td>Intended use</td>
-<td>Research: the starting point for SFT, and a subject for MoE pretraining and routing studies</td>
+<td>Research, as the starting point for SFT and a subject for MoE pretraining and routing studies</td>
 </tr>
 <tr>
 <td>Limitations</td>
-<td>Does not follow instructions or stop: its answers loop to the ~1,500-token limit. English web text only, about a tenth of the compute-optimal token count</td>
+<td>It does not follow instructions or stop, and its answers loop to the ~1,500-token limit. It saw English web text only, about a tenth of the compute-optimal token count</td>
 </tr>
 </tbody>
 </table></div>
@@ -390,11 +427,11 @@ main run’s router flags (<code>MAIN_ROUTER=qb</code>): the score function and 
 </tr>
 <tr>
 <td>Training</td>
-<td>SFT on the 55,083-question set, 6 epochs in one cosine schedule over 208 steps; step 175 kept for the lowest validation loss (0.748)</td>
+<td>SFT on the 55,083-question set for 6 epochs, or passes over the data, in one cosine learning-rate schedule over 208 steps. Step 175 was kept for the lowest validation loss (0.748)</td>
 </tr>
 <tr>
 <td>Evaluation</td>
-<td>GSM8K 2.0% greedy and 12.0% pass@8 (subset of 200); whole SVAMP 3.3% / 12.0%; whole ASDiv 5.7% / 13.0%; format compliance 92% on GSM8K; six-set avg@8 1.46%; hold-out perplexity 22.74 (+8.4%)</td>
+<td>GSM8K 2.0% greedy and 12.0% pass@8 (subset of 200). Whole SVAMP 3.3% greedy and 12.0% pass@8, whole ASDiv 5.7% and 13.0%. Format compliance, the share of answers in the required format, 92% on GSM8K. Six-set avg@8 1.46%, and hold-out perplexity 22.74 (+8.4%)</td>
 </tr>
 <tr>
 <td>Files</td>
@@ -402,11 +439,11 @@ main run’s router flags (<code>MAIN_ROUTER=qb</code>): the score function and 
 </tr>
 <tr>
 <td>Intended use</td>
-<td>The starting point and the KL reference for GSPO</td>
+<td>The starting point for GSPO, and its KL reference, the frozen model that GSPO’s KL penalty keeps the trained model close to</td>
 </tr>
 <tr>
 <td>Limitations</td>
-<td>SFT taught the answer format, not the arithmetic: after one epoch, the model copied the question’s first number. Only 1.6% of groups were mixed at 8 answers per problem, too few for GSPO. Mild forgetting of general text</td>
+<td>SFT taught the answer format. The arithmetic did not follow, and after one epoch the model copied the question’s first number. At 8 answers per problem, only 1.6% of groups were mixed, holding both right and wrong answers, too few for GSPO. Mild forgetting of general text</td>
 </tr>
 </tbody>
 </table></div>
@@ -425,15 +462,15 @@ main run’s router flags (<code>MAIN_ROUTER=qb</code>): the score function and 
 </tr>
 <tr>
 <td>Training</td>
-<td>45 GSPO steps (177 updates) on the medium tier (ASDiv and SVAMP training problems), held fixed; 16 prompts × 32 answers; LR 1e-6; clip 2e-2 / 2.7e-2; KL weight 0.01; router balancing frozen</td>
+<td>45 GSPO steps (177 updates) on the medium tier, the ASDiv and SVAMP training problems, held fixed. Each step used 16 prompts × 32 answers. Learning rate 1e-6, KL weight 0.01 and the router’s balancing frozen. Clip 2e-2 / 2.7e-2, the window around 1 past which an answer’s sequence ratio stops adding gradient in its advantage’s direction</td>
 </tr>
 <tr>
 <td>Evaluation</td>
-<td>Pooled pass@8 10.5% → 13.2% (p = 0.038); greedy 1.9% → 2.6% (p = 0.24); whole SVAMP pass@8 12.0% → 18.0% (p = 0.04); six-set avg@8 1.46% → 2.04% (p = 0.002); hold-out perplexity 22.76</td>
+<td>Pooled over the six test sets’ 1,178-problem subset, pass@8 10.5% → 13.2% (p = 0.038) and greedy 1.9% → 2.6% (p = 0.24). Whole SVAMP pass@8 12.0% → 18.0% (p = 0.04). Six-set avg@8 1.46% → 2.04% (p = 0.002). Hold-out perplexity 22.76</td>
 </tr>
 <tr>
 <td>Router</td>
-<td>z-loss 25.3 → 25.9 and selected-weight entropy 1.996 → 1.989 nats from the start to the end of RL</td>
+<td>Router z-loss, the mean squared log-sum-exp of the router logits, 25.3 → 25.9 from the start to the end of RL. Selected-weight entropy, over each token’s 8 chosen experts, 1.996 → 1.989 nats</td>
 </tr>
 <tr>
 <td>Files</td>
@@ -441,11 +478,11 @@ main run’s router flags (<code>MAIN_ROUTER=qb</code>): the score function and 
 </tr>
 <tr>
 <td>Intended use</td>
-<td>Research; the model of the serving benchmark</td>
+<td>Research, and the model in the serving benchmark</td>
 </tr>
 <tr>
 <td>Limitations</td>
-<td>One seed. Gains are on the near sets; GSM8K and MATH did not move. Absolute accuracy stays at a few percent</td>
+<td>One seed, so one training run with no repeats. Gains are on the near sets, the test sets closest to its training problems. GSM8K and MATH did not move. Absolute accuracy stays at a few percent</td>
 </tr>
 </tbody>
 </table></div>
@@ -464,15 +501,15 @@ main run’s router flags (<code>MAIN_ROUTER=qb</code>): the score function and 
 </tr>
 <tr>
 <td>Training</td>
-<td>GSPO-A’s settings on the 418 learnable medium-tier problems (1–15 of 16 samples right): 46 steps, 181 updates</td>
+<td>GSPO-A’s settings on the 418 learnable medium-tier problems, those with 1–15 of 16 samples right. It ran 46 steps, 181 updates</td>
 </tr>
 <tr>
 <td>Evaluation</td>
-<td>Greedy 1.9% → 3.3% (p = 0.02); pooled pass@8 11.5% (p = 0.40 against SFT); whole ASDiv + SVAMP pass@8 12.6% → 19.1% (p &lt; 0.005); six-set avg@8 1.73% (p = 0.11); hold-out perplexity 22.76</td>
+<td>Pooled over the same 1,178-problem subset, greedy 1.9% → 3.3% (p = 0.02) and pass@8 11.5% (p = 0.40 against SFT). Whole ASDiv + SVAMP pass@8 12.6% → 19.1% (p &lt; 0.005). Six-set avg@8 1.73% (p = 0.11). Hold-out perplexity 22.76</td>
 </tr>
 <tr>
 <td>Against GSPO-A</td>
-<td>Cannot be told apart: greedy p = 0.31, pass@8 p = 0.22</td>
+<td>Cannot be told apart, with greedy p = 0.31 and pass@8 p = 0.22</td>
 </tr>
 <tr>
 <td>Files</td>
@@ -480,11 +517,11 @@ main run’s router flags (<code>MAIN_ROUTER=qb</code>): the score function and 
 </tr>
 <tr>
 <td>Intended use</td>
-<td>Research: the difficulty-filtering arm</td>
+<td>Research, as the difficulty-filtering arm, one of the two GSPO setups compared</td>
 </tr>
 <tr>
 <td>Limitations</td>
-<td>One seed; its pool is small, about 410 problems after the dev split, each drawn about 1.5 times</td>
+<td>One seed. Its pool is small, about 410 problems once the dev split was set aside, each drawn about 1.5 times</td>
 </tr>
 </tbody>
 </table></div>
@@ -503,19 +540,19 @@ main run’s router flags (<code>MAIN_ROUTER=qb</code>): the score function and 
 </tr>
 <tr>
 <td>Training</td>
-<td>My Megatron GSPO with its own learning rate, KL weight and clipping, and PocketRL’s batch shape: 16 prompts × 8 answers, one update per step, LR 1e-6, KL weight 0.01; PocketRL’s 8,552 problems, prompt and boxed-answer reward; up to 3,000 new tokens</td>
+<td>My Megatron GSPO kept its own learning rate (1e-6), KL weight (0.01) and clipping. It took PocketRL’s batch shape, 16 prompts × 8 answers with one update per step. It used PocketRL’s 8,552 problems minus my 2% dev split, their prompt and a boxed-answer reward that grades the last answer inside <code>\boxed{}</code>. Training scored 0 for any answer unfinished after 3,000 new tokens, within a 3,584-token sequence cap</td>
 </tr>
 <tr>
 <td>Evaluation, update 50</td>
-<td>MATH-500 avg@8 41.42% (+19.65 points); greedy 65.4%; pass@8 83.2%</td>
+<td>MATH-500 avg@8 41.42% (+19.65 points), greedy 65.4%, pass@8 83.2%</td>
 </tr>
 <tr>
 <td>Evaluation, update 100</td>
-<td>MATH-500 avg@8 53.95% (+32.17 points); greedy 68.8%; pass@8 84.0%; PocketRL’s six-set mean 23.21% (base 9.67%)</td>
+<td>MATH-500 avg@8 53.95% (+32.17 points), greedy 68.8%, pass@8 84.0%. PocketRL’s six-set mean 23.21% (base 9.67%)</td>
 </tr>
 <tr>
 <td>Files</td>
-<td>Megatron’s single-file torch format; the update-50 file is 3.09 GB; SHA-256 78b2a203… (update 50) and b7ac66c3… (update 100). Optimizer states not kept</td>
+<td>Megatron’s single-file torch format. The update-50 file is 3.09 GB. SHA-256 78b2a203… (update 50) and b7ac66c3… (update 100). Optimizer states not kept</td>
 </tr>
 <tr>
 <td>Download</td>
@@ -523,7 +560,7 @@ main run’s router flags (<code>MAIN_ROUTER=qb</code>): the score function and 
 </tr>
 <tr>
 <td>Intended use</td>
-<td>A check of my RL pipeline against PocketRL’s Dense arm, not a new math model</td>
+<td>A check of my RL pipeline against PocketRL’s Dense arm, their run of this model with full Adam and fp32 (32-bit) master weights. It is not meant as a new math model</td>
 </tr>
 <tr>
 <td>Limitations</td>

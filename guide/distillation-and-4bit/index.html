@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Distillation and 4-bit training · Prince Osei Aboagye</title>
-<meta name="description" content="How to distil the pretrained mixture of experts into a 314M dense student, and quantize the experts to 4 bits with NVIDIA Model Optimizer, with the commands, the checks, and what the rehearsal and the laptop measured.">
+<meta name="description" content="How to distil the pretrained mixture of experts into a 314M dense student, and quantize the final RL model&#39;s experts to 4 bits. Both use NVIDIA Model Optimizer, and the page gives the commands, the checks, and what the rehearsal and the laptop measured.">
 <meta name="author" content="Prince Osei Aboagye">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Distillation and 4-bit training">
-<meta property="og:description" content="How to distil the pretrained mixture of experts into a 314M dense student, and quantize the experts to 4 bits with NVIDIA Model Optimizer, with the commands, the checks, and what the rehearsal and the laptop measured.">
+<meta property="og:description" content="How to distil the pretrained mixture of experts into a 314M dense student, and quantize the final RL model&#39;s experts to 4 bits. Both use NVIDIA Model Optimizer, and the page gives the commands, the checks, and what the rehearsal and the laptop measured.">
 <meta property="og:url" content="https://poaboagye.github.io/guide/distillation-and-4bit/">
 <meta name="twitter:card" content="summary">
 <link rel="alternate" type="application/rss+xml" title="Prince Osei Aboagye" href="/feed.xml">
@@ -50,21 +50,30 @@ document.documentElement.setAttribute('data-theme',t)})();
     <article class="article doc-article">
       <div class="post-kicker"><span class="sq" aria-hidden="true"></span>Guide</div>
       <h1 class="doc-title">Distillation and 4-bit training</h1>
-      <p class="doc-sum">How to distil the pretrained mixture of experts into a 314M dense student, and quantize the experts to 4 bits with NVIDIA Model Optimizer, with the commands, the checks, and what the rehearsal and the laptop measured.</p>
+      <p class="doc-sum">How to distil the pretrained mixture of experts into a 314M dense student, and quantize the final RL model&#39;s experts to 4 bits. Both use NVIDIA Model Optimizer, and the page gives the commands, the checks, and what the rehearsal and the laptop measured.</p>
       <nav class="onpage" aria-label="On this page"><span class="toc-label">On this page</span>
         <a href="#what-you-will-do">What you will do</a><a href="#hardware-and-time">Hardware and time</a><a href="#distillation">Distillation</a><a href="#4-bit-ptq-then-qad">4-bit: PTQ, then QAD</a><a href="#what-the-rehearsal-measured-one-h100-shrunk-models">What the rehearsal measured (one H100, shrunk models)</a><a href="#what-the-laptop-measured">What the laptop measured</a><a href="#check-that-it-worked">Check that it worked</a><a href="#common-problems">Common problems</a><a href="#read-more">Read more</a></nav>
       <section class="sec"><div class="kicker">// § 01</div><h2 id="what-you-will-do">What you will do<a aria-hidden="true" class="anchor" href="#what-you-will-do">#</a></h2>
+<p>Knowledge distillation trains a student model to match a teacher model’s next-token probabilities. Quantization stores
+numbers, here weights, in fewer bits. The project’s main model is a mixture of experts (MoE). In each layer, a router
+sends every token to 8 of 64 small feed-forward networks, the routed experts.</p>
 <ul>
-<li><strong>Distillation:</strong> train a 314M-parameter dense student from scratch twice, on the same data in the same order: once
-with the plain next-token loss, once also matching the frozen pretrained model’s predictions. Then compare their
-held-out losses.</li>
-<li><strong>4-bit:</strong> quantize the routed experts’ weights to 4 bits (post-training quantization, PTQ). Then let the 4-bit model
-train against the bf16 model for a short while (quantization-aware distillation, QAD), and compare all three.</li>
-<li><strong>On the laptop:</strong> the Phase 0 distillation study on MiniMind’s models.</li>
+<li><strong>Distillation:</strong> train a 314M-parameter dense student from scratch twice, on the same data in the same order. A
+dense model sends every token through all its weights. The control arm uses the plain next-token loss, and the
+teacher arm also matches the predictions of the frozen pretrained MoE. Then compare their losses on held-out text,
+which neither arm trains on.</li>
+<li><strong>4-bit:</strong> quantize the routed experts’ weights in the final reinforcement-learning (RL) model to 4 bits in one pass,
+with post-training quantization (PTQ). Then train the 4-bit model for a short while to match the original model in
+bf16, a 16-bit floating-point format. That step is quantization-aware distillation (QAD). Finally, compare all
+three models.</li>
+<li><strong>On the laptop:</strong> run the Phase 0 distillation study on MiniMind’s models. Phase 0 was the project’s laptop stage,
+and MiniMind is a small open-source language-model project.</li>
 </ul>
-<p><strong>Read this first.</strong> On the 8×H100 run I cut both stages for time, and ran serving instead.</p>
-<p>So the numbers below come from the rehearsal’s shrunk models on one H100, and from the laptop. They show that every
-step runs and records its metrics, not how well the methods work on our model.</p>
+<p><strong>Read this first.</strong> On the 8×H100 run, my main run, I cut both stages for time and ran the serving benchmark
+instead.</p>
+<p>So the numbers below come from the laptop and from the one-H100 rehearsal. The rehearsal ran every stage with shrunk
+models of 2 layers and hidden size 512. These numbers show that every step runs and records its metrics. They say
+nothing about how well the methods work on my model.</p>
 <p>The 4-bit models’ math accuracy was never measured, for a reason given below.</p>
 </section><section class="sec"><div class="kicker">// § 02</div><h2 id="hardware-and-time">Hardware and time<a aria-hidden="true" class="anchor" href="#hardware-and-time">#</a></h2>
 <div class="table-wrap"><table>
@@ -78,36 +87,43 @@ step runs and records its metrics, not how well the methods work on our model.</
 <tbody>
 <tr>
 <td>A laptop RTX 3060 (6 GB)</td>
-<td>MiniMind distillation: 3 arms × 3 seeds</td>
+<td>MiniMind distillation, 3 arms × 3 seeds</td>
 <td>about 2 h with the MoE-versus-dense slices</td>
 </tr>
 <tr>
 <td>One H100</td>
-<td>the rehearsal’s distillation and 4-bit stages, shrunk models</td>
+<td>the rehearsal’s distillation and 4-bit stages, on shrunk models</td>
 <td>44–244 s per run</td>
 </tr>
 <tr>
 <td>8×H100</td>
 <td>the planned full stages</td>
-<td>planned at about 30 min (distillation) and 25 min (4-bit); not run</td>
+<td>planned at about 30 min (distillation) and 25 min (4-bit), never run</td>
 </tr>
 </tbody>
 </table></div>
-<p>Both stages use NVIDIA Model Optimizer (ModelOpt) 0.48.0, which <a href="/guide/setup/">the setup script</a> installs.</p>
+<p>Both stages use NVIDIA Model Optimizer (ModelOpt) 0.48.0, which <a href="/guide/setup/">the setup script</a> installs. ModelOpt
+is a library for quantization and distillation.</p>
 </section><section class="sec"><div class="kicker">// § 03</div><h2 id="distillation">Distillation<a aria-hidden="true" class="anchor" href="#distillation">#</a></h2>
 <h3 id="the-method">The method<a aria-hidden="true" class="anchor" href="#the-method">#</a></h3>
-<p>The student has 12 layers, hidden size 1,024, an FFN width of 4,096, and 16 attention heads of 64 dimensions in 4
-key-value groups: 314M parameters, 131M of them the tied embedding.
-Both arms train 400 steps of 256 rows × 4,096 tokens, 420M tokens, from the same initial weights in the same data
-order.
-The teacher is the frozen pretrained model, not the RL model.</p>
-<div class="math-display">\[\mathcal{L}_{\text{kd}} = \tfrac{1}{2}\left( \mathrm{CE}(y, p_S) + \mathrm{KL}(p_T \,\|\, p_S) \right)\]</div>
-<p>where <span class="math-inline">\(y\)</span> is the true next token, <span class="math-inline">\(p_S\)</span> the student’s next-token distribution, <span class="math-inline">\(p_T\)</span> the teacher’s, <span class="math-inline">\(\mathrm{CE}\)</span> the
-cross-entropy, and <span class="math-inline">\(\mathrm{KL}(p_T \| p_S)\)</span> how far the student’s distribution is from the teacher’s. Both use
-temperature 1.</p>
+<p>The student has 12 layers and a hidden size of 1,024, the length of each token’s vector between layers. Its
+feed-forward network (FFN), which transforms each token on its own, has an inner width of 4,096. It has 16 attention
+heads of 64 dimensions in 4 key-value groups, so every 4 heads share their keys and values. That makes 314M
+parameters, 131M of them in the tied embedding, one matrix shared by the input and output layers.</p>
+<p>Both arms train for 400 steps of 256 rows × 4,096 tokens, 420M tokens in all. They start from the same initial
+weights and see the data in the same order.
+The teacher is the pretrained base model from before supervised fine-tuning (SFT) and RL. Its weights stay frozen.</p>
+<p>The teacher arm trains on this loss:</p>
+<div class="math-display">\[\mathcal{L}_{\text{kd}} = \tfrac{1}{2}\left( \mathrm{CE}(y, p_S) + \mathrm{KL}(p_T \,\|\, p_S) \right) \tag{1}\]</div>
+<p>where <span class="math-inline">\(\mathcal{L}_{\text{kd}}\)</span> is the teacher arm’s loss, <span class="math-inline">\(y\)</span> the true next token, and <span class="math-inline">\(p_S\)</span> and <span class="math-inline">\(p_T\)</span> the student’s
+and the teacher’s next-token distributions. The cross-entropy <span class="math-inline">\(\mathrm{CE}(y, p_S) = -\log p_S(y)\)</span> is the negative
+log-probability that the student gives the true token. The Kullback–Leibler (KL) divergence <span class="math-inline">\(\mathrm{KL}(p_T \| p_S)\)</span>
+measures how far the student’s distribution is from the teacher’s, and is zero when they match. Both terms use
+temperature 1, so the logits, the raw scores for each vocabulary token, enter the softmax undivided.</p>
 <p>In words: the student learns from the real next token and from the teacher’s whole distribution, half and half.</p>
-<p>The control arm uses cross-entropy alone. Because ModelOpt halves the sum, the teacher arm’s gradient-clip threshold is
-halved too, so both arms clip alike.</p>
+<p>The control arm uses cross-entropy alone. ModelOpt halves the sum of the two terms, so I halve the teacher arm’s
+gradient-clip threshold too, to 0.5. That threshold is the gradient norm above which clipping scales the gradient
+down. With both halved, the two arms clip alike.</p>
 <h3 id="commands-8h100">Commands (8×H100)<a aria-hidden="true" class="anchor" href="#commands-8h100">#</a></h3>
 <pre class="code" data-lang="bash"><code><span class="nb">export</span><span class="w"> </span><span class="nv">DISTILL_DIR</span><span class="o">=</span>/workspace/distill<span class="w"> </span><span class="nv">TEACHER_CKPT</span><span class="o">=</span>/workspace/ckpt/pretrain
 <span class="nv">DISTILL_ARM</span><span class="o">=</span>ce<span class="w"> </span>run<span class="w"> </span>distill_ce<span class="w"> </span>bash<span class="w"> </span><span class="nv">$M</span>/distill.sh
@@ -115,26 +131,31 @@ halved too, so both arms clip alike.</p>
 <span class="k">for</span><span class="w"> </span>a<span class="w"> </span><span class="k">in</span><span class="w"> </span>ce<span class="w"> </span>kd<span class="w"> </span>teacher<span class="p">;</span><span class="w"> </span><span class="k">do</span><span class="w"> </span><span class="nv">DISTILL_STAGE</span><span class="o">=</span><span class="nb">eval</span><span class="w"> </span><span class="nv">DISTILL_ARM</span><span class="o">=</span><span class="nv">$a</span><span class="w"> </span>run<span class="w"> </span>distill_eval_<span class="nv">$a</span><span class="w"> </span>bash<span class="w"> </span><span class="nv">$M</span>/distill.sh<span class="p">;</span><span class="w"> </span><span class="k">done</span>
 grep<span class="w"> </span>-h<span class="w"> </span><span class="s2">"validation loss"</span><span class="w"> </span>/workspace/runs/distill_eval_*.log
 </code></pre>
-<p><strong>Look for:</strong> both arms finish all 400 steps. If the teacher arm stops at its 25-minute limit first, compare at its
-last step, using the control arm’s validation curve.
+<p><strong>Look for:</strong> both arms finish all 400 steps. If the teacher arm hits its 25-minute limit first, compare the arms at
+its last step, using the control arm’s validation curve.
 <strong>Compare:</strong> each student’s “lm loss” (cross-entropy at temperature 1) and “logits distillation loss”
-(KL(teacher ‖ student)), and the teacher’s own cross-entropy.</p>
-<p><strong>Memory.</strong> The teacher arm holds full-vocabulary logits in fp32, so it runs at micro-batch 2:</p>
-<div class="math-display">\[M_{\text{logits}} = L \times V \times 4\ \text{bytes}\]</div>
-<p>where <span class="math-inline">\(L\)</span> is the sequence length, <span class="math-inline">\(V\)</span> the vocabulary size, and 4 bytes one fp32 number.</p>
-<p>In words: one row’s logits over the whole vocabulary, for every position.</p>
-<p><span class="math-inline">\(4{,}096 \times 128{,}256 \times 4\)</span> bytes is 2.1 GB per row and per tensor.</p>
+(KL(teacher ‖ student)). Also compare the teacher’s own cross-entropy.</p>
+<p><strong>Memory.</strong> The teacher arm keeps full-vocabulary logits in fp32, a 32-bit floating-point format. It therefore runs at
+micro-batch 2, meaning two rows per GPU in each forward pass. One row’s logits take:</p>
+<div class="math-display">\[M_{\text{logits}} = L \times V \times 4\ \text{bytes} \tag{2}\]</div>
+<p>where <span class="math-inline">\(M_{\text{logits}}\)</span> is the memory that one row’s logits take in one tensor, <span class="math-inline">\(L\)</span> the sequence length in tokens,
+and <span class="math-inline">\(V\)</span> the vocabulary size. Each fp32 number takes 4 bytes.</p>
+<p>In words: a row holds one fp32 logit for every vocabulary token at every position.</p>
+<p>For a 4,096-token row and a 128,256-token vocabulary, <span class="math-inline">\(4{,}096 \times 128{,}256 \times 4\)</span> bytes is 2.1 GB per row and
+per tensor.</p>
 </section><section class="sec"><div class="kicker">// § 04</div><h2 id="4-bit-ptq-then-qad">4-bit: PTQ, then QAD<a aria-hidden="true" class="anchor" href="#4-bit-ptq-then-qad">#</a></h2>
 <h3 id="the-method-2">The method<a aria-hidden="true" class="anchor" href="#the-method-2">#</a></h3>
 <ul>
 <li>
-<p><strong>PTQ</strong> uses Megatron’s own ModelOpt example, <code>quantize.py</code>. It stores the routed experts’ weights as 4-bit
-integers, with one scale per block of 128 weights (W4A16: 4-bit weights, 16-bit activations). Only the routed
-experts are quantized.</p>
+<p><strong>PTQ</strong> uses <code>quantize.py</code>, the ModelOpt example in Megatron-LM, NVIDIA’s training framework. It stores only the
+routed experts’ weights as 4-bit integers, with one scale per block of 128 weights. Each weight is recovered as its
+integer times its block’s scale. The format is W4A16, meaning 4-bit weights with 16-bit activations.</p>
 </li>
 <li>
-<p><strong>QAD</strong> trains the 4-bit model with a quantize-dequantize forward pass and a straight-through backward pass, against
-the frozen bf16 RL model as teacher. Its loss is the KL divergence alone, on the SFT lines.</p>
+<p><strong>QAD</strong> is a form of quantization-aware training (QAT), which simulates the 4-bit rounding during training, so the
+weights adapt to it. Its forward pass is quantize-dequantize, rounding each weight to 4 bits and back. Its backward
+pass is straight-through, passing gradients across the rounding unchanged. The teacher is the frozen bf16 RL model,
+and the loss is the KL divergence alone, on the SFT lines.</p>
 <p>Cross-entropy on the SFT answers would pull the RL model back toward the SFT model.</p>
 </li>
 <li>
@@ -142,7 +163,8 @@ the frozen bf16 RL model as teacher. Its loss is the KL divergence alone, on the
 attached as teacher. It reports each model’s loss and its KL to bf16.</p>
 </li>
 </ul>
-<p>The router’s balancing stays frozen in both stages (<code>ROUTER_MAIN_FROZEN</code>).</p>
+<p>In both stages, the expert-bias update is off (<code>ROUTER_MAIN_FROZEN</code>). The biases keep their trained values and still
+route. With the rehearsal’s V4 router, the small sequence-level balance loss stayed on.</p>
 <h3 id="commands-8h100-2">Commands (8×H100)<a aria-hidden="true" class="anchor" href="#commands-8h100-2">#</a></h3>
 <pre class="code" data-lang="bash"><code><span class="nb">export</span><span class="w"> </span><span class="nv">GSPO_CKPT</span><span class="o">=</span>/workspace/ckpt/gspo<span class="w"> </span><span class="nv">QAT_DIR</span><span class="o">=</span>/workspace/qat
 <span class="nv">QAT_STAGE</span><span class="o">=</span>ptq<span class="w"> </span>run<span class="w"> </span>qat_ptq<span class="w"> </span>bash<span class="w"> </span><span class="nv">$M</span>/qat_4bit.sh
@@ -154,21 +176,24 @@ grep<span class="w"> </span>-h<span class="w"> </span><span class="s2">"validati
 <span class="w">      </span>--json<span class="w"> </span>/workspace/runs/qat_weights_<span class="nv">$m</span>.json
 <span class="k">done</span>
 </code></pre>
-<p><strong>A count to check in the PTQ log.</strong> Each expert has two linear layers to quantize, so:</p>
-<div class="math-display">\[n_{\text{quantizers}} = n_{\text{L}} \times E \times 2\]</div>
-<p>where <span class="math-inline">\(n_{\text{L}}\)</span> is the number of layers and <span class="math-inline">\(E\)</span> the experts per layer.</p>
-<p>In words: one weight quantizer for each of every expert’s two matrices, and nothing else.</p>
-<p>The full model should print 2,048 enabled expert weight quantizers (<span class="math-inline">\(16 \times 64 \times 2\)</span>), as
-<code>StaticBlockScaleQuantizer(4 bit ...)</code> lines that the log prints twice.
-The shrunk rehearsal model printed 32 (<span class="math-inline">\(2 \times 8 \times 2\)</span>).
-<strong>In the QAD log,</strong> the KL (“logits distillation loss”) should fall, and its “lm loss” reads 0, since QAD trains on
+<p><strong>A count to check in the PTQ log.</strong> A weight quantizer is the module that rounds one linear layer’s weights. Each
+expert has two linear layers to quantize, so:</p>
+<div class="math-display">\[n_{\text{quantizers}} = n_{\text{layers}} \times E \times 2 \tag{3}\]</div>
+<p>where <span class="math-inline">\(n_{\text{quantizers}}\)</span> is the number of enabled expert weight quantizers, <span class="math-inline">\(n_{\text{layers}}\)</span> the number of
+layers, and <span class="math-inline">\(E\)</span> the number of experts per layer.</p>
+<p>In words: every expert gets one weight quantizer for each of its two linear layers, and nothing else gets one.</p>
+<p>The full model should print 2,048 enabled expert weight quantizers (<span class="math-inline">\(16 \times 64 \times 2\)</span>). They appear as
+<code>StaticBlockScaleQuantizer(4 bit ...)</code> lines, which the log prints twice.
+The shrunk rehearsal model printed 32 (<span class="math-inline">\(2 \times 8 \times 2\)</span>).</p>
+<p><strong>In the QAD log,</strong> the KL (“logits distillation loss”) should fall, and its “lm loss” reads 0, since QAD trains on
 the KL alone.
 <strong>From the evaluations,</strong> bf16’s KL reads 0, and plain 4-bit’s KL should sit above QAD’s.</p>
 <h3 id="why-there-is-no-4-bit-math-accuracy">Why there is no 4-bit math accuracy<a aria-hidden="true" class="anchor" href="#why-there-is-no-4-bit-math-accuracy">#</a></h3>
-<p>The 4-bit checkpoint loads into Megatron’s RL loop with our patch. But ModelOpt’s attention wrapper raises an error in
-<code>flash_decode_and_prefill</code>, the only attention path of the inference engine that loop uses, and the run then hangs.</p>
-<p>So the 4-bit models are judged by held-out loss and KL to bf16, and <code>eval.sh</code> refuses <code>EVAL_MODELOPT=1</code> with that
-reason.</p>
+<p>The 4-bit checkpoint loads into Megatron’s RL loop with my patch. That loop generates answers with an inference
+engine whose only attention path is <code>flash_decode_and_prefill</code>. ModelOpt’s attention wrapper raises an error in that
+method, and the run then hangs.</p>
+<p>So I judge the 4-bit models by held-out loss and KL to bf16. The script <code>eval.sh</code> refuses <code>EVAL_MODELOPT=1</code> and gives
+that reason.</p>
 </section><section class="sec"><div class="kicker">// § 05</div><h2 id="what-the-rehearsal-measured-one-h100-shrunk-models">What the rehearsal measured (one H100, shrunk models)<a aria-hidden="true" class="anchor" href="#what-the-rehearsal-measured-one-h100-shrunk-models">#</a></h2>
 <div class="table-wrap"><table>
 <thead>
@@ -208,39 +233,49 @@ reason.</p>
 </tr>
 </tbody>
 </table></div>
-<p>The teacher arm ended closer to the teacher than the control arm did. That is what the plumbing should show on any
-model; it is not evidence that distillation helps ours.
-The expert-bias rule moved QAD’s model on its own, which is why the bias is frozen in the 4-bit stages.</p>
-<p><strong>The 4-bit weights</strong>, read by <code>qat_weights_report.py</code>: the quantization error was 11.7%, and the 4-bit codes were
-symmetric.
-Rebuilding the weights from the codes ModelOpt’s own fake quantization implies reproduces the QAT forward exactly.
-Recomputing the codes from the weights instead agrees on 99.94% of them, and the layer outputs then differ by up to
-about 4%.
-So a deployment kernel should take its codes from the QAT model, not recompute them.</p>
+<p>The teacher arm ended closer to the teacher than the control arm did. Working plumbing should give that result on any
+model, so it is no evidence that distillation helps mine.</p>
+<p>DeepSeek-V4’s expert-bias rule adds a per-expert bias to the routing scores, used only to choose each token’s experts.
+After every update, it raises the bias of under-loaded experts and lowers that of over-loaded ones, by a fixed step of
+1e-3. That rule moved QAD’s model on its own, independently of the loss, so the bias stays frozen in the 4-bit stages.</p>
+<p><strong>The 4-bit weights</strong>, read by <code>qat_weights_report.py</code>, had a quantization error of 11.7%, the rounding error’s norm
+relative to the weights’ norm. Their 4-bit codes, the stored integers, were symmetric around 0.</p>
+<p>Fake quantization rounds weights to the 4-bit grid in the forward pass but keeps the stored weights unquantized, in
+bf16. Rebuilding the weights from the codes that ModelOpt’s own fake quantization implies reproduces the QAT forward
+pass exactly. Recomputing the codes from the weights instead agrees on 99.94% of them. The layer outputs then differ by up
+to about 4%.</p>
+<p>So a deployment kernel, the GPU routine that runs the 4-bit matrix multiply, should take its codes from the QAT
+model. It should not recompute them.</p>
 </section><section class="sec"><div class="kicker">// § 06</div><h2 id="what-the-laptop-measured">What the laptop measured<a aria-hidden="true" class="anchor" href="#what-the-laptop-measured">#</a></h2>
-<p>From the repository’s <code>code/</code> folder, <code>bash scripts/moe_distill.sh</code> runs the Phase 0 study: MoE against dense slices,
-then distillation into a dense student from scratch, in 3 arms of 3 seeds.</p>
+<p>From the repository’s <code>code/</code> folder, <code>bash scripts/moe_distill.sh</code> runs the Phase 0 study. It first trains a dense
+student from scratch, in 3 arms of 3 seeds each. The arms use an MoE teacher, a dense teacher and no teacher. Then it
+compares MoE and dense models on short pretraining and SFT slices.</p>
 <ul>
 <li>
-<p>With MiniMind’s default settings, distillation made the from-scratch student worse. Held-out cross-entropy was 2.978
-with either teacher, against 2.940 with none.</p>
+<p><strong>Held-out loss.</strong> With MiniMind’s default settings, distillation made the from-scratch student worse. Held-out
+cross-entropy was 2.978 with either teacher, against 2.940 with none.</p>
 </li>
 <li>
-<p>The no-teacher arm also had the full cross-entropy weight (1.0 against 0.5), the likely cause; that was not tested.</p>
+<p><strong>Cross-entropy weight.</strong> The no-teacher arm also put full weight on the cross-entropy term, 1.0 against 0.5. That
+is a possible cause, though the 0.5 scales the teacher arms’ whole loss, and Adam mostly cancels such a factor. I did
+not test it.</p>
 </li>
 <li>
-<p>The distilled students matched the teacher at the training temperature, 1.5, in 6 of 6 seed-teacher pairs, but at
-temperature 1 in only 1 of 6.</p>
+<p><strong>Temperature.</strong> At the training temperature, 1.5, distilled students were closer to their teacher than the
+no-teacher students were, in 6 of 6 seed-teacher pairs. At temperature 1 they were closer in only 1 of 6.</p>
 </li>
 </ul>
-<p>On the H100 stages, halving both the loss and the clip threshold leaves Adam following cross-entropy plus the full KL:
-Adam ignores a constant loss factor except through clipping.</p>
+<p>On the H100 stages, halving both the loss and the clip threshold leaves the Adam optimizer following cross-entropy
+plus the full KL. Adam normalizes each update by a running estimate of the gradient’s size, so a constant loss factor
+cancels. The factor survives only through clipping and through <span class="math-inline">\(\epsilon\)</span>, the small constant Adam adds to avoid
+dividing by zero.</p>
 </section><section class="sec"><div class="kicker">// § 07</div><h2 id="check-that-it-worked">Check that it worked<a aria-hidden="true" class="anchor" href="#check-that-it-worked">#</a></h2>
 <ul>
-<li>Both student arms run the same number of steps from the same initial weights.</li>
-<li>The PTQ log shows exactly the expected number of enabled expert weight quantizers, and nothing else quantized.</li>
-<li>The bf16 evaluation’s KL reads 0: the three models differ only in their weights.</li>
-<li>The checkpoint loads into ModelOpt’s layout with no missing keys and no <code>_extra_state</code> error.</li>
+<li><strong>Same start.</strong> Both student arms run the same number of steps from the same initial weights.</li>
+<li><strong>Quantizer count.</strong> The PTQ log shows exactly the expected number of enabled expert weight quantizers, and nothing
+else is quantized.</li>
+<li><strong>The bf16 reference.</strong> The bf16 evaluation’s KL reads 0, a sign that the three models differ only in their weights.</li>
+<li><strong>Checkpoint layout.</strong> The checkpoint loads into ModelOpt’s layout with no missing keys and no <code>_extra_state</code> error.</li>
 </ul>
 </section><section class="sec"><div class="kicker">// § 08</div><h2 id="common-problems">Common problems<a aria-hidden="true" class="anchor" href="#common-problems">#</a></h2>
 <div class="table-wrap"><table>
@@ -253,24 +288,24 @@ Adam ignores a constant loss factor except through clipping.</p>
 </thead>
 <tbody>
 <tr>
-<td>PTQ stops building its calibration loader</td>
-<td><code>quantize.py</code> builds one even for weight-only, and its default dataset is gated</td>
+<td>PTQ stops while building its calibration data loader</td>
+<td><code>quantize.py</code> builds one even for weight-only quantization, and its default dataset is gated behind approved access</td>
 <td>a local file of 64 training-curriculum questions</td>
 </tr>
 <tr>
 <td>QAD stops in the learning-rate scheduler</td>
-<td>the warm-up was not shorter than the decay of a short run</td>
-<td>the warm-up is a quarter of the run at most</td>
+<td>Megatron requires the warm-up to be shorter than the decay, and a short run broke that rule</td>
+<td>the warm-up is at most a quarter of the run</td>
 </tr>
 <tr>
 <td>ModelOpt refuses the launch</td>
 <td>ModelOpt distillation refuses <code>--manual-gc</code></td>
-<td>the logging array without it (<code>LOG_NO_GC</code>)</td>
+<td>the logging array without that flag (<code>LOG_NO_GC</code>)</td>
 </tr>
 <tr>
 <td>Megatron’s own distillation config fails</td>
-<td>two of its keys were removed in ModelOpt 0.48</td>
-<td>our <code>distill_alpha05.yaml</code></td>
+<td>ModelOpt 0.48 removed two of its keys</td>
+<td>my <code>distill_alpha05.yaml</code></td>
 </tr>
 <tr>
 <td>out of memory with a teacher attached</td>
@@ -280,7 +315,7 @@ Adam ignores a constant loss factor except through clipping.</p>
 <tr>
 <td>“Missing key … final_layernorm._extra_state” when an RL run loads a 4-bit checkpoint</td>
 <td><code>train_rl.py</code> built the plain model config</td>
-<td>our patch detects ModelOpt first</td>
+<td>my patch detects ModelOpt first</td>
 </tr>
 <tr>
 <td>an evaluation of a missing checkpoint reports loss 11.85 and exits 0</td>
@@ -291,9 +326,9 @@ Adam ignores a constant loss factor except through clipping.</p>
 </table></div>
 </section><section class="sec"><div class="kicker">// § 09</div><h2 id="read-more">Read more<a aria-hidden="true" class="anchor" href="#read-more">#</a></h2>
 <ul>
-<li><a href="/blog/12-distillation-and-4bit/">Part 12: distillation and 4-bit training</a> explains both methods and what the
-rehearsal and the laptop showed.</li>
-<li>Code: <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/megatron/distill.sh" rel="noopener" target="_blank">code/scripts/megatron/distill.sh</a>,
+<li><strong>Blog post.</strong> <a href="/blog/12-distillation-and-4bit/">Part 12: distillation and 4-bit training</a> explains both methods and
+what the rehearsal and the laptop showed.</li>
+<li><strong>Code:</strong> <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/megatron/distill.sh" rel="noopener" target="_blank">code/scripts/megatron/distill.sh</a>,
 <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/megatron/qat_4bit.sh" rel="noopener" target="_blank">code/scripts/megatron/qat_4bit.sh</a>,
 <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/megatron/modelopt/" rel="noopener" target="_blank">code/scripts/megatron/modelopt/</a>,
 <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/qat_weights_report.py" rel="noopener" target="_blank">code/scripts/qat_weights_report.py</a>,

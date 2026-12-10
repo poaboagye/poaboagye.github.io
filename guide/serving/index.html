@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Serving · Prince Osei Aboagye</title>
-<meta name="description" content="How to benchmark the trained model with Megatron&#39;s dynamic inference engine, in a 512-request mode on 8 GPUs and a one-request mode on one GPU, and how to size the KV cache.">
+<meta name="description" content="How to benchmark the trained model with Megatron&#39;s dynamic inference engine and size its KV cache. One mode runs 512 requests on 8 GPUs, the other one request at a time on one GPU.">
 <meta name="author" content="Prince Osei Aboagye">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Serving">
-<meta property="og:description" content="How to benchmark the trained model with Megatron&#39;s dynamic inference engine, in a 512-request mode on 8 GPUs and a one-request mode on one GPU, and how to size the KV cache.">
+<meta property="og:description" content="How to benchmark the trained model with Megatron&#39;s dynamic inference engine and size its KV cache. One mode runs 512 requests on 8 GPUs, the other one request at a time on one GPU.">
 <meta property="og:url" content="https://poaboagye.github.io/guide/serving/">
 <meta name="twitter:card" content="summary">
 <link rel="alternate" type="application/rss+xml" title="Prince Osei Aboagye" href="/feed.xml">
@@ -50,23 +50,28 @@ document.documentElement.setAttribute('data-theme',t)})();
     <article class="article doc-article">
       <div class="post-kicker"><span class="sq" aria-hidden="true"></span>Guide</div>
       <h1 class="doc-title">Serving</h1>
-      <p class="doc-sum">How to benchmark the trained model with Megatron&#39;s dynamic inference engine, in a 512-request mode on 8 GPUs and a one-request mode on one GPU, and how to size the KV cache.</p>
+      <p class="doc-sum">How to benchmark the trained model with Megatron&#39;s dynamic inference engine and size its KV cache. One mode runs 512 requests on 8 GPUs, the other one request at a time on one GPU.</p>
       <nav class="onpage" aria-label="On this page"><span class="toc-label">On this page</span>
         <a href="#what-you-will-do">What you will do</a><a href="#hardware-and-time">Hardware and time</a><a href="#steps">Steps</a><a href="#size-the-kv-cache">Size the KV cache</a><a href="#what-to-expect">What to expect</a><a href="#check-that-it-worked">Check that it worked</a><a href="#common-problems">Common problems</a><a href="#read-more">Read more</a></nav>
       <section class="sec"><div class="kicker">// § 01</div><h2 id="what-you-will-do">What you will do<a aria-hidden="true" class="anchor" href="#what-you-will-do">#</a></h2>
 <ul>
-<li>Build a fixed prompt file from GSM8K test questions.</li>
-<li>Benchmark Megatron’s dynamic inference engine twice: 512 requests at once on 8 GPUs, then one request at a time on
-one GPU.</li>
-<li>Read the time to first token, the time per output token, the throughput, and the engine’s KV-cache summary.</li>
+<li><strong>Prompts.</strong> Build a fixed prompt file from the test questions of GSM8K, a set of grade-school math word problems.</li>
+<li><strong>Benchmark.</strong> Run Megatron’s dynamic inference engine twice, with 512 requests at once on 8 GPUs, then one at a time
+on one GPU. The engine can add new requests to its running batch and remove finished ones at any step.</li>
+<li><strong>Results.</strong> Read the time to first token, the time per output token, the throughput, and the engine’s KV-cache
+summary.</li>
 </ul>
-<p>Three terms. <strong>Time to first token (TTFT)</strong> is the wait until the first answer token, including any queueing. <strong>Time
-per output token (TPOT)</strong> is the average gap between later tokens. The <strong>KV cache</strong> stores every past token’s keys and
-values in each layer, so the model does not recompute them.</p>
+<p><strong>Time to first token (TTFT)</strong> is the wait until the first answer token, including any queueing. <strong>Time
+per output token (TPOT)</strong> is the average gap between later tokens. <strong>Throughput</strong> is the number of tokens generated
+per second, across all requests.</p>
+<p>The <strong>KV cache</strong> stores every past token’s keys and values in each layer, so the model does not recompute them. In
+attention, each new token compares its query with the keys of earlier tokens and takes a weighted sum of their values.</p>
 </section><section class="sec"><div class="kicker">// § 02</div><h2 id="hardware-and-time">Hardware and time<a aria-hidden="true" class="anchor" href="#hardware-and-time">#</a></h2>
-<p>The concurrent mode uses all 8 GPUs with expert parallelism 8. The one-request mode loads the whole model on one GPU
-with expert parallelism 1; in bf16 it is about 14 GB.
-Our two runs took 625 s and 159 s.</p>
+<p>My model is a mixture of experts (MoE), in which a router sends each token to a few of many expert networks. Expert
+parallelism splits each layer’s experts across GPUs.</p>
+<p>The concurrent mode uses all 8 GPUs with expert parallelism 8. The one-request mode loads the whole model on one GPU,
+with expert parallelism 1. In bf16, a 16-bit floating-point format with 2 bytes per number, the model takes about 14 GB.</p>
+<p>The 512-request run took 159 s, and the one-request run 625 s.</p>
 </section><section class="sec"><div class="kicker">// § 03</div><h2 id="steps">Steps<a aria-hidden="true" class="anchor" href="#steps">#</a></h2>
 <pre class="code" data-lang="bash"><code>python<span class="w"> </span>-I<span class="w"> </span>code/scripts/make_serving_prompts.py<span class="w"> </span><span class="nv">$CURRICULUM_DIR</span>/gsm8k_test.jsonl<span class="w"> </span>/workspace/serve_prompts.jsonl<span class="w"> </span><span class="m">512</span>
 <span class="nb">export</span><span class="w"> </span><span class="nv">SERVE_CKPT</span><span class="o">=</span>/workspace/ckpt/gspo<span class="w"> </span><span class="nv">SERVE_PROMPTS</span><span class="o">=</span>/workspace/serve_prompts.jsonl
@@ -74,33 +79,42 @@ Our two runs took 625 s and 159 s.</p>
 <span class="nv">SERVE_MODE</span><span class="o">=</span>batch1<span class="w"> </span>run<span class="w"> </span>serve_batch1<span class="w"> </span>bash<span class="w"> </span><span class="nv">$M</span>/serve_bench.sh<span class="w">             </span><span class="c1"># 1 GPU, 16 requests one at a time, warm-up pass</span>
 python<span class="w"> </span>-I<span class="w"> </span>code/scripts/serving_report.py<span class="w"> </span>/workspace/runs/serve_*/serve_*.json
 </code></pre>
-<p><a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/megatron/serve_bench.sh" rel="noopener" target="_blank">code/scripts/megatron/serve_bench.sh</a> makes the runs comparable:</p>
+<p>The script <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/megatron/serve_bench.sh" rel="noopener" target="_blank">code/scripts/megatron/serve_bench.sh</a> makes the runs
+comparable:</p>
 <ul>
-<li>greedy decoding (<code>--top_k 1</code>), with bf16 weights and KV cache;</li>
-<li>every answer exactly 256 tokens long, because <code>--termination-id -1</code> turns the end token off;</li>
-<li>the engine’s own limits: at most 512 requests and 16,384 tokens in flight.</li>
+<li><strong>Greedy, in bf16.</strong> Every run decodes greedily (<code>--top_k 1</code>), always taking the most likely next token. The weights
+and the KV cache are both in bf16.</li>
+<li><strong>Fixed length.</strong> Every answer is exactly 256 tokens long, because <code>--termination-id -1</code> turns off the end token that
+normally stops an answer.</li>
+<li><strong>Engine limits.</strong> The script sets the engine’s own limits to at most 512 requests and 16,384 tokens being processed
+at once.</li>
 </ul>
 <p>The concurrent mode runs Megatron’s <code>offline_inference.py</code> with its coordinator, which expert parallelism needs. The
-one-request mode runs <code>gpt_dynamic_inference.py</code> twice over 16 prompts; the first pass is a warm-up.</p>
-<p>Both run in eager mode, as the RL rollouts did; the CUDA-graph variant is not tested with expert parallelism here.</p>
-<p>If the one-request mode cannot load the checkpoint at expert parallelism 1, take its latency from
-<code>SERVE_MODE=concurrent SERVE_REQUESTS=1</code> instead.</p>
+coordinator is the process that hands requests to the GPUs and returns their results. The one-request mode runs
+<code>gpt_dynamic_inference.py</code> twice over 16 prompts, and the first pass is a warm-up.</p>
+<p>Both runs use eager mode, in which the CPU launches each GPU kernel one by one. A kernel is a small GPU program. The
+rollouts of reinforcement learning (RL) ran the same way. Rollouts are the answers the model samples for training.</p>
+<p>A CUDA graph records the launches once and replays them in one go. That variant is not tested with expert parallelism
+here.</p>
+<p>A checkpoint is the saved state of a training run. If the one-request mode cannot load the checkpoint at expert
+parallelism 1, take the one-request latency from <code>SERVE_MODE=concurrent SERVE_REQUESTS=1</code> instead.</p>
 </section><section class="sec"><div class="kicker">// § 04</div><h2 id="size-the-kv-cache">Size the KV cache<a aria-hidden="true" class="anchor" href="#size-the-kv-cache">#</a></h2>
-<div class="math-display">\[b_{\text{KV}} = n_{\text{L}} \times 2 \times n_{\text{KV}} \times d_{\text{head}} \times b_{\text{value}}\]</div>
-<p>where <span class="math-inline">\(b_{\text{KV}}\)</span> is the cache’s bytes per token, <span class="math-inline">\(n_{\text{L}}\)</span> the layers, 2 the key and the value,
-<span class="math-inline">\(n_{\text{KV}}\)</span> the key-value heads, <span class="math-inline">\(d_{\text{head}}\)</span> the head dimension, and <span class="math-inline">\(b_{\text{value}}\)</span> the bytes per number
-(2 in bf16).</p>
+<div class="math-display">\[b_{\text{KV}} = n_{\text{L}} \times 2 \times n_{\text{kv}} \times d_{\text{head}} \times b_{\text{value}} \tag{1}\]</div>
+<p>where <span class="math-inline">\(b_{\text{KV}}\)</span> is the cache’s bytes per token and <span class="math-inline">\(n_{\text{L}}\)</span> the number of layers. The factor 2 counts the
+key and the value, and <span class="math-inline">\(n_{\text{kv}}\)</span> is the number of key-value heads. Each head has <span class="math-inline">\(d_{\text{head}}\)</span> dimensions,
+and each number takes <span class="math-inline">\(b_{\text{value}}\)</span> bytes, 2 in bf16.</p>
 <p>In words: every token stores one key and one value vector per key-value head in every layer.</p>
-<p>Ours: <span class="math-inline">\(16 \times 2 \times 4 \times 64 \times 2 = 16{,}384\)</span> bytes, 16 KiB per token. Grouped-query attention keeps this
-small: 32 query heads share 4 key-value heads.
-The engine stores the cache in blocks of 256 tokens, <span class="math-inline">\(256 \times 16\ \text{KiB} = 4\ \text{MiB}\)</span> each.</p>
-<p>On our node it had 5,119 usable blocks, room for 2,559 requests of two blocks each.
+<p>For my model this is <span class="math-inline">\(16 \times 2 \times 4 \times 64 \times 2 = 16{,}384\)</span> bytes, or 16 KiB per token. Grouped-query
+attention (GQA), in which several query heads share one key-value head, keeps this small. My model’s 32 query heads
+share 4 key-value heads.</p>
+<p>The engine stores the cache in blocks of 256 tokens, <span class="math-inline">\(256 \times 16\ \text{KiB} = 4\ \text{MiB}\)</span> each.</p>
+<p>Each GPU’s 20 GiB buffer had 5,119 usable blocks, room for 2,559 requests of two blocks each.<br/>
 The batch was capped at the configured 512 requests, far below that.</p>
 <p>The benchmark’s report computes TPOT from each request’s timings:</p>
-<div class="math-display">\[\text{TPOT} = \frac{t_{\text{latency}} - t_{\text{TTFT}}}{n_{\text{tokens}} - 1}\]</div>
-<p>where <span class="math-inline">\(t_{\text{latency}}\)</span> is the request’s total time, <span class="math-inline">\(t_{\text{TTFT}}\)</span> its time to first token, and <span class="math-inline">\(n_{\text{tokens}}\)</span>
-the tokens it generated.</p>
-<p>In words: the decode time after the first token, divided by the tokens it produced.</p>
+<div class="math-display">\[\text{TPOT} = \frac{t_{\text{latency}} - t_{\text{TTFT}}}{n_{\text{tokens}} - 1} \tag{2}\]</div>
+<p>where TPOT is the time per output token and <span class="math-inline">\(t_{\text{latency}}\)</span> the request’s total time. The request’s time to first
+token is <span class="math-inline">\(t_{\text{TTFT}}\)</span>, and <span class="math-inline">\(n_{\text{tokens}}\)</span> is the number of tokens it generated.</p>
+<p>In words: TPOT is the generation time after the first token, divided by the number of tokens that followed it.</p>
 </section><section class="sec"><div class="kicker">// § 05</div><h2 id="what-to-expect">What to expect<a aria-hidden="true" class="anchor" href="#what-to-expect">#</a></h2>
 <div class="table-wrap"><table>
 <thead>
@@ -123,35 +137,44 @@ the tokens it generated.</p>
 <tr>
 <td>All at once (8 GPUs, expert parallel 8)</td>
 <td>512</td>
-<td>median 6.5 s, p90 37.4 s</td>
+<td>median 6.5 s, 90th percentile (p90) 37.4 s</td>
 <td>median 271 ms</td>
 <td>1,731 tokens/s (216 per GPU)</td>
 </tr>
 </tbody>
 </table></div>
-<p>The 512 first tokens fell into two groups: 375 came at about 6.5 s and 137 at about 37.4 s. Yet all 512 requests
-finished together, at 75.7 s, after the same 259 engine steps. So the slow first tokens are not ordinary queueing; their
-cause is open.</p>
+<p>The 512 first tokens fell into two groups, 375 at about 6.5 s and 137 at about 37.4 s. Yet all 512 requests finished
+together at 75.7 s, after the same 259 engine steps, each a forward pass over the active requests. So the slow first
+tokens are not ordinary queueing, where requests wait for a free slot. Their cause is open.</p>
 <ul>
-<li>68 ms per token at batch 1 is slow for a model with 1.22B active parameters. This path runs without CUDA graphs, so
-kernel launches dominate small batches.</li>
-<li>With 64 requests per GPU, the per-token time is the all-to-all and the experts’ grouped matrix multiplies at expert
-parallelism 8.</li>
-<li>On one H100, the shrunk rehearsal model gave a TTFT of 137 ms and a TPOT of 71.2 ms, and a measured KV cache of
-1,024 bytes per token, the 1 KiB the formula gives for 2 layers and 2 KV heads.</li>
+<li>
+<p><strong>One at a time.</strong> At batch 1, 68 ms per token is slow for a model with 1.22B active parameters, the weights each
+token uses. This path runs without CUDA graphs, so kernel launches likely dominate small batches.</p>
+</li>
+<li>
+<p><strong>All at once.</strong> With 64 requests per GPU at expert parallelism 8, the per-token time likely goes to the all-to-all
+and the experts’ grouped matrix multiplies. The all-to-all sends each token to the GPUs that hold its experts and
+brings the results back. A grouped multiply runs many experts’ matrix products in one call.</p>
+</li>
+<li>
+<p><strong>Rehearsal.</strong> The rehearsal was my small-scale run of every stage on one H100. One request at a time, its shrunk
+model gave a TTFT of 137 ms and a TPOT of 71.2 ms. Its measured KV cache was 1,024 bytes per token, the 1 KiB that
+equation (1) gives for 2 layers and 2 KV heads.</p>
+</li>
 </ul>
-<p>These numbers are a baseline, not a tuned server. CUDA graphs for decoding, and serving through vLLM or SGLang, are
-the next steps; neither was done.</p>
+<p>These numbers are a baseline from an untuned server. Decoding is the phase that generates one token per request per
+step. One next step is CUDA graphs for decoding, and another is serving through vLLM or SGLang, two open-source
+serving engines. I took neither step.</p>
 </section><section class="sec"><div class="kicker">// § 06</div><h2 id="check-that-it-worked">Check that it worked<a aria-hidden="true" class="anchor" href="#check-that-it-worked">#</a></h2>
 <ul>
 <li>
-<p><code>tokens_min</code> equals <code>tokens_max</code> equals 256 in the report: every answer ran to the full length.</p>
+<p><strong>Full length.</strong> In the report, <code>tokens_min</code> equals <code>tokens_max</code> equals 256, so every answer ran to the full length.</p>
 </li>
 <li>
-<p>The engine’s KV-cache summary in each log shows blocks of 256 tokens at 4 MiB, 16 KiB per token.</p>
+<p><strong>KV cache.</strong> The engine’s KV-cache summary in each log shows blocks of 256 tokens at 4 MiB, or 16 KiB per token.</p>
 </li>
 <li>
-<p>The concurrent run used all 8 GPUs, and the one-request run one GPU.</p>
+<p><strong>GPUs.</strong> The concurrent run used all 8 GPUs, and the one-request run used one.</p>
 </li>
 </ul>
 </section><section class="sec"><div class="kicker">// § 07</div><h2 id="common-problems">Common problems<a aria-hidden="true" class="anchor" href="#common-problems">#</a></h2>
@@ -166,35 +189,36 @@ the next steps; neither was done.</p>
 <tbody>
 <tr>
 <td><code>max_tokens (16384) must be &gt;= max_requests (81916)</code> at engine start</td>
-<td>without its own limits the engine admits as many requests as the KV buffer has blocks</td>
-<td>set <code>--inference-dynamic-batching-max-requests</code> and <code>--max-tokens</code> (in <code>serve_bench.sh</code>)</td>
+<td>without its own limits, the engine admits as many requests as the KV buffer has blocks</td>
+<td>set <code>--inference-dynamic-batching-max-requests</code> and <code>--inference-dynamic-batching-max-tokens</code> (in <code>serve_bench.sh</code>)</td>
 </tr>
 <tr>
 <td>answers of different lengths make runs incomparable</td>
 <td>the model stops at its end token</td>
-<td><code>--termination-id -1</code> for the benchmark only</td>
+<td><code>--termination-id -1</code>, for the benchmark only</td>
 </tr>
 <tr>
 <td>the KV cache would be twice the expected size (found in the code)</td>
-<td>the cache takes the parameter dtype</td>
+<td>the cache takes the data type (dtype) of the parameters</td>
 <td>pass <code>--bf16</code></td>
 </tr>
 <tr>
-<td>the one-request mode may fail to load the checkpoint (ours loaded)</td>
+<td>the one-request mode may fail to load the checkpoint (mine loaded)</td>
 <td>the checkpoint was saved at expert parallelism 8</td>
 <td>use the concurrent mode with one request</td>
 </tr>
 <tr>
-<td>a 4-bit ModelOpt checkpoint hangs</td>
+<td>a 4-bit checkpoint from ModelOpt, NVIDIA’s quantization library, hangs</td>
 <td>ModelOpt’s attention cannot run in this engine</td>
-<td>serve the bf16 model; see <a href="/guide/distillation-and-4bit/">4-bit</a></td>
+<td>serve the bf16 model (see <a href="/guide/distillation-and-4bit/">4-bit</a>)</td>
 </tr>
 </tbody>
 </table></div>
 </section><section class="sec"><div class="kicker">// § 08</div><h2 id="read-more">Read more<a aria-hidden="true" class="anchor" href="#read-more">#</a></h2>
 <ul>
-<li><a href="/blog/11-serving/">Part 11: serving and the inference engine</a> explains the engine, the KV cache and CUDA graphs.</li>
-<li>Code: <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/megatron/serve_bench.sh" rel="noopener" target="_blank">code/scripts/megatron/serve_bench.sh</a>,
+<li><strong>Background.</strong> <a href="/blog/11-serving/">Part 11: serving and the inference engine</a> explains the engine, the KV cache and
+CUDA graphs.</li>
+<li><strong>Code:</strong> <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/megatron/serve_bench.sh" rel="noopener" target="_blank">code/scripts/megatron/serve_bench.sh</a>,
 <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/make_serving_prompts.py" rel="noopener" target="_blank">code/scripts/make_serving_prompts.py</a>,
 <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/serving_report.py" rel="noopener" target="_blank">code/scripts/serving_report.py</a>.</li>
 </ul>

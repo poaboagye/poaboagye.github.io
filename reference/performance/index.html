@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Performance · Prince Osei Aboagye</title>
-<meta name="description" content="Measured throughput, step times, I/O and serving latency for every stage, on the laptop, one H100 and 8×H100, and where the time went, each number sourced.">
+<meta name="description" content="Measured throughput, step times, I/O and serving latency for every stage, on the laptop, one H100 and 8×H100. Profiles show where the time went, and each number is sourced.">
 <meta name="author" content="Prince Osei Aboagye">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Performance">
-<meta property="og:description" content="Measured throughput, step times, I/O and serving latency for every stage, on the laptop, one H100 and 8×H100, and where the time went, each number sourced.">
+<meta property="og:description" content="Measured throughput, step times, I/O and serving latency for every stage, on the laptop, one H100 and 8×H100. Profiles show where the time went, and each number is sourced.">
 <meta property="og:url" content="https://poaboagye.github.io/reference/performance/">
 <meta name="twitter:card" content="summary">
 <link rel="alternate" type="application/rss+xml" title="Prince Osei Aboagye" href="/feed.xml">
@@ -50,20 +50,31 @@ document.documentElement.setAttribute('data-theme',t)})();
     <article class="article doc-article">
       <div class="post-kicker"><span class="sq" aria-hidden="true"></span>Reference</div>
       <h1 class="doc-title">Performance</h1>
-      <p class="doc-sum">Measured throughput, step times, I/O and serving latency for every stage, on the laptop, one H100 and 8×H100, and where the time went, each number sourced.</p>
+      <p class="doc-sum">Measured throughput, step times, I/O and serving latency for every stage, on the laptop, one H100 and 8×H100. Profiles show where the time went, and each number is sourced.</p>
       <nav class="onpage" aria-label="On this page"><span class="toc-label">On this page</span>
         <a href="#the-hardware-and-its-ceilings">The hardware and its ceilings</a><a href="#pretraining-throughput">Pretraining throughput</a><a href="#where-the-time-goes">Where the time goes</a><a href="#rl-generation-throughput">RL generation throughput</a><a href="#evaluation-and-sft">Evaluation and SFT</a><a href="#serving-8h100-the-gspo-a-model">Serving (8×H100, the GSPO-A model)</a><a href="#storage-and-io">Storage and I/O</a><a href="#the-laptop-rtx-3060-6-gb">The laptop (RTX 3060, 6 GB)</a><a href="#what-these-numbers-do-not-show">What these numbers do not show</a></nav>
-      <section class="sec intro"><p>This page collects every speed I measured: throughput, step times, I/O, serving latency, and profiles of where the time went. The
-metrics are defined in the <a href="/reference/metrics-glossary/">metrics glossary</a>, and the settings behind each run are in
-<a href="/reference/configs-and-flags/">configs and flags</a>. Every number is from one run unless a row says otherwise.</p>
+      <section class="sec intro"><p>This page collects every speed I measured. That covers throughput and step times, I/O (reading data and writing logs and
+checkpoints) and serving latency. It also gives profiles of where the time went.</p>
+<p>The <a href="/reference/metrics-glossary/">metrics glossary</a> defines the metrics, and <a href="/reference/configs-and-flags/">configs and flags</a>
+gives the settings behind each run. Every number is from one run unless a row says otherwise.</p>
 </section><section class="sec"><div class="kicker">// § 01</div><h2 id="the-hardware-and-its-ceilings">The hardware and its ceilings<a aria-hidden="true" class="anchor" href="#the-hardware-and-its-ceilings">#</a></h2>
 <ul>
-<li><strong>The 8×H100 node:</strong> 8 × H100 80GB HBM3, with NVLink NV18 on all 28 GPU pairs and 18 of 18 links up per GPU.</li>
-<li><strong>Its measured compute:</strong> a matmul burn test gave a median of 682.3 TFLOP/s per GPU, 69% of the H100 SXM’s dense BF16 peak of 989.</li>
-<li><strong>One H100</strong> ran the rehearsal and the control run.</li>
-<li><strong>The laptop:</strong> an RTX 3060 with 6 GB, capped at 60 W, where the SM clock sat at about 1.18 of 2.1 GHz under load.</li>
+<li><strong>The 8×H100 node:</strong> 8 × H100 80GB HBM3, with NVLink NV18 on all 28 GPU pairs and 18 of 18 links up per GPU. NVLink is
+NVIDIA’s direct GPU-to-GPU interconnect.</li>
+<li><strong>Its measured compute:</strong> a matmul burn test, which runs large matrix multiplications back to back, gave a median of 682.3
+TFLOP/s per GPU. That is 69% of the H100 SXM’s dense BF16 peak of 989, its top rate in that 16-bit format without
+sparsity.  A TFLOP/s is a trillion floating-point operations per second.</li>
+<li><strong>One H100</strong> ran the rehearsal and the control run. The rehearsal was a dry run of the whole pipeline on shrunk models.
+The control run tested my reinforcement-learning (RL) pipeline on Qwen2.5-Math-1.5B.</li>
+<li><strong>The laptop:</strong> an RTX 3060 with 6 GB, capped at 60 W. Under load, its SM clock, the clock of the GPU’s streaming
+multiprocessors, sat at about 1.18 of 2.1 GHz.</li>
 </ul>
-<p><strong>All-to-all bandwidth</strong> (nccl-tests, 8 GPUs; bus bandwidth, out of place):</p>
+<p><strong>All-to-all bandwidth</strong> limits how fast a mixture of experts (MoE) moves tokens between GPUs. In my MoE, each layer sends
+every token to 8 of its 64 experts, small feed-forward networks spread across the GPUs. In an all-to-all, every GPU sends a
+different slice of its data to every other GPU.</p>
+<p>I measured it on 8 GPUs with nccl-tests, the benchmark suite for NCCL, NVIDIA’s library for communication between GPUs. The
+table gives bus bandwidth, the bytes each GPU sends to the other GPUs per second. The tests ran out of place, with separate
+send and receive buffers:</p>
 <div class="table-wrap"><table>
 <thead>
 <tr>
@@ -111,10 +122,18 @@ metrics are defined in the <a href="/reference/metrics-glossary/">metrics glossa
 </tbody>
 </table></div>
 <p>At 2 GB, NVLink carries about 30 times the all-to-all bandwidth of the path without it.
-The NVLink-off training arm was not run; this table is the communication lesson.</p>
+The planned training run with NVLink off never ran, so this table is the communication lesson.</p>
 </section><section class="sec"><div class="kicker">// § 02</div><h2 id="pretraining-throughput">Pretraining throughput<a aria-hidden="true" class="anchor" href="#pretraining-throughput">#</a></h2>
 <h3 id="the-balancing-study-40-steps-per-moe-arm">The balancing study (40 steps per MoE arm)<a aria-hidden="true" class="anchor" href="#the-balancing-study-40-steps-per-moe-arm">#</a></h3>
-<p>Medians over iterations 11–40 (dense: 11–120). Every arm shares the model, data order, optimizer and seed.</p>
+<p>The balancing study ran one short pretraining job per setup, or <strong>arm</strong>, to compare ways of keeping the experts’ load even.
+Every arm shares the model, data order, optimizer and seed. The table gives medians over iterations 11–40 (11–120 for the
+dense model).</p>
+<p><strong>MFU</strong>, model FLOPs utilization, is the share of the GPU’s peak arithmetic that went into the model’s own FLOPs. It leaves
+out extra work such as recomputation.  The table gives it two ways, one from
+the FLOP count of Megatron-LM, NVIDIA’s training framework, and one from 6·P_active. The second counts six FLOPs per token
+for each active parameter, one that a token actually passes through.</p>
+<p>The Peak allocated column is the most GPU memory PyTorch held for tensors at once. The overlap row instead gives the memory
+in use when it ran out.</p>
 <div class="table-wrap"><table>
 <thead>
 <tr>
@@ -177,11 +196,15 @@ The NVLink-off training arm was not run; this table is the communication lesson.
 </tr>
 </tbody>
 </table></div>
+<p><strong>Forced-even</strong> routing ignores the router’s choice and spreads tokens evenly over the experts, so it sets the speed
+ceiling. The aux-loss router adds a small balancing penalty to the training loss. DeepSeek V4’s router nudges a per-expert
+bias by a fixed rate after each step. <strong>Quantile balancing</strong> instead solves for the bias that gives every expert an even share
+of tokens, at every step.</p>
 <ul>
-<li><strong>The MoE at perfect balance</strong> ran at 0.533× the dense model’s throughput (step time 1.875×). The handbook measured 13–15% MFU for
-its MoE on H100; balanced, mine gave 18–20%.</li>
-<li><strong>A collapsed router</strong> puts every token on the GPUs that hold the same 8 experts. Those GPUs do all the expert work, so the step
-takes 16.6–18.5 s against forced-even’s 10.6–10.9 s.</li>
+<li><strong>The MoE at perfect balance</strong> ran at 0.533× the dense model’s throughput (step time 1.875×). Hugging Face’s <em>Ultimate MoE
+Training Handbook</em> measured 13–15% MFU for its MoE on H100. Balanced, mine gave 18–20%.</li>
+<li><strong>A collapsed router</strong> sends every token to the same 8 experts. The GPUs that hold them do all the expert work, so the
+step takes 16.6–18.5 s against forced-even’s 10.6–10.9 s.</li>
 </ul>
 <h3 id="the-main-pretraining-run">The main pretraining run<a aria-hidden="true" class="anchor" href="#the-main-pretraining-run">#</a></h3>
 <div class="table-wrap"><table>
@@ -232,23 +255,29 @@ takes 16.6–18.5 s against forced-even’s 10.6–10.9 s.</li>
 </tr>
 </tbody>
 </table></div>
-<p>The first 50 steps ran slowly while quantile balancing pulled the router out of its collapse. By step 276 the run was at 97% of
-the forced-even ceiling.</p>
+<p>The first 50 steps ran slowly while quantile balancing pulled the router out of its collapse. By step 276, the run reached
+97% of the forced-even speed ceiling.</p>
 <p>Over the whole run, 1,240 steps took 4.09 h (14,715 s).
 The median step was 10.93 s (mean 11.16), at 194.7 TFLOP/s per GPU and 1.92×10⁵ tokens/s on the 8 GPUs.
 That is 0.522× the dense model’s throughput.</p>
 <p>The tokens per second follow from the step time:</p>
 <div class="math-display">\[\text{tokens/s} = \frac{B \cdot S}{t_{\text{step}}} = \frac{512 \times 4{,}096}{10.93\ \text{s}} \approx 1.92 \times 10^{5} \tag{1}\]</div>
-<p>Here <span class="math-inline">\(B\)</span> is the global batch in sequences, <span class="math-inline">\(S\)</span> the sequence length and <span class="math-inline">\(t_{\text{step}}\)</span> the median step time.</p>
+<p>Here <span class="math-inline">\(B\)</span> is the global batch, the sequences in one step across all GPUs. The sequence length is <span class="math-inline">\(S\)</span>, and <span class="math-inline">\(t_{\text{step}}\)</span> is
+the median step time.</p>
 <p>In words: one step trains 512 sequences of 4,096 tokens, so the throughput is those 2,097,152 tokens over the step time.</p>
 <p>The two MFU figures then follow:</p>
-<div class="math-display">\[\mathrm{MFU}_{6P} = \frac{6 \times 1.22 \times 10^{9} \times 1.92 \times 10^{5}}{8 \times 989.4 \times 10^{12}} \approx 17.7\%, \qquad \mathrm{MFU}_{\text{Megatron}} = \frac{194.7}{989.4} \approx 19.7\% \tag{2}\]</div>
-<p>Here <span class="math-inline">\(1.22 \times 10^{9}\)</span> is the active parameter count per token, 8 the GPUs, and 989.4 TFLOP/s the dense BF16 peak per GPU used by
-the report script.</p>
-<p>In words: the 6P estimate counts six FLOPs per active parameter per token and leaves attention out; Megatron’s count includes
-attention and the logits, so it reads higher.</p>
+<div class="math-display">\[\begin{gathered} \mathrm{MFU}_{6P} = \frac{6 \times 1.22 \times 10^{9} \times 1.92 \times 10^{5}}{8 \times 989.4 \times 10^{12}} \approx 17.7\%, \\ \mathrm{MFU}_{\text{Megatron}} = \frac{194.7}{989.4} \approx 19.7\% \end{gathered} \tag{2}\]</div>
+<p>Here <span class="math-inline">\(\mathrm{MFU}_{6P}\)</span> counts six FLOPs per active parameter per token, forward and backward, and leaves attention out. Its
+inputs are <span class="math-inline">\(1.22 \times 10^{9}\)</span> active parameters per token and the <span class="math-inline">\(1.92 \times 10^{5}\)</span> tokens/s of equation (1), on 8 GPUs.
+Megatron’s own count, 194.7 TFLOP/s per GPU, gives <span class="math-inline">\(\mathrm{MFU}_{\text{Megatron}}\)</span> and includes attention and the logits, the
+output layer’s scores over the vocabulary. Both divide by 989.4 TFLOP/s, the dense BF16 peak per GPU used by the report
+script.</p>
+<p>In words: both measure the share of peak arithmetic spent on the model, and Megatron’s reads higher because it counts more work.</p>
 </section><section class="sec"><div class="kicker">// § 03</div><h2 id="where-the-time-goes">Where the time goes<a aria-hidden="true" class="anchor" href="#where-the-time-goes">#</a></h2>
 <h3 id="pretraining-the-balancing-studys-profiles-steps-3637">Pretraining: the balancing study’s profiles (steps 36–37)<a aria-hidden="true" class="anchor" href="#pretraining-the-balancing-studys-profiles-steps-3637">#</a></h3>
+<p>A <strong>profile</strong> records which GPU kernels, the small programs a GPU runs, ran and for how long. <strong>GEMMs</strong>, general matrix
+multiplications, are the dense arithmetic of the layers. The forced-even and aux-loss rows come from the PyTorch Profiler,
+and the V4 row from NVIDIA Nsight Systems (nsys).</p>
 <div class="table-wrap"><table>
 <thead>
 <tr>
@@ -256,7 +285,7 @@ attention and the logits, so it reads higher.</p>
 <th>Communication</th>
 <th>GEMMs</th>
 <th>All-to-all per step</th>
-<th>All-to-all per op</th>
+<th>All-to-all ÷ 768</th>
 <th>Idle</th>
 </tr>
 </thead>
@@ -278,7 +307,7 @@ attention and the logits, so it reads higher.</p>
 <td>—</td>
 </tr>
 <tr>
-<td>V4 (collapsed; nsys, share of kernel time)</td>
+<td>V4 (collapsed, nsys share of kernel time)</td>
 <td>57.6%</td>
 <td>18.7%</td>
 <td>—</td>
@@ -287,11 +316,15 @@ attention and the logits, so it reads higher.</p>
 </tr>
 </tbody>
 </table></div>
-<p>The reference expected about 2–3 ms per all-to-all and under 10% of the step in communication on one NVLink node. Neither held,
-because the overlap that would hide the all-to-all did not fit in memory.</p>
+<p>The fifth column divides each step’s all-to-all time by 768 exchanges, the count the profile report assumes. That is 16 layers × 8 micro-batches × 3 passes × 2 directions. The main run’s trace later counted 1,152 all-to-all kernels per step, three per layer, micro-batch and pass. So each value is an average per assumed exchange.</p>
+<p>My planning reference expected about 2–3 ms per all-to-all, and under 10% of the step in communication on one NVLink node.
+Neither held, because the overlap that would hide the all-to-all behind compute did not fit in memory.</p>
 <h3 id="pretraining-the-main-runs-own-profile-steps-5052">Pretraining: the main run’s own profile (steps 50–52)<a aria-hidden="true" class="anchor" href="#pretraining-the-main-runs-own-profile-steps-5052">#</a></h3>
-<p>The PyTorch Profiler captured steps 50–52 on rank 0. These steps ran at about 13.0 s (median 13,029.7 ms), while the step time was still falling from
-the collapsed start toward its settled 11.0 s.</p>
+<p>The PyTorch Profiler captured steps 50–52 on rank 0, the first of the 8 GPU processes. These steps took about 13.0 s
+(median 13,029.7 ms). The step time was still falling then, from the collapsed start toward its settled 11.0 s.</p>
+<p>In the table, communication is <strong>exposed</strong> when no compute kernel runs alongside it. A micro-batch is the slice of the batch
+that one GPU runs through the model at a time. <strong>Memory-bound</strong> operations are limited by memory traffic more than by
+arithmetic.</p>
 <div class="table-wrap"><table>
 <thead>
 <tr>
@@ -306,7 +339,7 @@ the collapsed start toward its settled 11.0 s.</p>
 </tr>
 <tr>
 <td>All-to-all</td>
-<td>5,593.2 ms per step, 1,152 kernels; 7.28 ms per layer, direction and micro-batch</td>
+<td>5,593.2 ms per step, 1,152 kernels. Per assumed exchange (layer, direction, micro-batch and pass), 7.28 ms</td>
 </tr>
 <tr>
 <td>All-gather</td>
@@ -318,7 +351,7 @@ the collapsed start toward its settled 11.0 s.</p>
 </tr>
 <tr>
 <td>Memory-bound operations</td>
-<td>24.6% (permute, sort and top-k alone: 9.9%)</td>
+<td>24.6% (9.9% for permute, sort and top-k alone)</td>
 </tr>
 <tr>
 <td>Attention</td>
@@ -330,19 +363,24 @@ the collapsed start toward its settled 11.0 s.</p>
 </tr>
 </tbody>
 </table></div>
-<p>Only 0.063% of the communication overlapped with compute: the all-to-all ran exposed.</p>
+<p>Only 0.063% of the communication overlapped with compute, so the all-to-all ran exposed.</p>
 <h3 id="rl-generation-dominates-the-step">RL: generation dominates the step<a aria-hidden="true" class="anchor" href="#rl-generation-dominates-the-step">#</a></h3>
+<p>GSPO (Group Sequence Policy Optimization), the RL method I used, compares each sampled answer with the others for the same
+prompt. GSPO-A and GSPO-B were my two runs of it on 8×H100. A <strong>rollout</strong> is one sampled answer with its reward.</p>
 <ul>
 <li><strong>Main run, 8×H100:</strong> GSPO-A’s 44 complete steps took a median of 111 s. Each step is one rollout iteration (generation,
 grading, scoring and the first update), then three more updates of about 8.5 s each.</li>
-<li><strong>Generation and grading were 57.5% of the logged time;</strong> scoring took 11.8% and the four updates 30.7%. My first
-reading said 80–90%, because it counted the whole rollout iteration on the long early steps. In synchronous, colocated RL the trainer waits through generation, which runs until the
-longest of the step’s 512 answers ends.</li>
-<li><strong>The laptop showed the same:</strong> generation took 91–93% of step time, and 89% over steps 21–120 of Run 3, where the median answer
-was only 10 tokens.</li>
-<li><strong>The timers account for the run:</strong> GSPO-A’s 177 iterations’ timers sum to 5,133 s of the run’s 5,277 s.</li>
+<li><strong>Generation and grading were 57.5% of the logged time</strong>, against 11.8% for scoring the answers’ log-probabilities and
+30.7% for the four updates. My first reading said 80–90%, because it counted the whole rollout iteration on the long early
+steps. In synchronous, colocated RL, generation and training share the GPUs and take turns. The trainer waits through
+generation, which runs until the longest of the step’s 512 answers ends.</li>
+<li><strong>The laptop showed the same:</strong> generation took 91–93% of step time. In the laptop’s Run 3, where the median answer was
+only 10 tokens, it took 89% over steps 21–120.</li>
+<li><strong>The timers account for the run:</strong> the per-iteration timers of GSPO-A’s 177 iterations sum to 5,133 s of the run’s
+5,277 s.</li>
 </ul>
 </section><section class="sec"><div class="kicker">// § 04</div><h2 id="rl-generation-throughput">RL generation throughput<a aria-hidden="true" class="anchor" href="#rl-generation-throughput">#</a></h2>
+<p>GSPO-B, the second run, kept GSPO-A’s settings but trained only on problems the model sometimes solved.</p>
 <div class="table-wrap"><table>
 <thead>
 <tr>
@@ -374,22 +412,31 @@ was only 10 tokens.</li>
 </tbody>
 </table></div>
 <div class="math-display">\[\frac{2{,}078{,}901\ \text{tokens}}{5{,}277\ \text{s} \times 8\ \text{GPUs}} \approx 49\ \text{tokens per GPU-second} \tag{3}\]</div>
+<p>Here the numbers are GSPO-A’s generated tokens, its wall time and the GPU count.</p>
 <p>In words: GSPO-A generated about 49 tokens per second on each GPU, counted over the whole run.</p>
-<p>The numbers are GSPO-A’s generated tokens, its wall time and the GPU count.
-PocketRL’s 7B generated about 2,000 tokens per second on one H100, so mine was about 40× slower per GPU.</p>
+<p>PocketRL, a recent paper with a similar recipe, generated about 2,000 tokens per second with its 7B model on one H100. Mine
+was about 40× slower per GPU.</p>
 <p>The causes I have numbers for:</p>
 <ul>
-<li>synchronous rollouts wait for the longest answer: a median of 865 tokens per step, while the average answer was 90 tokens;</li>
-<li>decoding ran without CUDA graphs: 68 ms per token at batch 1;</li>
-<li>an 8-way all-to-all for a model whose RL state would fit without it, by an unmeasured estimate (~51 GB per GPU);</li>
-<li>the training forward runs on rows padded to 1,536 tokens.</li>
+<li><strong>Waiting for the longest answer.</strong> Synchronous rollouts wait for the longest answer, a median of 865 tokens per step,
+while the average answer was 90 tokens.</li>
+<li><strong>No CUDA graphs.</strong> Decoding ran without CUDA graphs. In the serving benchmark, that path took 68 ms per token at batch 1,
+one request at a time. A <strong>CUDA
+graph</strong> records a sequence of GPU kernel launches once and replays it with a single launch.</li>
+<li><strong>An 8-way all-to-all.</strong> The run used <strong>expert parallelism</strong> 8, splitting each layer’s experts over 8 GPUs, which needs the
+all-to-all. By an unmeasured estimate, the RL state would fit without it, at ~51 GB per GPU.</li>
+<li><strong>Padded training rows.</strong> The training forward pass runs on rows padded with filler tokens to 1,536 tokens.</li>
 </ul>
-<p><strong>The control run, one H100, with CUDA graphs.</strong> Decoding took about 6 ms per engine step with graphs, against about 43 ms
-without.
-An update of 16 prompts × 8 answers took about 70 s over updates 1–50; the first took 147 s, start-up included.
-The gradient spike’s update took 85 s instead of about 65 s, because Megatron re-ran it to check it.
-The whole GSPO stage took 7,681 s: 100 updates, the evaluations at updates 50 and 100, a repeat evaluation and two saves.</p>
+<p><strong>The control run, one H100, with CUDA graphs.</strong> With graphs, one decoding step of Megatron’s inference engine took about
+6 ms, against about 43 ms without.  A decoding step generates the next token for every
+request in flight.</p>
+<p>An update of 16 prompts × 8 answers took about 70 s over updates 1–50. The first took 147 s, start-up included.
+One update had a gradient spike, an unusually large gradient norm. It took 85 s instead of about 65 s, because Megatron re-ran
+it as a check.</p>
+<p>The whole GSPO stage took 7,681 s, for 100 updates, the evaluations at updates 50 and 100, a repeat evaluation and two saves.</p>
 </section><section class="sec"><div class="kicker">// § 05</div><h2 id="evaluation-and-sft">Evaluation and SFT<a aria-hidden="true" class="anchor" href="#evaluation-and-sft">#</a></h2>
+<p>Supervised fine-tuning (SFT) trained the pretrained model on worked math solutions before RL. An epoch is one pass over that
+data. MATH-500, in the control-run rows, is a 500-problem subset of the MATH test set.</p>
 <div class="table-wrap"><table>
 <thead>
 <tr>
@@ -402,7 +449,7 @@ The whole GSPO stage took 7,681 s: 100 updates, the evaluations at updates 50 an
 <tr>
 <td>SFT, 3 epochs</td>
 <td>104 steps</td>
-<td>651 s; median 3.2 s per step</td>
+<td>651 s, median 3.2 s per step</td>
 </tr>
 <tr>
 <td>SFT, 6 epochs</td>
@@ -441,11 +488,15 @@ The whole GSPO stage took 7,681 s: 100 updates, the evaluations at updates 50 an
 </tr>
 </tbody>
 </table></div>
-<p>The filter pass took half the 28 minutes I had estimated from the after-SFT evaluation’s rate of about 19 answers per second: its
-answers were short and batched well.
+<p>The difficulty filter pass, which picked GSPO-B’s problems, took half my 28-minute estimate. That estimate came from the
+after-SFT evaluation’s rate of about 19 answers per second. The pass’s answers were short and batched well.
 In the control run’s five-set evaluation, the engine ran full at 128 requests, at about 6.6 ms per decode step.</p>
 </section><section class="sec"><div class="kicker">// § 06</div><h2 id="serving-8h100-the-gspo-a-model">Serving (8×H100, the GSPO-A model)<a aria-hidden="true" class="anchor" href="#serving-8h100-the-gspo-a-model">#</a></h2>
-<p>Greedy decoding in bf16, 256 tokens per answer with EOS off, 512 GSM8K test prompts.</p>
+<p>The benchmark used greedy decoding in bf16, 256 tokens per answer with the end-of-sequence (EOS) token off, and 512 GSM8K
+test prompts.  GSM8K is a set of grade-school math word problems. Greedy decoding
+always takes the most likely next token. With EOS off, every answer runs the full 256 tokens.</p>
+<p><strong>Time to first token</strong> is the wait before a request’s first output token. <strong>Time per output token</strong> is the average gap
+between the tokens after it. In the table, p50 is the median over requests and p90 the 90th percentile.</p>
 <div class="table-wrap"><table>
 <thead>
 <tr>
@@ -467,23 +518,29 @@ In the control run’s five-set evaluation, the engine ran full at 128 requests,
 <tr>
 <td>All at once (8 GPUs, expert parallel 8)</td>
 <td>512</td>
-<td>p50 6.5 s, p90 37.4 s (two groups of first tokens; cause open)</td>
+<td>p50 6.5 s, p90 37.4 s (two groups of first tokens, cause open)</td>
 <td>p50 271 ms</td>
 <td>1,731 tokens/s (216 per GPU)</td>
 </tr>
 </tbody>
 </table></div>
 <ul>
-<li><strong>KV cache:</strong> 16 KB per token in bf16 (16 layers × K and V × 4 KV heads × 64 dims × 2 bytes), in 256-token blocks of 4 MB. The
-engine had 5,119 usable blocks, room for 2,559 two-block requests; the batch was capped at the configured 512.</li>
-<li><strong>Why batch 1 is slow:</strong> 68 ms per token is slow for a model with 1.22B active parameters on an H100. This path ran without CUDA
-graphs, so kernel launches are the likely cause; no step was profiled.</li>
-<li><strong>Why the concurrent mode is slow per token:</strong> its 271 ms per token, at 64 requests per GPU, is not explained: the all-to-all and
-the experts’ grouped GEMMs at 8-way expert parallelism are candidates, and no step was profiled.</li>
-<li><strong>The rehearsal’s shrunk model</strong> served at a 137 ms first token and 71.2 ms per token at batch 1; a 2-layer model says nothing
-about the full one.</li>
+<li><strong>KV cache:</strong> the keys (K) and values (V) that attention stores for earlier tokens, 16 KiB per token in bf16. That size is
+16 layers × K and V × 4 KV heads × 64 dims × 2 bytes. The engine stores the cache in 256-token blocks of 4 MiB and had
+5,119 usable blocks, room for 2,559 two-block requests. The batch was capped at the configured 512.</li>
+<li><strong>Why batch 1 is slow:</strong> 68 ms per token is slow for a model with 1.22B active parameters on an H100. This path ran
+without CUDA graphs, so kernel launches, the CPU starting each GPU kernel one by one, are one likely cause. No step was
+profiled.</li>
+<li><strong>Why the concurrent mode is slow per token:</strong> its 271 ms per token, at 64 requests per GPU, is not explained. The
+all-to-all and the experts’ grouped GEMMs at 8-way expert parallelism are candidates. A grouped GEMM runs many experts’
+matrix multiplications in one kernel. No step was profiled.</li>
+<li><strong>The rehearsal’s shrunk model</strong>, with 2 layers, served at a 137 ms first token and 71.2 ms per token at batch 1. The
+rehearsal only tested that serving runs.  Even so, its 71.2 ms per token was no
+faster than the full 16-layer model’s 68.3 ms.  So part of the per-token time likely does
+not grow with depth, and CUDA graphs may not remove that part.</li>
 </ul>
 </section><section class="sec"><div class="kicker">// § 07</div><h2 id="storage-and-io">Storage and I/O<a aria-hidden="true" class="anchor" href="#storage-and-io">#</a></h2>
+<p>On the 8×H100 node, every data path first sat on <strong>network storage</strong>, an NFS file system mounted over the network.</p>
 <div class="table-wrap"><table>
 <thead>
 <tr>
@@ -494,7 +551,7 @@ about the full one.</li>
 <tbody>
 <tr>
 <td>Training data on network storage, then in RAM</td>
-<td>19.15 s per step (123.3 TFLOP/s) against 5.74 s (371.6 TFLOP/s): 3.3×</td>
+<td>19.15 s per step (123.3 TFLOP/s) against 5.74 s (371.6 TFLOP/s), 3.3× faster in RAM</td>
 </tr>
 <tr>
 <td>The cause</td>
@@ -502,7 +559,7 @@ about the full one.</li>
 </tr>
 <tr>
 <td>RL log appends, one line at a time</td>
-<td>11.1 ms a line on the network volume, against 0.046 ms through one held handle: about 11 s per GSPO step</td>
+<td>11.1 ms a line on the network volume, against 0.046 ms through one held file handle. That came to about 11 s per GSPO step</td>
 </tr>
 <tr>
 <td>Full checkpoint, with optimizer state</td>
@@ -518,9 +575,13 @@ about the full one.</li>
 </tr>
 </tbody>
 </table></div>
-<p>With the data on network storage, one sample found 5 of the 8 GPUs at 0% utilization: they were waiting on the host.
-The rehearsal never showed this, because its volume was not this storage.</p>
+<p>With the data on network storage, one sample found 5 of the 8 GPUs at 0% utilization. They were waiting on the host, the CPU
+side that launches their work.
+The rehearsal never showed this, because its volume was on other storage.</p>
 </section><section class="sec"><div class="kicker">// § 08</div><h2 id="the-laptop-rtx-3060-6-gb">The laptop (RTX 3060, 6 GB)<a aria-hidden="true" class="anchor" href="#the-laptop-rtx-3060-6-gb">#</a></h2>
+<p>These rows come from the laptop’s small-model studies. <strong>Activation recomputation</strong> recomputes the layer outputs that the
+backward pass needs, instead of storing them. <strong>Deterministic mode</strong> is PyTorch’s setting that uses only deterministic kernels. The
+fp32 format uses 32 bits per number, twice bf16’s 16.</p>
 <div class="table-wrap"><table>
 <thead>
 <tr>
@@ -547,7 +608,7 @@ The rehearsal never showed this, because its volume was not this storage.</p>
 </tr>
 <tr>
 <td>Activation recomputation</td>
-<td>+0.7% time per step; training peak 3,087 → 1,578 MiB</td>
+<td>+0.7% time per step, training peak 3,087 → 1,578 MiB</td>
 </tr>
 <tr>
 <td>MoE (198M) against dense (64M) GSPO step</td>
@@ -557,7 +618,7 @@ The rehearsal never showed this, because its volume was not this storage.</p>
 </table></div>
 </section><section class="sec"><div class="kicker">// § 09</div><h2 id="what-these-numbers-do-not-show">What these numbers do not show<a aria-hidden="true" class="anchor" href="#what-these-numbers-do-not-show">#</a></h2>
 <ul>
-<li><strong>One run each.</strong> No speed here was repeated across seeds or nodes.</li>
+<li><strong>One run each.</strong> No speed here was repeated with other random seeds or on other nodes.</li>
 <li><strong>Rank 0 only.</strong> The PyTorch profiles cover one GPU of eight.</li>
 <li><strong>No CUDA graphs on the main run.</strong> Megatron refuses full recomputation with CUDA graphs, so the MoE would need a different
 recomputation setting to use them.</li>

@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Configs and flags · Prince Osei Aboagye</title>
-<meta name="description" content="The key Megatron-LM settings of every stage, each with a one-line meaning: model shape, parallelism, optimizer and precision, the MoE router, SFT, GSPO, evaluation and serving, plus the overrides the main and control runs used.">
+<meta name="description" content="The key Megatron-LM settings of every stage and what each one does. It covers model shape, parallelism, optimizer and precision, the MoE router, SFT, GSPO, evaluation and serving, plus the main and control runs&#39; overrides.">
 <meta name="author" content="Prince Osei Aboagye">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Configs and flags">
-<meta property="og:description" content="The key Megatron-LM settings of every stage, each with a one-line meaning: model shape, parallelism, optimizer and precision, the MoE router, SFT, GSPO, evaluation and serving, plus the overrides the main and control runs used.">
+<meta property="og:description" content="The key Megatron-LM settings of every stage and what each one does. It covers model shape, parallelism, optimizer and precision, the MoE router, SFT, GSPO, evaluation and serving, plus the main and control runs&#39; overrides.">
 <meta property="og:url" content="https://poaboagye.github.io/reference/configs-and-flags/">
 <meta name="twitter:card" content="summary">
 <link rel="alternate" type="application/rss+xml" title="Prince Osei Aboagye" href="/feed.xml">
@@ -50,16 +50,12 @@ document.documentElement.setAttribute('data-theme',t)})();
     <article class="article doc-article">
       <div class="post-kicker"><span class="sq" aria-hidden="true"></span>Reference</div>
       <h1 class="doc-title">Configs and flags</h1>
-      <p class="doc-sum">The key Megatron-LM settings of every stage, each with a one-line meaning: model shape, parallelism, optimizer and precision, the MoE router, SFT, GSPO, evaluation and serving, plus the overrides the main and control runs used.</p>
+      <p class="doc-sum">The key Megatron-LM settings of every stage and what each one does. It covers model shape, parallelism, optimizer and precision, the MoE router, SFT, GSPO, evaluation and serving, plus the main and control runs&#39; overrides.</p>
       <nav class="onpage" aria-label="On this page"><span class="toc-label">On this page</span>
-        <a href="#which-script-runs-which-stage">Which script runs which stage</a><a href="#environment-variables">Environment variables</a><a href="#model-shape">Model shape</a><a href="#mixture-of-experts">Mixture of experts</a><a href="#the-router">The router</a><a href="#parallelism">Parallelism</a><a href="#optimizer-schedule-and-precision-pretraining">Optimizer, schedule and precision (pretraining)</a><a href="#data-logging-and-checkpoints-pretraining">Data, logging and checkpoints (pretraining)</a><a href="#supervised-fine-tuning">Supervised fine-tuning</a><a href="#rl-settings-shared-by-gspo-and-the-evaluations">RL settings shared by GSPO and the evaluations</a><a href="#gspo">GSPO</a><a href="#evaluation">Evaluation</a><a href="#serving">Serving</a><a href="#distillation-and-4-bit-scripted-run-in-the-rehearsal-only">Distillation and 4-bit (scripted; run in the rehearsal only)</a><a href="#the-control-runs-model-family">The control run’s model family</a><a href="#guards-in-check-flagspy">Guards in check_flags.py</a></nav>
-      <section class="sec intro"><p>All launch scripts live in <code>code/scripts/megatron/</code>. <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/megatron/common.sh" rel="noopener" target="_blank"><code>common.sh</code></a> defines the shared
-flag arrays, and each stage script composes them and starts <code>torchrun</code>. Megatron-LM is pinned at commit d6316eb45, with my patch
-<a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/patches/megatron-d6316eb45.patch" rel="noopener" target="_blank"><code>code/patches/megatron-d6316eb45.patch</code></a>.
-<code>DRY_RUN=1</code> prints a script’s arguments instead of launching, and <code>check_flags.py</code> builds each launch’s config before any GPU
-time is used.</p>
-<p>The base recipe is the HF MoE handbook’s tested launch script, with DeepSeek V4’s router flags on top.
-Exact commands for every stage are in the <a href="/guide/">Guide</a>.</p>
+        <a href="#which-script-runs-which-stage">Which script runs which stage</a><a href="#environment-variables">Environment variables</a><a href="#model-shape">Model shape</a><a href="#mixture-of-experts">Mixture of experts</a><a href="#the-router">The router</a><a href="#parallelism">Parallelism</a><a href="#optimizer-schedule-and-precision-pretraining">Optimizer, schedule and precision (pretraining)</a><a href="#data-logging-and-checkpoints-pretraining">Data, logging and checkpoints (pretraining)</a><a href="#supervised-fine-tuning">Supervised fine-tuning</a><a href="#rl-settings-shared-by-gspo-and-the-evaluations">RL settings shared by GSPO and the evaluations</a><a href="#gspo">GSPO</a><a href="#evaluation">Evaluation</a><a href="#serving">Serving</a><a href="#distillation-and-4-bit-scripted-run-in-the-rehearsal-only">Distillation and 4-bit (scripted, run in the rehearsal only)</a><a href="#the-control-runs-model-family">The control run’s model family</a><a href="#guards-in-check-flagspy">Guards in check_flags.py</a></nav>
+      <section class="sec intro"><p>All launch scripts live in <code>code/scripts/megatron/</code>. The file <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/megatron/common.sh" rel="noopener" target="_blank"><code>common.sh</code></a> defines the shared flag arrays, Bash arrays that group the flags by purpose. Each stage script combines the arrays it needs and starts <code>torchrun</code>, PyTorch’s launcher, which runs one process per GPU. Megatron-LM, NVIDIA’s library for training large transformers on many GPUs, is pinned at commit d6316eb45, with my patch <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/patches/megatron-d6316eb45.patch" rel="noopener" target="_blank"><code>code/patches/megatron-d6316eb45.patch</code></a>.</p>
+<p>With <code>DRY_RUN=1</code>, a script prints its arguments instead of launching. From that output, <code>check_flags.py</code> builds each launch’s config with Megatron’s own parser and checks, before any GPU time is used.</p>
+<p>My model is a <strong>mixture of experts (MoE)</strong>, where a router sends each token to a few of many feed-forward networks, the experts. The base recipe is the tested launch script from Hugging Face’s MoE training handbook, with DeepSeek V4’s router flags on top.  The exact commands for every stage are in the <a href="/guide/">Guide</a>.</p>
 </section><section class="sec"><div class="kicker">// § 01</div><h2 id="which-script-runs-which-stage">Which script runs which stage<a aria-hidden="true" class="anchor" href="#which-script-runs-which-stage">#</a></h2>
 <div class="table-wrap"><table>
 <thead>
@@ -73,52 +69,52 @@ Exact commands for every stage are in the <a href="/guide/">Guide</a>.</p>
 <tr>
 <td><code>moe_pretrain.sh</code></td>
 <td>Main pretraining</td>
-<td>The router of <code>MAIN_ROUTER</code>; checkpoints every 200 steps; the profiler on steps 50–53</td>
+<td>Uses the router chosen by <code>MAIN_ROUTER</code>, saves a checkpoint every 200 steps and runs the profiler on steps 50–53</td>
 </tr>
 <tr>
 <td><code>dense_baseline.sh</code>, <code>moe_forced_even.sh</code>, <code>moe_aux.sh</code>, <code>moe_v4router.sh</code>, <code>moe_v4_qb.sh</code>, <code>moe_overlap_test.sh</code>, <code>moe_nvlink_off.sh</code></td>
 <td>The balancing study</td>
-<td>40 iterations per MoE arm, 120 for the dense baseline</td>
+<td>Short runs, called arms, that compare routers and measure speed before pretraining. Each MoE arm runs 40 iterations. The dense baseline, the same model with a dense feed-forward network in place of each layer’s experts, runs 120</td>
 </tr>
 <tr>
 <td><code>sft.sh</code> with <code>sft_common.sh</code></td>
-<td>Supervised fine-tuning</td>
-<td>From the final pretraining checkpoint</td>
+<td>Supervised fine-tuning (SFT)</td>
+<td>Starts from the final pretraining checkpoint</td>
 </tr>
 <tr>
 <td><code>gspo.sh</code> with <code>rl_common.sh</code></td>
-<td>GSPO</td>
-<td>Megatron’s own RL loop (<code>train_rl.py</code>) with my patch and curriculum agent</td>
+<td>GSPO (Group Sequence Policy Optimization), the reinforcement-learning (RL) method I used</td>
+<td>Megatron’s own RL loop (<code>train_rl.py</code>), with my patch and my curriculum agent, which serves the problems by difficulty tier</td>
 </tr>
 <tr>
 <td><code>eval.sh</code> with <code>rl_common.sh</code></td>
 <td>Held-out evaluations</td>
-<td>Megatron’s RL inference-only mode</td>
+<td>Megatron’s RL loop in inference-only mode, with no training</td>
 </tr>
 <tr>
 <td><code>lm_eval.sh</code></td>
 <td>Hold-out perplexity</td>
-<td>One validation pass, no training</td>
+<td>One validation pass, with no training</td>
 </tr>
 <tr>
 <td><code>serve_bench.sh</code></td>
 <td>Serving benchmark</td>
-<td>Megatron’s own inference examples</td>
+<td>Runs Megatron’s own inference examples</td>
 </tr>
 <tr>
 <td><code>distill.sh</code>, <code>qat_4bit.sh</code></td>
-<td>Distillation and 4-bit</td>
-<td>Run in the rehearsal only; cut from the main run</td>
+<td>Distillation and 4-bit quantization</td>
+<td>Run only in the rehearsal, which ran every script on one H100 with shrunk models. Cut from the main run on 8×H100</td>
 </tr>
 <tr>
 <td><code>qwen_skeleton.sh</code>, <code>convert_qwen2_hf.py</code></td>
 <td>Control-run conversion</td>
-<td>A Megatron checkpoint of Qwen’s shape, then the weight swap</td>
+<td>For the control run, my GSPO pipeline on Qwen2.5-Math-1.5B. The first saves a Megatron checkpoint of Qwen’s shape, and the second puts Qwen’s Hugging Face weights into it</td>
 </tr>
 <tr>
 <td><code>rogue_experts.sh</code></td>
 <td>Expert output norms</td>
-<td>One iteration with Megatron’s activation dump</td>
+<td>One iteration with Megatron’s activation dump, to find experts whose output norm is far above the layer median</td>
 </tr>
 </tbody>
 </table></div>
@@ -140,22 +136,21 @@ Exact commands for every stage are in the <a href="/guide/">Guide</a>.</p>
 <tr>
 <td><code>NVTE_ALLOW_NONDETERMINISTIC_ALGO</code></td>
 <td>1</td>
-<td>Lets Transformer Engine pick faster, non-deterministic kernels</td>
+<td>Lets Transformer Engine (NVIDIA’s library of optimized transformer layers) pick faster, non-deterministic kernels</td>
 </tr>
 <tr>
 <td><code>PYTORCH_CUDA_ALLOC_CONF</code></td>
 <td><code>expandable_segments:True</code></td>
-<td>The allocator grows memory segments in place, which cuts fragmentation</td>
+<td>PyTorch’s CUDA allocator grows memory segments in place, which cuts fragmentation (free memory split into pieces too small to reuse)</td>
 </tr>
 <tr>
 <td><code>NCCL_NVLS_ENABLE</code></td>
 <td>0</td>
-<td>Turns off NCCL’s NVLink SHARP algorithms</td>
+<td>Turns off NVLink SHARP (NVLS) in NCCL, NVIDIA’s collective communications library. NVLS offloads collectives such as all-reduce to the NVSwitch that links the GPUs</td>
 </tr>
 </tbody>
 </table></div>
-<p>These four come from the handbook’s tested environment.
-On the laptop, without expandable segments, even the MoE’s first update failed with 1.2 GB idle in the allocator.</p>
+<p>All four come from the handbook’s tested environment.  On the laptop’s 6 GB GPU, without expandable segments, even the MoE’s first RL update failed, with 1.2 GB idle in the allocator.</p>
 </section><section class="sec"><div class="kicker">// § 03</div><h2 id="model-shape">Model shape<a aria-hidden="true" class="anchor" href="#model-shape">#</a></h2>
 <div class="table-wrap"><table>
 <thead>
@@ -169,12 +164,12 @@ On the laptop, without expandable segments, even the MoE’s first update failed
 <tr>
 <td><code>--num-layers</code></td>
 <td>16</td>
-<td>Transformer blocks</td>
+<td>Number of transformer layers</td>
 </tr>
 <tr>
 <td><code>--hidden-size</code></td>
 <td>2048</td>
-<td>Width of the residual stream</td>
+<td>Width of the residual stream, the vector each token carries from layer to layer</td>
 </tr>
 <tr>
 <td><code>--num-attention-heads</code></td>
@@ -184,32 +179,32 @@ On the laptop, without expandable segments, even the MoE’s first update failed
 <tr>
 <td><code>--group-query-attention</code>, <code>--num-query-groups</code></td>
 <td>4</td>
-<td>Grouped-query attention: 4 key-value heads shared by the 32 query heads</td>
+<td>Grouped-query attention, in which the 32 query heads share 4 key-value heads, 8 query heads to each</td>
 </tr>
 <tr>
 <td><code>--kv-channels</code></td>
 <td>64</td>
-<td>Dimension of each head</td>
+<td>Dimension of each attention head</td>
 </tr>
 <tr>
 <td><code>--qk-layernorm</code></td>
 <td>on</td>
-<td>RMSNorm on queries and keys before attention</td>
+<td>RMSNorm on the queries and keys before attention</td>
 </tr>
 <tr>
 <td><code>--position-embedding-type</code>, <code>--rotary-base</code>, <code>--rotary-percent</code></td>
 <td>rope, 500,000, 1.0</td>
-<td>Rotary position embeddings on the whole head, base 500,000</td>
+<td>Rotary position embeddings (RoPE), which rotate each query and key by angles proportional to its position. Base 500,000, applied to the whole head</td>
 </tr>
 <tr>
 <td><code>--normalization</code>, <code>--norm-epsilon</code></td>
 <td>RMSNorm, 1e-5</td>
-<td>Pre-norm with RMSNorm</td>
+<td>Pre-norm with RMSNorm, which divides each sublayer’s input by its root mean square, then scales it by a learned gain per channel. The epsilon 1e-5 keeps that division stable</td>
 </tr>
 <tr>
 <td><code>--swiglu</code></td>
 <td>on</td>
-<td>SwiGLU feed-forward blocks</td>
+<td>SwiGLU feed-forward blocks, which multiply a SiLU-activated projection by a second, linear projection</td>
 </tr>
 <tr>
 <td><code>--seq-length</code>, <code>--max-position-embeddings</code></td>
@@ -219,7 +214,7 @@ On the laptop, without expandable segments, even the MoE’s first update failed
 <tr>
 <td><code>--ffn-hidden-size</code></td>
 <td>8192</td>
-<td>Dense FFN width; only the dense baseline uses it, since every MoE layer is an expert layer</td>
+<td>Width of a dense feed-forward network (FFN). Only the dense baseline uses it, since every MoE layer is an expert layer</td>
 </tr>
 <tr>
 <td><code>--disable-bias-linear</code></td>
@@ -234,12 +229,12 @@ On the laptop, without expandable segments, even the MoE’s first update failed
 <tr>
 <td><code>--init-method-std</code></td>
 <td>0.02</td>
-<td>Standard deviation of the initial weights</td>
+<td>Standard deviation of Megatron’s default zero-mean normal initialization. Projections back into the residual stream get 0.02/√(2 × 16 layers), about 0.0035</td>
 </tr>
 <tr>
 <td><code>--transformer-impl</code>, <code>--use-flash-attn</code></td>
 <td>transformer_engine, on</td>
-<td>Transformer Engine layers with FlashAttention</td>
+<td>Transformer Engine layers with FlashAttention, an attention kernel that works in small on-chip tiles and never stores the full matrix of attention scores</td>
 </tr>
 <tr>
 <td>(no untie flag)</td>
@@ -248,8 +243,7 @@ On the laptop, without expandable segments, even the MoE’s first update failed
 </tr>
 </tbody>
 </table></div>
-<p>The vocabulary is the Llama 3.2 tokenizer’s 128,256 tokens.
-The model has 6.86B parameters in total and 1.22B active per token.</p>
+<p>The vocabulary is the Llama 3.2 tokenizer’s 128,256 tokens.  The model has 6.86B parameters in total and 1.22B active per token, the parameters one token’s forward pass uses.</p>
 </section><section class="sec"><div class="kicker">// § 04</div><h2 id="mixture-of-experts">Mixture of experts<a aria-hidden="true" class="anchor" href="#mixture-of-experts">#</a></h2>
 <div class="table-wrap"><table>
 <thead>
@@ -263,77 +257,69 @@ The model has 6.86B parameters in total and 1.22B active per token.</p>
 <tr>
 <td><code>--num-experts</code></td>
 <td>64</td>
-<td>Routed experts per layer, in every layer</td>
+<td>Routed experts in each layer. Every layer is an MoE layer</td>
 </tr>
 <tr>
 <td><code>--moe-ffn-hidden-size</code></td>
 <td>1024</td>
-<td>Width of each expert’s FFN</td>
+<td>Hidden width of each expert’s feed-forward network</td>
 </tr>
 <tr>
 <td><code>--moe-router-topk</code></td>
 <td>8</td>
-<td>Experts each token is sent to</td>
+<td>Experts each token is sent to (top-k routing)</td>
 </tr>
 <tr>
 <td>(no shared-expert flag)</td>
 <td>none</td>
-<td>No always-on shared expert</td>
+<td>No shared expert, an always-on expert that would process every token</td>
 </tr>
 <tr>
 <td><code>--moe-token-dispatcher-type</code></td>
 <td>alltoall</td>
-<td>Tokens travel to their experts’ GPUs by all-to-all</td>
+<td>Tokens travel to their experts’ GPUs by an all-to-all, in which each GPU sends a different chunk to every other GPU</td>
 </tr>
 <tr>
 <td><code>--moe-grouped-gemm</code></td>
 <td>on</td>
-<td>One grouped matrix multiply for a GPU’s local experts</td>
+<td>Runs all of a GPU’s local experts together as one grouped GEMM (general matrix multiply)</td>
 </tr>
 <tr>
 <td><code>--moe-router-dtype</code></td>
 <td>fp32</td>
-<td>The router in fp32 (logits, scores and gate weights). Megatron’s help calls it the “data type for routing and expert output weighted averaging”, but at d6316eb45 the all-to-all path sums the experts’ outputs in bf16</td>
+<td>Runs the router’s logits, scores and gate weights in fp32 (32-bit floating point). Megatron’s help calls it the “data type for routing and expert output weighted averaging”. At d6316eb45, though, the all-to-all path sums the experts’ outputs in bf16, a 16-bit format with fp32’s range and less precision</td>
 </tr>
 <tr>
 <td><code>--moe-per-layer-logging</code></td>
 <td>on</td>
-<td>Router losses logged per layer</td>
+<td>Logs the router’s losses for each layer separately</td>
 </tr>
 <tr>
 <td><code>--activation-func-clamp-value</code></td>
 <td>10</td>
-<td>DeepSeek V4’s SwiGLU clamp: the gate input is capped at 10 and the linear input clipped to [−10, 10]</td>
+<td>DeepSeek V4’s SwiGLU clamp, applied in the experts. The gate input is capped at 10, and the linear input is clipped to [−10, 10]</td>
 </tr>
 </tbody>
 </table></div>
 </section><section class="sec"><div class="kicker">// § 05</div><h2 id="the-router">The router<a aria-hidden="true" class="anchor" href="#the-router">#</a></h2>
-<p>The plan was DeepSeek V4’s router. In the main run every recipe router collapsed at the start, so pretraining used V4’s scores
-with quantile balancing (<code>MAIN_ROUTER=qb</code>).  Every later stage loads those weights,
-so every later stage routes the same way.</p>
-<p><strong>Scores.</strong> Both V4 arrays score each expert with the square root of the softplus of its router logit:</p>
-<div class="math-display">\[s_{t,e} = \sqrt{\operatorname{softplus}(\ell_{t,e})} = \sqrt{\ln\left(1 + e^{\ell_{t,e}}\right)} \tag{1}\]</div>
-<p>Here <span class="math-inline">\(\ell_{t,e}\)</span> is the router logit of token <span class="math-inline">\(t\)</span> for expert <span class="math-inline">\(e\)</span>, and <span class="math-inline">\(s_{t,e}\)</span> is its score.</p>
+<p>I planned to use DeepSeek V4’s router. In the main run, every router recipe collapsed at the start, sending nearly all tokens to the same few experts. So pretraining used V4’s scores with <strong>quantile balancing</strong> (<code>MAIN_ROUTER=qb</code>), which sets per-expert biases that drive every expert toward an equal share of tokens.  Every later stage loads those weights, so every later stage routes the same way.</p>
+<p><strong>Scores.</strong> Both V4 arrays in the table below score each expert with the square root of the softplus of its router logit:</p>
+<div class="math-display">\[s_{t,e} = \sqrt{\operatorname{softplus}(\ell_{t,e})} = \sqrt{\ln\left(1 + \exp\left(\ell_{t,e}\right)\right)} \tag{1}\]</div>
+<p>Here <span class="math-inline">\(\ell_{t,e}\)</span> is the router logit of token <span class="math-inline">\(t\)</span> for expert <span class="math-inline">\(e\)</span>, a linear function of the token’s hidden state. Its score is <span class="math-inline">\(s_{t,e}\)</span>, and <span class="math-inline">\(\ln\)</span> and <span class="math-inline">\(\exp\)</span> are the natural logarithm and the exponential.</p>
 <p>In words: a smooth, always-positive score that grows like the square root of the logit for large logits.</p>
-<p><strong>Selection with V4’s expert bias.</strong> V4 picks the top 8 experts on the score plus a per-expert bias, and nudges that bias by a
-fixed step after each update:</p>
+<p><strong>Selection with V4’s expert bias.</strong> V4 picks the 8 experts with the highest score plus a per-expert bias. After each update, it nudges every bias by a fixed step:</p>
 <div class="math-display">\[\mathcal{T}_t = \operatorname{TopK}_{8}\left(s_{t,e} + b_e\right), \qquad b_e \leftarrow b_e + \gamma \cdot \operatorname{sign}\left(\bar{c} - c_e\right) \tag{2}\]</div>
-<p>Here <span class="math-inline">\(\mathcal{T}_t\)</span> is the set of experts chosen for token <span class="math-inline">\(t\)</span>, <span class="math-inline">\(b_e\)</span> is expert <span class="math-inline">\(e\)</span>’s bias, <span class="math-inline">\(\gamma\)</span> is the bias update rate
-(<code>--moe-router-bias-update-rate</code>, 1e-3), <span class="math-inline">\(c_e\)</span> is the number of tokens expert <span class="math-inline">\(e\)</span> received, and <span class="math-inline">\(\bar{c}\)</span> is the mean over
-experts.</p>
+<p>Here <span class="math-inline">\(\mathcal{T}_t\)</span> is the set of experts chosen for token <span class="math-inline">\(t\)</span>, and <span class="math-inline">\(b_e\)</span> is expert <span class="math-inline">\(e\)</span>’s bias. The update rate <span class="math-inline">\(\gamma\)</span> is set by <code>--moe-router-bias-update-rate</code> to 1e-3. Expert <span class="math-inline">\(e\)</span> received <span class="math-inline">\(c_e\)</span> tokens in the global batch, all the sequences of one optimizer step, and <span class="math-inline">\(\bar{c}\)</span> is the mean over experts. The operator <span class="math-inline">\(\operatorname{TopK}_{8}\)</span> returns the 8 experts with the largest values, and <span class="math-inline">\(\operatorname{sign}\)</span> returns +1, 0 or −1.</p>
 <p>In words: an expert that got fewer tokens than average has its bias raised by <span class="math-inline">\(\gamma\)</span>, so it wins more tokens next time.</p>
-<p><strong>Selection with quantile balancing.</strong> Quantile balancing picks the top 8 experts on the logit minus a per-expert bias, and
-solves that bias from the batch’s logit quantiles instead of stepping it:</p>
+<p><strong>Selection with quantile balancing.</strong> Quantile balancing picks the 8 experts with the highest logit minus a per-expert bias. It solves that bias from the batch’s logit quantiles instead of stepping it:</p>
 <div class="math-display">\[\mathcal{T}_t = \operatorname{TopK}_{8}\left(\ell_{t,e} - \beta_e\right), \qquad \beta_e \leftarrow \rho\,\beta_e + (1-\rho)\,q_e \tag{3}\]</div>
-<p>Here <span class="math-inline">\(\beta_e\)</span> is expert <span class="math-inline">\(e\)</span>’s bias (<code>qb_beta</code>), <span class="math-inline">\(q_e\)</span> is the quantile solved from the current global batch, and <span class="math-inline">\(\rho\)</span> is the
-exponential moving average (<code>--moe-router-quantile-balancing-ema</code>).
-Megatron then centres the biases. They are updated during training only, and <span class="math-inline">\(\rho = 1.0\)</span> keeps them exactly fixed.</p>
+<p>Here <span class="math-inline">\(\beta_e\)</span> is expert <span class="math-inline">\(e\)</span>’s bias (<code>qb_beta</code>), and <span class="math-inline">\(q_e\)</span> is the quantile solved from the current global batch. The update is an exponential moving average, and <span class="math-inline">\(\rho\)</span>, the weight it keeps on the old bias, is set by <code>--moe-router-quantile-balancing-ema</code>.   Megatron then centres the biases, shifting them to a mean of 0. They are updated during training only, and <span class="math-inline">\(\rho = 1.0\)</span> keeps them exactly fixed.</p>
 <p>In words: each expert’s bias moves toward the logit threshold that would hand it exactly its fair share of the batch’s tokens.</p>
-<p><strong>Gate weights.</strong> The chosen experts’ outputs are mixed with their scores, renormalised over the 8 chosen experts and scaled by
-the routed scaling factor:</p>
+<p><strong>Gate weights.</strong> The chosen experts’ outputs are mixed with weights taken from their scores. Each weight is renormalized over the 8 chosen experts and scaled by the routed scaling factor:</p>
 <div class="math-display">\[g_{t,e} = \lambda \, \frac{s_{t,e}}{\sum_{j \in \mathcal{T}_t} s_{t,j}} \quad (e \in \mathcal{T}_t) \tag{4}\]</div>
-<p>Here <span class="math-inline">\(g_{t,e}\)</span> is the weight of expert <span class="math-inline">\(e\)</span>’s output for token <span class="math-inline">\(t\)</span>, and <span class="math-inline">\(\lambda = 2.5\)</span> (<code>--moe-router-topk-scaling-factor</code>).</p>
+<p>Here <span class="math-inline">\(g_{t,e}\)</span> is the weight of expert <span class="math-inline">\(e\)</span>’s output for token <span class="math-inline">\(t\)</span>, and the sum runs over the chosen experts <span class="math-inline">\(j\)</span>. The routed scaling factor is <span class="math-inline">\(\lambda = 2.5\)</span> (<code>--moe-router-topk-scaling-factor</code>).</p>
 <p>In words: the 8 weights of a token are proportional to the chosen experts’ scores and sum to the scaling factor.</p>
+<p>The router arrays in <code>common.sh</code> combine these pieces. Some also add an <strong>auxiliary (aux) loss</strong>, an extra training loss that grows when the experts’ loads are uneven.</p>
 <div class="table-wrap"><table>
 <thead>
 <tr>
@@ -345,40 +331,39 @@ the routed scaling factor:</p>
 <tbody>
 <tr>
 <td><code>ROUTER_V4</code></td>
-<td>sqrtsoftplus scores; expert bias at rate 1e-3; sequence-level aux loss 1e-4; scaling 2.5</td>
-<td>The planned router; collapsed in the balancing study</td>
+<td>sqrtsoftplus scores, expert bias at rate 1e-3, sequence-level aux loss 1e-4, scaling 2.5</td>
+<td>The planned router. It collapsed in the balancing study</td>
 </tr>
 <tr>
 <td><code>ROUTER_AUX</code></td>
-<td>softmax scores; aux loss 1e-3</td>
-<td>The handbook’s tested router; collapsed the same way</td>
+<td>softmax scores, aux loss 1e-3</td>
+<td>The handbook’s tested router. It collapsed the same way</td>
 </tr>
 <tr>
 <td><code>ROUTER_V4_QB</code></td>
-<td>sqrtsoftplus scores; quantile balancing; aux loss 0; scaling 2.5</td>
+<td>sqrtsoftplus scores, quantile balancing, aux loss 0, scaling 2.5</td>
 <td><strong>The main run</strong>: pretraining, SFT, evaluations, serving</td>
 </tr>
 <tr>
 <td><code>ROUTER_MAIN_FROZEN</code> (qb)</td>
 <td>as above, plus EMA 1.0</td>
-<td>QAT: the bias kept exactly</td>
+<td>Set up for QAT (quantization-aware training), with the bias kept exactly. QAT was cut, so this array never ran</td>
 </tr>
 <tr>
 <td><code>ROUTER_MAIN_RL</code> (qb)</td>
 <td>as above, plus EMA 1.0</td>
-<td>GSPO: the bias kept exactly</td>
+<td>GSPO, with the bias kept exactly</td>
 </tr>
 <tr>
 <td><code>ROUTER_V4_FROZEN</code>, <code>ROUTER_V4_RL</code></td>
-<td>V4 with the bias rate 0; for RL also no balance loss</td>
-<td>The rehearsal’s QAT and GSPO; replaced by the qb arrays in the main run</td>
+<td>V4 with the bias rate 0, and for RL also no balance loss</td>
+<td>The rehearsal’s QAT and GSPO. The qb arrays replaced them in the main run</td>
 </tr>
 </tbody>
 </table></div>
-<p>Megatron refuses any aux loss beside quantile balancing, so that array sets the aux-loss coefficient to 0.
-In the rehearsal, with every advantage 0, the V4 bias rule alone moved the GSPO policy to a KL of about 4.6e-4 after one update.
-The sequence-level balance loss alone moved it to a KL of 0.079 in 64 updates at 1e-5; with both off, the gradient was exactly 0.
-That is why GSPO’s router updates neither.</p>
+<p>Megatron refuses any aux loss beside quantile balancing, so that array sets the aux-loss coefficient to 0.</p>
+<p>In the rehearsal’s calibration runs, every <strong>advantage</strong>, an answer’s reward relative to its group, was 0.  The V4 bias rule alone moved the GSPO policy to a KL divergence of about 4.6e-4 from the SFT model after one update.  The <strong>KL divergence</strong> measures how different two probability distributions are, here the policy’s and the SFT model’s.</p>
+<p>Another rehearsal run had every advantage 0 and the bias held fixed.  There, the sequence-level balance loss alone moved the policy to a KL of 0.079 in 64 updates at a learning rate of 1e-5. With both off, the gradient was exactly 0.  That is why GSPO runs with the bias held fixed and no balance loss.</p>
 </section><section class="sec"><div class="kicker">// § 06</div><h2 id="parallelism">Parallelism<a aria-hidden="true" class="anchor" href="#parallelism">#</a></h2>
 <div class="table-wrap"><table>
 <thead>
@@ -392,43 +377,42 @@ That is why GSPO’s router updates neither.</p>
 <tr>
 <td><code>--tensor-model-parallel-size</code></td>
 <td>1</td>
-<td>No layer is split across GPUs</td>
+<td>Tensor parallelism would split each weight matrix across GPUs. At 1, no layer is split</td>
 </tr>
 <tr>
 <td><code>--pipeline-model-parallel-size</code></td>
 <td>1</td>
-<td>No layer-wise pipeline</td>
+<td>Pipeline parallelism would put consecutive layers on different GPUs. At 1, there is no pipeline</td>
 </tr>
 <tr>
 <td><code>--context-parallel-size</code></td>
 <td>1</td>
-<td>No splitting of the sequence</td>
+<td>Context parallelism would split each sequence along its length. At 1, no sequence is split</td>
 </tr>
 <tr>
 <td><code>--expert-model-parallel-size</code></td>
 <td>8</td>
-<td>Each GPU holds 8 of every layer’s 64 experts</td>
+<td>Expert parallelism splits each layer’s experts across GPUs. Each GPU holds 8 of every layer’s 64 experts</td>
 </tr>
 <tr>
 <td><code>--expert-tensor-parallel-size</code></td>
 <td>1</td>
-<td>No expert is split across GPUs</td>
+<td>Expert tensor parallelism would split each expert’s matrices across GPUs. At 1, no expert is split</td>
 </tr>
 <tr>
 <td><code>--use-distributed-optimizer</code></td>
 <td>on</td>
-<td>Optimizer state sharded across the 8 data-parallel ranks</td>
+<td>The distributed optimizer shards the optimizer state across the 8 data-parallel ranks, the processes that each train on a different slice of the batch</td>
 </tr>
 <tr>
 <td><code>--overlap-grad-reduce</code>, <code>--overlap-param-gather</code></td>
 <td>on</td>
-<td>Gradient reduction and parameter gathers overlap with compute</td>
+<td>Gradient reduction overlaps the backward pass, and the gathering of updated weights overlaps the next forward pass</td>
 </tr>
 </tbody>
 </table></div>
-<p>The attention and the router are replicated on every GPU; the experts are not.
-Communication overlap for the experts (<code>--overlap-moe-expert-parallel-comm</code>) needs selective recomputation, and that arm ran out
-of memory at its first step (78.8 of 79.2 GiB).</p>
+<p>Every GPU holds a full copy of the attention and the router. The experts are split instead, and each expert’s optimizer state stays whole on its one GPU.</p>
+<p><strong>Activation recomputation</strong> saves memory by storing fewer activations, the intermediate values the backward pass needs, and recomputing the rest. Overlapping the experts’ all-to-all with compute (<code>--overlap-moe-expert-parallel-comm</code>) needs selective recomputation, which recomputes only the cheapest operations. It keeps more activations than full recomputation.  The balancing-study arm that tried it ran out of memory at its first step (78.8 of 79.2 GiB).</p>
 </section><section class="sec"><div class="kicker">// § 07</div><h2 id="optimizer-schedule-and-precision-pretraining">Optimizer, schedule and precision (pretraining)<a aria-hidden="true" class="anchor" href="#optimizer-schedule-and-precision-pretraining">#</a></h2>
 <div class="table-wrap"><table>
 <thead>
@@ -457,17 +441,17 @@ of memory at its first step (78.8 of 79.2 GiB).</p>
 <tr>
 <td><code>--optimizer</code>, <code>--adam-beta1</code>, <code>--adam-beta2</code></td>
 <td>adam, 0.9, 0.95</td>
-<td>Adam with decoupled weight decay</td>
+<td>Adam with decoupled weight decay. The betas are the decay rates of its running averages of the gradient and of its square</td>
 </tr>
 <tr>
 <td><code>--weight-decay</code></td>
 <td>0.1</td>
-<td>Weight decay</td>
+<td>Weight decay, which shrinks the weights toward zero at every step</td>
 </tr>
 <tr>
 <td><code>--clip-grad</code></td>
 <td>1</td>
-<td>Gradient-norm clipping at 1.0</td>
+<td>Gradient-norm clipping, which rescales the gradient whenever its total norm exceeds 1.0</td>
 </tr>
 <tr>
 <td><code>--lr</code>, <code>--min-lr</code></td>
@@ -482,30 +466,28 @@ of memory at its first step (78.8 of 79.2 GiB).</p>
 <tr>
 <td><code>--lr-decay-style</code>, <code>--lr-wsd-decay-style</code>, <code>--lr-wsd-decay-samples</code></td>
 <td>WSD, linear, 126,976 (634,880 / 5)</td>
-<td>Warm-up, stable, then linear decay over the last 20%</td>
+<td>Warm-up, stable, then decay (WSD), with linear decay over the last 20%</td>
 </tr>
 <tr>
 <td><code>--bf16</code></td>
 <td>on</td>
-<td>bf16 weights and activations; fp32 master weights in the optimizer</td>
+<td>Mixed precision. Weights and activations are bf16, and the optimizer keeps fp32 master weights</td>
 </tr>
 <tr>
 <td><code>--cross-entropy-loss-fusion</code>, <code>--cross-entropy-fusion-impl</code></td>
 <td>on, native</td>
-<td>Fused cross-entropy over the 128,256-token vocabulary</td>
+<td>Megatron’s own fused cross-entropy over the 128,256-token vocabulary</td>
 </tr>
 <tr>
 <td><code>--recompute-granularity</code>, <code>--recompute-method</code>, <code>--recompute-num-layers</code></td>
 <td>full, uniform, 1</td>
-<td>Recompute every layer’s activations in the backward pass</td>
+<td>Full recomputation of every layer. Only each layer’s input is stored, and its activations are recomputed in the backward pass</td>
 </tr>
 </tbody>
 </table></div>
 <p>The schedule, with <span class="math-inline">\(n\)</span> the number of training samples seen so far:</p>
 <div class="math-display">\[\eta(n) = \begin{cases} \eta_{\max}\, n / n_w &amp; n &lt; n_w \\ \eta_{\max} &amp; n_w \le n &lt; N - n_d \\ \eta_{\max}\,(N - n)/n_d &amp; n \ge N - n_d \end{cases} \tag{5}\]</div>
-<p>Here <span class="math-inline">\(\eta_{\max} = 5 \times 10^{-4}\)</span>, <span class="math-inline">\(n_w = 2{,}000\)</span> warm-up samples, <span class="math-inline">\(N = 634{,}880\)</span> samples in all, and <span class="math-inline">\(n_d = N/5 = 126{,}976\)</span>
-decay samples, so the decay starts at step 992.
-The logged rates at steps 1–4 were 1.28e-4, 2.56e-4, 3.84e-4 and 5e-4, as the formula gives.</p>
+<p>Here <span class="math-inline">\(\eta(n)\)</span> is the learning rate, with peak <span class="math-inline">\(\eta_{\max} = 5 \times 10^{-4}\)</span> and <span class="math-inline">\(n_w = 2{,}000\)</span> warm-up samples. There are <span class="math-inline">\(N = 634{,}880\)</span> samples in all and <span class="math-inline">\(n_d = N/5 = 126{,}976\)</span> decay samples, so the decay starts at step 992.  The logged rates at steps 1–4 were 1.28e-4, 2.56e-4, 3.84e-4 and 5e-4, as the formula gives.</p>
 <p>In words: a short linear ramp, a long flat stretch at the peak, then a straight line down to zero over the last fifth.</p>
 </section><section class="sec"><div class="kicker">// § 08</div><h2 id="data-logging-and-checkpoints-pretraining">Data, logging and checkpoints (pretraining)<a aria-hidden="true" class="anchor" href="#data-logging-and-checkpoints-pretraining">#</a></h2>
 <div class="table-wrap"><table>
@@ -520,22 +502,22 @@ The logged rates at steps 1–4 were 1.28e-4, 2.56e-4, 3.84e-4 and 5e-4, as the 
 <tr>
 <td><code>--tokenizer-type</code>, <code>--tokenizer-model</code></td>
 <td>HuggingFaceTokenizer, Llama 3.2</td>
-<td>The tokenizer files</td>
+<td>The Llama 3.2 tokenizer, loaded through Hugging Face</td>
 </tr>
 <tr>
 <td><code>--train-data-path</code>, <code>--valid-data-path</code></td>
 <td>FineWeb-Edu train and 1% hold-out</td>
-<td>Separate files, so no <code>--split</code></td>
+<td>Separate files for training and for the hold-out, the 1% kept out of training for validation. No <code>--split</code>, which would split the training file again</td>
 </tr>
 <tr>
 <td><code>--reset-attention-mask</code>, <code>--reset-position-ids</code></td>
 <td>on</td>
-<td>Document masking: no attention across documents, positions restart per document</td>
+<td>Document masking. Tokens attend only within their own document, and positions restart at each document</td>
 </tr>
 <tr>
 <td><code>--no-mmap-bin-files</code>, <code>--num-workers</code></td>
 <td>on, 6</td>
-<td>The tested data-loader settings</td>
+<td>Reads the token files without memory-mapping them, with 6 data-loader workers. Both are the tested script’s settings</td>
 </tr>
 <tr>
 <td><code>--eval-interval</code>, <code>--eval-iters</code></td>
@@ -545,54 +527,52 @@ The logged rates at steps 1–4 were 1.28e-4, 2.56e-4, 3.84e-4 and 5e-4, as the 
 <tr>
 <td><code>--save-tokens-per-expert-interval</code></td>
 <td>100</td>
-<td>Expert token counts for MaxVio and dead experts (10 in the study arms)</td>
+<td>Saves each expert’s token count every 100 steps (10 in the study arms). These give MaxVio, the busiest expert’s load minus the mean, divided by the mean. They also show dead experts, which get 0 tokens</td>
 </tr>
 <tr>
 <td><code>--save-interval</code>, <code>--exit-duration-in-mins</code></td>
 <td>200, 435</td>
-<td>Checkpoints every 200 steps; a time cap (373 in the main run)</td>
+<td>A checkpoint every 200 steps, and a time cap in minutes (373 in the main run)</td>
 </tr>
 <tr>
 <td><code>--log-throughput</code>, <code>--log-timers-to-tensorboard</code></td>
 <td>on</td>
-<td>TFLOP/s and step time in the logged scalars</td>
+<td>Puts TFLOP/s and step time into the logged scalars, which go to TensorBoard and W&amp;B</td>
 </tr>
 <tr>
 <td><code>--log-memory-interval</code></td>
 <td>10</td>
-<td>The full memory line every 10 iterations</td>
+<td>Prints the full memory line (allocated, max allocated, reserved, max reserved) every 10 iterations</td>
 </tr>
 <tr>
 <td><code>--log-num-zeros-in-grad</code>, <code>--log-params-norm</code>, <code>--log-max-attention-logit</code></td>
 <td>on</td>
-<td>Underflow, weight norms and attention-logit stability</td>
+<td>Logs the count of zero gradient entries (a sign of underflow), the weight norm and the largest attention logit, a check on attention stability</td>
 </tr>
 <tr>
 <td><code>--check-for-spiky-loss</code>, <code>--check-for-large-grads</code>, <code>--rerun-mode</code></td>
 <td>on, on, validate_results</td>
-<td>Re-run a flagged step to tell a hardware fault from a data cause</td>
+<td>Flags a loss spike or unusually large gradients, then re-runs the step to tell a hardware fault from a data cause</td>
 </tr>
 <tr>
 <td><code>--manual-gc</code>, <code>--manual-gc-interval</code></td>
 <td>on, 5</td>
-<td>Python garbage collection every 5 steps</td>
+<td>Turns off Python’s automatic garbage collector and collects every 5 steps instead, at the same step on every rank</td>
 </tr>
 <tr>
 <td><code>--profile --use-pytorch-profiler</code></td>
 <td>steps 50–53, rank 0</td>
-<td>One PyTorch Profiler trace in the main run</td>
+<td>Records one PyTorch Profiler trace in the main run</td>
 </tr>
 <tr>
 <td><code>--seed</code></td>
 <td>1234</td>
-<td>Every run’s seed</td>
+<td>The random seed for Python, NumPy, PyTorch and CUDA, the same in every run</td>
 </tr>
 </tbody>
 </table></div>
-<p><code>--no-mmap-bin-files</code> opens and closes the data file for every read. On network storage that stalled the GPUs, so the main run
-read its data from RAM.
-Every run that must start from a checkpoint also carries <code>--exit-on-missing-checkpoint</code>. Without it, a wrong path trains or
-evaluates random weights and exits 0.</p>
+<p>The flag <code>--no-mmap-bin-files</code> makes the reader open and close the data file for every read. On network storage, those opens and closes stalled the GPUs, so the main run read its data from a copy in RAM.</p>
+<p>Every run that must start from a checkpoint also carries <code>--exit-on-missing-checkpoint</code>. Without it, a wrong path trains or evaluates random weights and still exits with code 0, the code for success.</p>
 </section><section class="sec"><div class="kicker">// § 09</div><h2 id="supervised-fine-tuning">Supervised fine-tuning<a aria-hidden="true" class="anchor" href="#supervised-fine-tuning">#</a></h2>
 <div class="table-wrap"><table>
 <thead>
@@ -606,27 +586,27 @@ evaluates random weights and exits 0.</p>
 <tr>
 <td><code>--sft</code>, <code>--tokenizer-type</code>, <code>--sft-tokenizer-prompt-format</code></td>
 <td>on, SFTTokenizer, identity</td>
-<td>The prompt is the question as it is; the response is the <code>&lt;think&gt;</code>/<code>&lt;answer&gt;</code> answer</td>
+<td>Megatron’s SFT mode. In the identity format, the prompt is the question as it is and the response is the <code>&lt;think&gt;</code>/<code>&lt;answer&gt;</code> answer</td>
 </tr>
 <tr>
 <td><code>--no-create-attention-mask-in-dataloader</code></td>
 <td>on</td>
-<td>Required by Megatron’s SFT dataset, which packs examples itself</td>
+<td>Stops the data loader from building an attention mask. Megatron’s SFT dataset, which packs examples itself, requires this</td>
 </tr>
 <tr>
 <td>Training data</td>
 <td>packed JSONL lines</td>
-<td>About 24 examples per 4,096-token line; 2,210 lines</td>
+<td>About 24 examples packed into each 4,096-token line, 2,210 lines in all</td>
 </tr>
 <tr>
 <td><code>--micro-batch-size</code>, <code>--global-batch-size</code></td>
 <td>8, 64</td>
-<td>64 packed rows per step</td>
+<td>64 packed rows per optimizer step</td>
 </tr>
 <tr>
 <td><code>--lr</code>, <code>--min-lr</code>, <code>--lr-decay-style</code></td>
 <td>1e-5, 1e-6, cosine</td>
-<td>The SFT rate, cosine decay</td>
+<td>The SFT learning rate, falling from 1e-5 to 1e-6 along a cosine</td>
 </tr>
 <tr>
 <td><code>--lr-warmup-samples</code></td>
@@ -636,27 +616,26 @@ evaluates random weights and exits 0.</p>
 <tr>
 <td><code>--train-samples</code></td>
 <td>6,656 by default</td>
-<td>3 epochs, 104 steps</td>
+<td>3 epochs (passes over the 2,210 lines), 104 steps</td>
 </tr>
 <tr>
 <td><code>--eval-interval</code>, <code>--eval-iters</code></td>
 <td>35, 1</td>
-<td>One batch covers all 46 validation lines</td>
+<td>Validation every 35 steps. One batch covers all 46 validation lines</td>
 </tr>
 <tr>
 <td><code>--finetune --load</code></td>
 <td>the pretraining checkpoint</td>
-<td>Weights only: iteration 0 and a fresh optimizer</td>
+<td>Weights only, starting at iteration 0 with a fresh optimizer</td>
 </tr>
 <tr>
 <td><code>--save-interval</code></td>
 <td>35</td>
-<td>A weights-only save at about each epoch</td>
+<td>A weights-only save about once per epoch</td>
 </tr>
 </tbody>
 </table></div>
-<p><strong>Main-run override.</strong> <code>SFT_SAMPLES=13312</code>: 6 epochs in one cosine schedule over 208 steps. The save with the lowest validation
-loss, step 175 (0.748), was kept.</p>
+<p><strong>Main-run override.</strong> The main run set <code>SFT_SAMPLES=13312</code>, which gives 6 epochs in one cosine schedule over 208 steps. I kept the save with the lowest validation loss, step 175 (0.748).</p>
 </section><section class="sec"><div class="kicker">// § 10</div><h2 id="rl-settings-shared-by-gspo-and-the-evaluations">RL settings shared by GSPO and the evaluations<a aria-hidden="true" class="anchor" href="#rl-settings-shared-by-gspo-and-the-evaluations">#</a></h2>
 <div class="table-wrap"><table>
 <thead>
@@ -670,64 +649,60 @@ loss, step 175 (0.748), was kept.</p>
 <tr>
 <td><code>--seq-length</code> (<code>RL_SEQ</code>)</td>
 <td>1,536</td>
-<td>Prompt + answer hard stop; Megatron’s RL engine has no per-answer limit</td>
+<td>Hard stop on prompt plus answer, since Megatron’s RL engine has no per-answer limit</td>
 </tr>
 <tr>
 <td><code>--chat-template</code></td>
 <td>identity</td>
-<td>The prompt is the SFT user turn, nothing added</td>
+<td>The prompt is the SFT user turn, with nothing added</td>
 </tr>
 <tr>
 <td><code>--rl-default-temperature</code>, <code>--rl-default-top-k</code>, <code>--rl-default-top-p</code></td>
 <td>1.0, <code>-1</code>, 1.0</td>
-<td>Sampling at temperature 1 with no truncation</td>
+<td>Sampling from the model’s full distribution, at temperature 1 with no top-k or top-p truncation. Those would keep only the most likely tokens</td>
 </tr>
 <tr>
 <td><code>--rl-skip-bos-token</code></td>
 <td>on</td>
-<td>No BOS token: pretraining and SFT never had one</td>
+<td>No beginning-of-sequence (BOS) token, because pretraining and SFT never had one</td>
 </tr>
 <tr>
 <td><code>--no-rl-use-sequence-packing</code></td>
 <td>on</td>
-<td>One answer per row; the sequence ratio refuses packing</td>
+<td>One answer per row. GSPO’s sequence ratio, one probability ratio per answer, refuses packing</td>
 </tr>
 <tr>
 <td><code>--inference-dynamic-batching-max-requests</code>, <code>--inference-dynamic-batching-max-tokens</code></td>
 <td>128, 8,192</td>
-<td>The inference engine’s admission limits</td>
+<td>Admission limits of the inference engine that writes the answers. It takes at most 128 requests and 8,192 tokens per step on each GPU</td>
 </tr>
 <tr>
 <td><code>--inference-dynamic-batching-buffer-size-gb</code></td>
 <td>20</td>
-<td>KV-cache buffer</td>
+<td>Memory for the KV cache, the stored keys and values of earlier tokens. The code reads the value in GiB (1024³ bytes), though the flag says GB</td>
 </tr>
 <tr>
 <td><code>--moe-pad-experts-for-cuda-graph-inference</code></td>
 <td>on (MoE only)</td>
-<td>Fixed expert shapes at decode; required at expert parallelism 8</td>
+<td>Fixed expert shapes at decode, the token-by-token phase of generation. Each expert’s input is padded to the most it could receive, so no token is dropped. Required at expert parallelism 8</td>
 </tr>
 <tr>
 <td><code>RL_CUDA_GRAPHS=1</code></td>
 <td>off in the main run, on in the control run</td>
-<td>Adds <code>--cuda-graph-impl local --inference-dynamic-batching-num-cuda-graphs 1 --te-rng-tracker</code></td>
+<td>Adds <code>--cuda-graph-impl local --inference-dynamic-batching-num-cuda-graphs 1 --te-rng-tracker</code>. A CUDA graph records a sequence of kernel launches once and replays it with one launch. Megatron documents <code>--te-rng-tracker</code> as required for CUDA graphs</td>
 </tr>
 </tbody>
 </table></div>
 </section><section class="sec"><div class="kicker">// § 11</div><h2 id="gspo">GSPO<a aria-hidden="true" class="anchor" href="#gspo">#</a></h2>
-<p>The loss is GSPO’s clipped objective with a K3 KL penalty to the SFT model. With the symbols defined in the
-<a href="/reference/metrics-glossary/">metrics glossary</a>:</p>
+<p>GSPO samples a group of answers to each prompt and scores each answer against its group. The loss is GSPO’s clipped objective with a K3 KL penalty to the SFT model. <strong>K3</strong> is a per-token estimate of the KL divergence that is never negative. With the symbols defined in the <a href="/reference/metrics-glossary/">metrics glossary</a>:</p>
 <div class="math-display">\[\mathcal{L} = -\frac{1}{M}\sum_{i=1}^{M} \min\Big(s_i A_i,\ \operatorname{clip}\left(s_i,\, 1-\varepsilon_{\text{lo}},\, 1+\varepsilon_{\text{hi}}\right) A_i\Big) + \beta\, \overline{\mathrm{KL}} \tag{6}\]</div>
-<p>Here <span class="math-inline">\(M\)</span> is the number of answers in the update, <span class="math-inline">\(s_i\)</span> is answer <span class="math-inline">\(i\)</span>’s length-normalised sequence ratio, <span class="math-inline">\(A_i\)</span> its group advantage,
-<span class="math-inline">\(\varepsilon_{\text{lo}}\)</span> and <span class="math-inline">\(\varepsilon_{\text{hi}}\)</span> the clip bounds, <span class="math-inline">\(\beta\)</span> the KL weight, and <span class="math-inline">\(\overline{\mathrm{KL}}\)</span> the
-mean per-token K3 estimate.</p>
+<p>Here <span class="math-inline">\(\mathcal{L}\)</span> is the loss and <span class="math-inline">\(M\)</span> the number of answers in the update. Answer <span class="math-inline">\(i\)</span> has the length-normalized sequence ratio <span class="math-inline">\(s_i\)</span> and the group advantage <span class="math-inline">\(A_i\)</span>. The clip bounds are <span class="math-inline">\(\varepsilon_{\text{lo}}\)</span> and <span class="math-inline">\(\varepsilon_{\text{hi}}\)</span>, <span class="math-inline">\(\beta\)</span> is the KL weight, and <span class="math-inline">\(\overline{\mathrm{KL}}\)</span> is the mean per-token K3 estimate. The function clip limits <span class="math-inline">\(s_i\)</span> to the window from <span class="math-inline">\(1-\varepsilon_{\text{lo}}\)</span> to <span class="math-inline">\(1+\varepsilon_{\text{hi}}\)</span>.</p>
 <p>In words: raise answers that beat their group, lower the others, stop once a ratio passes the clip, and stay near the SFT model.</p>
-<p>The optimizer’s batch is the step’s rollouts divided by the number of updates per step:</p>
+<p>The optimizer’s batch is the step’s <strong>rollouts</strong>, the answers it samples, divided by the number of updates per step:</p>
 <div class="math-display">\[B = \frac{P \times G}{U} \tag{7}\]</div>
-<p>Here <span class="math-inline">\(B\)</span> is <code>--global-batch-size</code> in answers, <span class="math-inline">\(P\)</span> the prompts per step, <span class="math-inline">\(G\)</span> the answers per prompt, and <span class="math-inline">\(U\)</span> the updates per
-step.
-Both the main run (<span class="math-inline">\(16 \times 32 / 4\)</span>) and the control run (<span class="math-inline">\(16 \times 8 / 1\)</span>) give <span class="math-inline">\(B = 128\)</span>.</p>
+<p>Here <span class="math-inline">\(B\)</span> is <code>--global-batch-size</code> in answers, <span class="math-inline">\(P\)</span> the prompts per step, <span class="math-inline">\(G\)</span> the answers per prompt, and <span class="math-inline">\(U\)</span> the updates per step.  Both the main run (<span class="math-inline">\(16 \times 32 / 4\)</span>) and the control run (<span class="math-inline">\(16 \times 8 / 1\)</span>) give <span class="math-inline">\(B = 128\)</span>.</p>
 <p>In words: each rollout batch is cut into <span class="math-inline">\(U\)</span> equal optimizer updates.</p>
+<p>GSPO-A was the main run’s first GSPO run. GSPO-B repeated its settings on the learnable problems.</p>
 <div class="table-wrap"><table>
 <thead>
 <tr>
@@ -744,7 +719,7 @@ Both the main run (<span class="math-inline">\(16 \times 32 / 4\)</span>) and th
 <td>8</td>
 <td>32</td>
 <td>8</td>
-<td>Answers sampled per prompt</td>
+<td>Answers sampled per prompt, the group each advantage is measured against</td>
 </tr>
 <tr>
 <td><code>PROMPTS_PER_STEP</code></td>
@@ -765,77 +740,77 @@ Both the main run (<span class="math-inline">\(16 \times 32 / 4\)</span>) and th
 <td>sequence</td>
 <td>sequence</td>
 <td>sequence</td>
-<td>GSPO’s length-normalised sequence ratio</td>
+<td>GSPO’s length-normalized sequence ratio, one per answer and clipped as a whole</td>
 </tr>
 <tr>
 <td><code>--grpo-clamp-eps-lower</code>, <code>--grpo-clamp-eps-upper</code></td>
 <td>3e-4, 4e-4</td>
 <td>2e-2, 2.7e-2</td>
 <td>3e-4, 4e-4</td>
-<td>Clip bounds on the sequence ratio</td>
+<td>Lower and upper clip bounds on the sequence ratio</td>
 </tr>
 <tr>
 <td><code>--grpo-kl-beta</code></td>
 <td>0.01</td>
 <td>0.01</td>
 <td>0.01</td>
-<td>Weight of the K3 KL to the SFT model</td>
+<td>Weight of the K3 KL penalty to the SFT model</td>
 </tr>
 <tr>
 <td><code>--grpo-entropy-term-weight</code></td>
 <td>0</td>
 <td>0</td>
 <td>0</td>
-<td>No entropy bonus</td>
+<td>No entropy bonus, a term that would reward more spread-out token probabilities</td>
 </tr>
 <tr>
 <td><code>--grpo-filter-groups-by-correctness</code></td>
 <td>on</td>
 <td>on</td>
 <td>on</td>
-<td>All-right and all-wrong groups get advantage 0</td>
+<td>Groups whose answers are all right or all wrong get advantage 0. The test uses each answer’s correctness and ignores the format bonus and length penalty</td>
 </tr>
 <tr>
 <td><code>GSPO_LR</code> (<code>--lr</code>, constant)</td>
 <td>set by the calibration</td>
 <td>1e-6</td>
 <td>1e-6</td>
-<td>Learning rate after a 5-update warm-up</td>
+<td>Constant learning rate after a 5-update warm-up</td>
 </tr>
 <tr>
 <td><code>--micro-batch-size</code></td>
 <td>1</td>
 <td>1</td>
 <td>1</td>
-<td>Megatron’s RL forward holds one row</td>
+<td>Megatron’s RL forward pass holds one row</td>
 </tr>
 <tr>
 <td><code>--adam-beta2</code>, <code>--adam-eps</code>, <code>--clip-grad</code>, <code>--weight-decay</code></td>
 <td>0.95, 1e-8, 1, 0.1</td>
 <td>same</td>
 <td>same</td>
-<td>Adam and clipping as in pretraining</td>
+<td>Adam and clipping as in pretraining. Adam’s epsilon keeps its update’s denominator away from 0</td>
 </tr>
 <tr>
 <td><code>--calculate-per-token-loss</code>, <code>--accumulate-allreduce-grads-in-fp32</code></td>
 <td>on</td>
 <td>on</td>
 <td>on</td>
-<td>Per-token loss; fp32 gradient reduction</td>
+<td>The loss is normalized by a count summed over the whole global batch, which my patch sets to the number of answers. Gradients are accumulated and all-reduced in fp32</td>
 </tr>
 <tr>
 <td><code>RL_ENV_CONFIG</code></td>
 <td><code>curriculum_env.yaml</code></td>
 <td><code>curriculum_env_medium.yaml</code></td>
 <td><code>control_env.yaml</code></td>
-<td>Which problems, prompt and reward</td>
+<td>Which problems, prompt and reward the RL environment uses</td>
 </tr>
 <tr>
 <td><code>RL_SEQ</code></td>
 <td>1,536</td>
 <td>1,536</td>
 <td>3,584</td>
-<td>Prompt + answer hard stop</td>
+<td>Hard stop on prompt plus answer</td>
 </tr>
 <tr>
 <td>Time cap or length</td>
@@ -847,22 +822,18 @@ Both the main run (<span class="math-inline">\(16 \times 32 / 4\)</span>) and th
 </tbody>
 </table></div>
 <ul>
-<li><strong>The medium tier, held fixed.</strong> <code>curriculum_env_medium.yaml</code> starts on the medium tier and never moves (<code>steps_per_adjust</code>
-1,000,000).</li>
-<li><strong>Why the clip was raised.</strong> At expert parallelism 8 the first update’s ratio was not exactly 1 (median absolute log-ratio
-4.9e-3), so noise alone clipped 4–20% of answers per update at the paper’s clip.</li>
-<li><strong>The reference model</strong> is the SFT checkpoint, loaded once with <code>--pretrained-checkpoint</code> and kept for the whole run.</li>
-<li><strong>GSPO-B</strong> used GSPO-A’s settings on the 418 learnable medium-tier problems.</li>
-<li><strong>Evaluation and saves</strong> run every 50 GSPO steps: 200 Megatron iterations in the main run, 50 in the control run.</li>
+<li><strong>The medium tier, held fixed.</strong> The config <code>curriculum_env_medium.yaml</code> starts on the medium tier, and <code>steps_per_adjust</code> 1,000,000 keeps the curriculum from ever changing tier.</li>
+<li><strong>Why the clip was raised.</strong> At expert parallelism 8, numerical noise already moved the first update’s ratio away from 1, with a median absolute log-ratio of 4.9e-3. The likely cause, still untested, is a kernel-level difference between Megatron’s no-gradient log-probability pass and its training pass.  At the paper’s clip, that noise alone clipped 4–20% of answers per update.</li>
+<li><strong>The reference model</strong> is the SFT checkpoint, loaded once with <code>--pretrained-checkpoint</code> and kept for the whole run, even after a restart.</li>
+<li><strong>GSPO-B</strong> trained on the 418 learnable medium-tier problems.  A problem counted as learnable if the SFT model got 1 to 15 of 16 answers right.</li>
+<li><strong>Evaluation and saves</strong> run every 50 GSPO steps. Megatron counts one iteration per optimizer update, so that is 200 iterations in the main run and 50 in the control run.</li>
 </ul>
 <h3 id="the-reward">The reward<a aria-hidden="true" class="anchor" href="#the-reward">#</a></h3>
 <p>For my model, the reward adds a format bonus and a soft length penalty to correctness:</p>
-<div class="math-display">\[r = \mathbf{1}[\text{correct}] + 0.1 \cdot \mathbf{1}[\text{format}] + p(n), \qquad p(n) = \begin{cases} 0 &amp; n \le 768 \\ -(n - 768)/256 &amp; 768 &lt; n \le 1024 \\ -1 &amp; n &gt; 1024 \end{cases} \tag{8}\]</div>
-<p>Here <span class="math-inline">\(\mathbf{1}[\cdot]\)</span> is 1 when its condition holds and 0 otherwise, and <span class="math-inline">\(n\)</span> is the answer’s length in tokens.
-The control run used PocketRL’s reward instead: 1 when the last <code>\boxed{}</code> answer matches under the Dr. GRPO grader, else 0, and
-0 for an answer that has not ended within 3,000 tokens.</p>
-<p>In words: one point for the right answer, a tenth of a point for the exact <code>&lt;think&gt;</code>/<code>&lt;answer&gt;</code> format, and a penalty that grows
-from 0 at 768 tokens to −1 at 1,024.</p>
+<div class="math-display">\[\begin{gathered} r = \mathbf{1}[\text{correct}] + 0.1 \cdot \mathbf{1}[\text{format}] + p(n), \\ p(n) = \begin{cases} 0 &amp; n \le 768 \\ -(n - 768)/256 &amp; 768 &lt; n \le 1024 \\ -1 &amp; n &gt; 1024 \end{cases} \end{gathered} \tag{8}\]</div>
+<p>Here <span class="math-inline">\(r\)</span> is the reward, <span class="math-inline">\(n\)</span> is the answer’s length in tokens, and <span class="math-inline">\(p(n)\)</span> is the length penalty. The indicator <span class="math-inline">\(\mathbf{1}[\cdot]\)</span> is 1 when its condition holds and 0 otherwise. The penalty falls linearly from 0 at 768 tokens to −1 at 1,024, then stays at −1.</p>
+<p>In words: one point for the right answer, a tenth for the exact <code>&lt;think&gt;</code>/<code>&lt;answer&gt;</code> format, and a penalty past 768 tokens.</p>
+<p>The control run used the reward of PocketRL, a published RL recipe for small models. An answer scores 1 if its last <code>\boxed{}</code> answer matches the reference under the Dr. GRPO paper’s grader, else 0. It also scores 0 if it has not ended within 3,000 tokens.</p>
 </section><section class="sec"><div class="kicker">// § 12</div><h2 id="evaluation">Evaluation<a aria-hidden="true" class="anchor" href="#evaluation">#</a></h2>
 <div class="table-wrap"><table>
 <thead>
@@ -881,17 +852,17 @@ from 0 at 768 tokens to −1 at 1,024.</p>
 <tr>
 <td>Samples</td>
 <td>greedy plus 8 at temperature 1</td>
-<td>Greedy accuracy, pass@1–8 and avg@8 from one pass</td>
+<td>Greedy accuracy, pass@1–8 and avg@8 from one pass. Greedy decoding always takes the most likely token. The metric pass@k is the chance that at least one of k samples is right. The metric avg@8 is the mean accuracy over the 8 samples</td>
 </tr>
 <tr>
 <td><code>EVAL_PROMPTS</code></td>
 <td>200 or 5,000</td>
-<td>200 per set by a fixed hash order (all 180 of MultiArith), or every set in full</td>
+<td>200 problems per set in a fixed hash order (all 180 of MultiArith), or every set in full</td>
 </tr>
 <tr>
 <td>Time limit per evaluation</td>
 <td>10 / 15 / 15 min</td>
-<td>Before SFT, after SFT, after GSPO: the subset first, then whole sets that fit</td>
+<td>Before SFT, after SFT and after GSPO. Each runs the subset first, then the whole sets that fit</td>
 </tr>
 <tr>
 <td>In-run evaluation</td>
@@ -901,7 +872,7 @@ from 0 at 768 tokens to −1 at 1,024.</p>
 <tr>
 <td><code>lm_eval.sh</code></td>
 <td>12 batches of 512 × 4,096</td>
-<td>Hold-out perplexity, about the whole 26M-token hold-out once</td>
+<td>Hold-out perplexity, the exponential of the mean next-token loss, over about the whole 26M-token hold-out once</td>
 </tr>
 <tr>
 <td>Control run</td>
@@ -910,7 +881,7 @@ from 0 at 768 tokens to −1 at 1,024.</p>
 </tr>
 </tbody>
 </table></div>
-<p>The 4-bit models are refused by <code>eval.sh</code>: ModelOpt’s attention wrapper cannot run in Megatron’s dynamic inference engine.</p>
+<p>The script <code>eval.sh</code> refuses the 4-bit models, because the attention wrapper in ModelOpt (NVIDIA Model Optimizer) cannot run in Megatron’s dynamic inference engine. They are judged by the evaluation in <code>qat_4bit.sh</code> instead.</p>
 </section><section class="sec"><div class="kicker">// § 13</div><h2 id="serving">Serving<a aria-hidden="true" class="anchor" href="#serving">#</a></h2>
 <div class="table-wrap"><table>
 <thead>
@@ -929,12 +900,12 @@ from 0 at 768 tokens to −1 at 1,024.</p>
 <tr>
 <td><code>SERVE_TOKENS</code>, <code>--termination-id -1</code></td>
 <td>256, EOS off</td>
-<td>Every answer exactly 256 tokens, so runs compare</td>
+<td>The end-of-sequence (EOS) token is ignored, so every answer is exactly 256 tokens and runs compare directly</td>
 </tr>
 <tr>
 <td>Prompts</td>
 <td>512 GSM8K test questions</td>
-<td>A fixed prompt file</td>
+<td>A fixed prompt file, in the evaluation’s order</td>
 </tr>
 <tr>
 <td><code>SERVE_MODE=concurrent</code></td>
@@ -949,29 +920,26 @@ from 0 at 768 tokens to −1 at 1,024.</p>
 <tr>
 <td>Dynamic batching limits</td>
 <td>512 requests, 16,384 tokens, 20 GB buffer</td>
-<td>The engine’s admission limits</td>
+<td>The engine’s admission limits. As in RL, the code sizes the buffer in GiB</td>
 </tr>
 <tr>
 <td>CUDA graphs</td>
 <td>off</td>
-<td>Eager mode, as the RL rollouts ran</td>
+<td>Eager mode, launching each kernel on its own, as the RL rollouts ran</td>
 </tr>
 </tbody>
 </table></div>
-</section><section class="sec"><div class="kicker">// § 14</div><h2 id="distillation-and-4-bit-scripted-run-in-the-rehearsal-only">Distillation and 4-bit (scripted; run in the rehearsal only)<a aria-hidden="true" class="anchor" href="#distillation-and-4-bit-scripted-run-in-the-rehearsal-only">#</a></h2>
-<p><strong>Distillation</strong> (<code>distill.sh</code>) trains a 314M dense student (12 layers, hidden 1,024, FFN 4,096, 16 heads) from scratch for 400
-steps of 256 × 4,096 tokens, about 420M tokens, at a peak rate of 1e-3.
-The teacher arm’s loss, in ModelOpt’s form:</p>
+</section><section class="sec"><div class="kicker">// § 14</div><h2 id="distillation-and-4-bit-scripted-run-in-the-rehearsal-only">Distillation and 4-bit (scripted, run in the rehearsal only)<a aria-hidden="true" class="anchor" href="#distillation-and-4-bit-scripted-run-in-the-rehearsal-only">#</a></h2>
+<p><strong>Distillation</strong> (<code>distill.sh</code>) trains a small student model to match a larger teacher’s next-token distributions. The student is a 314M dense model (12 layers, hidden 1,024, FFN 4,096, 16 heads), trained from scratch. It trains in two arms, one with the teacher and one without, each for 400 steps of 256 × 4,096 tokens. That is about 420M tokens per arm, at a peak learning rate of 1e-3.</p>
+<p>The teacher arm’s loss, in ModelOpt’s form:</p>
 <div class="math-display">\[\mathcal{L}_{\text{KD}} = (1 - \alpha)\,\mathrm{CE} + \alpha\,\mathrm{KL}\left(p_{\text{teacher}} \,\|\, p_{\text{student}}\right) \tag{9}\]</div>
-<p>Here <span class="math-inline">\(\alpha = 0.5\)</span>, both terms are taken on the output logits at temperature 1, and the teacher is the pretrained MoE.
-Adam ignores a constant factor on the loss except through clipping, so this arm halves the clip threshold to 0.5.</p>
+<p>Here <span class="math-inline">\(\mathcal{L}_{\text{KD}}\)</span> is the student’s loss and <span class="math-inline">\(\mathrm{CE}\)</span> its cross-entropy on the data’s next tokens. The KL term compares the teacher’s next-token distribution, <span class="math-inline">\(p_{\text{teacher}}\)</span>, with the student’s, <span class="math-inline">\(p_{\text{student}}\)</span>. The weight is <span class="math-inline">\(\alpha = 0.5\)</span>, both terms are taken on the output logits at temperature 1, and the teacher is the pretrained MoE.</p>
 <p>In words: half next-token cross-entropy and half the divergence from the teacher’s next-token distribution.</p>
-<p><strong>4-bit</strong> (<code>qat_4bit.sh</code>) quantizes only the routed experts’ weights to INT4, one scale per block of 128 weights, with activations
-in bf16 (W4A16). That is 2,048 quantizers: 16 layers × 64 experts × 2.
-Quantization-aware distillation then trains the 4-bit model against the bf16 GSPO model with KL only, for one epoch of the SFT
-lines (35 steps).</p>
+<p>Adam’s update ignores a constant factor on the loss, except through gradient clipping. So this arm halves the clip threshold to 0.5, and in effect trains on CE + KL with the no-teacher arm’s clipping.</p>
+<p><strong>4-bit</strong> (<code>qat_4bit.sh</code>) quantizes only the routed experts’ weights to INT4, 4-bit integers with one scale per block of 128 weights. Activations stay in bf16, so the scheme is W4A16 (4-bit weights, 16-bit activations). This takes 2,048 quantizers, one per expert linear layer: 16 layers × 64 experts × 2.</p>
+<p><strong>Quantization-aware distillation (QAD)</strong> then trains the 4-bit model against the frozen bf16 GSPO model as teacher, with a KL loss only. Its forward pass rounds the expert weights to 4-bit values, and its straight-through backward pass treats the rounding as the identity. It runs for one epoch of the SFT lines (35 steps).</p>
 </section><section class="sec"><div class="kicker">// § 15</div><h2 id="the-control-runs-model-family">The control run’s model family<a aria-hidden="true" class="anchor" href="#the-control-runs-model-family">#</a></h2>
-<p><code>MODEL_FAMILY=qwen2p5_math_1p5b</code> swaps the model arrays and keeps the pipeline.</p>
+<p>Setting <code>MODEL_FAMILY=qwen2p5_math_1p5b</code> swaps in the model arrays of Qwen2.5-Math-1.5B, a dense model, and keeps the rest of the pipeline.</p>
 <div class="table-wrap"><table>
 <thead>
 <tr>
@@ -986,11 +954,11 @@ lines (35 steps).</p>
 </tr>
 <tr>
 <td>Positions and norms</td>
-<td>RoPE base 10,000; RMSNorm 1e-6; QKV bias on; tied embeddings</td>
+<td>RoPE base 10,000, RMSNorm 1e-6, QKV bias on, tied embeddings</td>
 </tr>
 <tr>
 <td>Parallelism</td>
-<td>One GPU; no expert, tensor or pipeline parallelism</td>
+<td>One GPU, with no expert, tensor or pipeline parallelism</td>
 </tr>
 <tr>
 <td>MoE, router, recomputation</td>
@@ -1002,17 +970,17 @@ lines (35 steps).</p>
 </tr>
 <tr>
 <td>Vocabulary</td>
-<td>151,665 tokens, padded to 151,680</td>
+<td>151,665 tokens, padded to 151,680, a multiple of 128</td>
 </tr>
 </tbody>
 </table></div>
 </section><section class="sec"><div class="kicker">// § 16</div><h2 id="guards-in-check-flagspy">Guards in <code>check_flags.py</code><a aria-hidden="true" class="anchor" href="#guards-in-check-flagspy">#</a></h2>
-<p><code>check_flags.py</code> refuses, before launch:</p>
+<p>Before any launch, <code>check_flags.py</code> refuses:</p>
 <ul>
-<li>a load without <code>--exit-on-missing-checkpoint</code>;</li>
-<li>a GSPO launch with micro-batch above 1;</li>
-<li>an RL restart with <code>--finetune</code>, which would start over;</li>
-<li>an expert-parallel RL launch without the expert padding flag.</li>
+<li><strong>A load without <code>--exit-on-missing-checkpoint</code></strong>, which would run on random weights after a wrong path.</li>
+<li><strong>A GSPO launch with micro-batch above 1.</strong> Megatron’s RL forward pass holds one row, and micro-batch 2 stops with an error.</li>
+<li><strong>An RL restart with <code>--finetune</code></strong>, which would start the run over from iteration 0.</li>
+<li><strong>An expert-parallel RL launch without the expert padding flag</strong>, under the conditions where Megatron requires it.</li>
 </ul>
 </section>
     </article>

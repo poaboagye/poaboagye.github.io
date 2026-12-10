@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>All results · Prince Osei Aboagye</title>
-<meta name="description" content="The complete results list: the laptop studies, the data, the one-GPU rehearsal, the 8×H100 main run and the control run. Each row gives the numbers, how much noise they carry, and where the full story is told.">
+<meta name="description" content="All my results in one list: the laptop studies, the data, the one-GPU rehearsal, the 8×H100 main run and the control run. Each row gives the numbers, how much noise they carry and the post with the full story.">
 <meta name="author" content="Prince Osei Aboagye">
 <meta property="og:type" content="website">
 <meta property="og:title" content="All results">
-<meta property="og:description" content="The complete results list: the laptop studies, the data, the one-GPU rehearsal, the 8×H100 main run and the control run. Each row gives the numbers, how much noise they carry, and where the full story is told.">
+<meta property="og:description" content="All my results in one list: the laptop studies, the data, the one-GPU rehearsal, the 8×H100 main run and the control run. Each row gives the numbers, how much noise they carry and the post with the full story.">
 <meta property="og:url" content="https://poaboagye.github.io/reference/results/">
 <meta name="twitter:card" content="summary">
 <link rel="alternate" type="application/rss+xml" title="Prince Osei Aboagye" href="/feed.xml">
@@ -50,23 +50,58 @@ document.documentElement.setAttribute('data-theme',t)})();
     <article class="article doc-article">
       <div class="post-kicker"><span class="sq" aria-hidden="true"></span>Reference</div>
       <h1 class="doc-title">All results</h1>
-      <p class="doc-sum">The complete results list: the laptop studies, the data, the one-GPU rehearsal, the 8×H100 main run and the control run. Each row gives the numbers, how much noise they carry, and where the full story is told.</p>
+      <p class="doc-sum">All my results in one list: the laptop studies, the data, the one-GPU rehearsal, the 8×H100 main run and the control run. Each row gives the numbers, how much noise they carry and the post with the full story.</p>
       <nav class="onpage" aria-label="On this page"><span class="toc-label">On this page</span>
         <a href="#stage-1-the-laptop-minimind-64m-dense-rtx-3060-with-6-gb">Stage 1: the laptop (MiniMind 64M dense, RTX 3060 with 6 GB)</a><a href="#stage-2-the-data">Stage 2: the data</a><a href="#stage-3-the-rehearsal-one-h100-shrunk-models">Stage 3: the rehearsal (one H100, shrunk models)</a><a href="#stage-4-the-main-run-8h100-the-full-model">Stage 4: the main run (8×H100, the full model)</a><a href="#stage-5-the-control-run-one-h100-qwen25-math-15b">Stage 5: the control run (one H100, Qwen2.5-Math-1.5B)</a><a href="#what-these-results-do-not-show">What these results do not show</a></nav>
-      <section class="sec intro"><p>This page lists every result I measured, in five stages. Each row gives the numbers, a <strong>yardstick</strong> (what the noise is, or what the
-result rests on) and the series post that tells the full story. The source of every row is my lab notebook.</p>
+      <section class="sec intro"><p>This page lists every result I measured, in five stages. Each row gives the numbers, a <strong>yardstick</strong> and the series post with the
+full story. The yardstick says how big the noise is, or what the result rests on. Every row comes from my lab notebook.</p>
 <p><strong>How to read the rows.</strong></p>
 <ul>
-<li>On 2026-11-24 I audited the whole notebook and corrected rows that claimed more than the data showed. Where a row carries such a
-correction, the corrected value is shown and the row is marked <em>(audited)</em>.</li>
-<li>“Points” means percentage points. “[a, b]” is a 95% interval. The tests behind the p-values and intervals are explained in the
-<a href="/reference/statistics-primer/">statistics primer</a>.</li>
-<li>One seed means one training run. A bootstrap over problems covers evaluation noise only, not retraining.</li>
-<li>The <a href="/reference/metrics-glossary/">metrics glossary</a> defines every metric named here.</li>
+<li><strong>Audit marks.</strong> On 2026-11-24 I audited the whole notebook and corrected rows that claimed more than the data showed. A corrected
+row shows the corrected value and is marked <em>(audited)</em>.</li>
+<li><strong>Points and intervals.</strong> “Points” means percentage points, and “[a, b]” is a 95% interval. A t value is an estimate divided by
+its standard error (SE).</li>
+<li><strong>Seeds and the bootstrap.</strong> One seed means one training run. A bootstrap over problems resamples the test problems with
+replacement, so it covers evaluation noise only. The noise of retraining is outside it.</li>
+<li><strong>Tests.</strong> McNemar’s test compares two models on the same problems, using only those where exactly one of them is right. Welch’s
+t-test compares two means without assuming equal variances. A sign-flip test gets its p-value by flipping the sign of each
+per-problem difference at random.</li>
+<li><strong>Primer and glossary.</strong> The <a href="/reference/statistics-primer/">statistics primer</a> explains the tests behind the p-values and
+intervals. The <a href="/reference/metrics-glossary/">metrics glossary</a> defines every metric named here.</li>
+</ul>
+<p><strong>Terms used in the rows.</strong></p>
+<ul>
+<li><strong>Models.</strong> A dense model uses every weight for every token. A mixture of experts (MoE) sends each token to a few of its many
+expert sub-networks, chosen by a router. MaxVio measures how far the busiest expert’s load exceeds an even share, as a multiple
+of that share.</li>
+<li><strong>Number formats.</strong> The fp32 format is 32-bit floating point. The 16-bit bf16 keeps fp32’s 8 exponent bits with only 7 fraction
+bits, while fp16 has 5 exponent and 10 fraction bits. So bf16 has fp32’s range at much lower precision.</li>
+<li><strong>Nats and perplexity.</strong> A nat is a log-probability unit with base <span class="math-inline">\(e\)</span>, and a value in nats/token is a mean over tokens.
+Perplexity is <span class="math-inline">\(e\)</span> raised to the mean cross-entropy (CE) loss in nats/token.</li>
+<li><strong>GSPO.</strong> GSPO (Group Sequence Policy Optimization) is the reinforcement-learning (RL) method I used, and the policy is the model
+it trains. Each rollout samples a group of answers per problem, and a mixed group has both right and wrong answers. An answer’s
+advantage is its reward minus the group’s mean, divided by the group’s standard deviation.</li>
+<li><strong>Ratio and window.</strong> GSPO’s ratio for an answer is the geometric mean, over its tokens, of the current policy’s probability
+divided by the old policy’s. The old policy is the weights that sampled the answer, rescored by the trainer before any update. Its window is the clip range on that ratio, 3e-4 below 1 and 4e-4 above by default.</li>
+<li><strong>On-policy sampling.</strong> Training is on-policy when it learns from answers sampled from the current policy itself, at
+temperature 1 with no top-k or top-p truncation. Any other temperature, or top-k or top-p truncation, which keeps only the most
+likely tokens, makes it off-policy. The sampler–learner gap is the difference between the sampler’s and the trainer’s
+log-probability of the same token.</li>
+<li><strong>KL and K3.</strong> KL, the Kullback–Leibler divergence, measures how far one token distribution is from another. In most rows it
+compares the trained policy with its starting model. K3 estimates it per token as <span class="math-inline">\(r - 1 - \log r\)</span>, with <span class="math-inline">\(r\)</span> the second model’s
+probability of a sampled token over the sampling model’s.</li>
+<li><strong>Accuracy.</strong> Greedy accuracy scores one answer per problem, decoded by always taking the most likely token. With 8 samples per
+problem, pass@8 is the share of problems solved at least once. The metric avg@8 is the share of the 8 samples that are right,
+averaged over problems.</li>
+<li><strong>Reach and sharpening.</strong> Reach is the share of problems solved by any of the 8 samples or the greedy answer. RL sharpens a model
+when avg@8 rises on problems already within reach.</li>
+<li><strong>Distillation.</strong> Knowledge distillation (KD) trains a student model to match a teacher model’s next-token distributions. A CE
+student trains on the text alone, with the plain CE loss.</li>
 </ul>
 </section><section class="sec"><div class="kicker">// § 01</div><h2 id="stage-1-the-laptop-minimind-64m-dense-rtx-3060-with-6-gb">Stage 1: the laptop (MiniMind 64M dense, RTX 3060 with 6 GB)<a aria-hidden="true" class="anchor" href="#stage-1-the-laptop-minimind-64m-dense-rtx-3060-with-6-gb">#</a></h2>
-<p>These runs used MiniMind’s 64M dense model on a laptop RTX 3060 (6 GB).
-They de-risked the H100 run: the numerics, the GSPO trainer and the memory limits. Their numbers say nothing about the 6.86B model.</p>
+<p>These runs used MiniMind’s 64M dense model on a laptop RTX 3060 with 6 GB.
+They de-risked the H100 run by testing the numerics, the GSPO trainer and the memory limits. Their numbers say nothing about the
+6.86B model.</p>
 <h3 id="numerics-batch-effects-and-the-sampler">Numerics, batch effects and the sampler<a aria-hidden="true" class="anchor" href="#numerics-batch-effects-and-the-sampler">#</a></h3>
 <div class="table-wrap"><table>
 <thead>
@@ -79,56 +114,56 @@ They de-risked the H100 run: the numerics, the GSPO trainer and the memory limit
 </thead>
 <tbody>
 <tr>
-<td>The batch-composition bug: the same weights scored the same answers differently in two batch layouts</td>
-<td>The same 8 answers, scored as their own batch and inside a 32-row batch: 0.028 nats/token on average (max 0.312); 7 of 8 sequences outside a ±4e-4 window. <em>(audited: the mask also covered positions after each answer’s end; the output was not saved)</em></td>
+<td>The batch-composition bug, where the same weights scored the same answers differently in two batch layouts</td>
+<td>The same 8 answers, scored as their own batch and inside a 32-row batch, differed by 0.028 nats/token on average (max 0.312). Of the 8 sequences, 7 fell outside a ±4e-4 window. <em>(audited: the mask also covered positions after each answer’s end, and the output was not saved)</em></td>
 <td>One diagnostic on one group</td>
 <td><a href="/blog/05-numerics-and-reproducibility/">Part 5</a></td>
 </tr>
 <tr>
-<td>The fix: score the old, new and reference models in identical mini-batches</td>
-<td>First mini-batch ratio exactly 1 and KL exactly 0. In the 3 steps that had later mini-batches, those clipped 70%, 81% and 0% of their tokens. <em>(audited: 26 of the 29 updating steps had one mini-batch)</em></td>
+<td>Scoring the old, new and reference models in identical mini-batches fixed the bug</td>
+<td>The first mini-batch had a ratio of exactly 1 and a KL of exactly 0. In the 3 steps that had later mini-batches, those clipped 70%, 81% and 0% of their tokens. <em>(audited: 26 of the 29 updating steps had one mini-batch)</em></td>
 <td>Exact invariant</td>
 <td><a href="/blog/05-numerics-and-reproducibility/">Part 5</a></td>
 </tr>
 <tr>
 <td>An fp16 checkpoint run in bf16</td>
-<td>13.04% of the 63,912,192 parameters sit on bf16 ties; one update at LR 1e-7 flips 6.52% of bf16 values. <em>(audited: 13.016% counted the tied embedding twice; the “predictions” were written after the measurement)</em></td>
+<td>13.04% of the 63,912,192 parameters sit on bf16 ties, exactly halfway between two bf16 values. One update at learning rate (LR) 1e-7 flips 6.52% of bf16 values. <em>(audited: 13.016% counted the tied embedding twice, and the “predictions” were written after the measurement)</em></td>
 <td>One checkpoint, one update</td>
 <td><a href="/blog/05-numerics-and-reproducibility/">Part 5</a></td>
 </tr>
 <tr>
 <td>Learning-rate scaling test, one update at 1e-6 vs 1e-7</td>
-<td>The fp32 weight change scales 10.3×; the bf16 change does not scale: rounding, not learning</td>
+<td>The fp32 weight change scales 10.3×. The bf16 change does not scale with the rate, so it comes from rounding</td>
 <td>One update per rate</td>
 <td><a href="/blog/05-numerics-and-reproducibility/">Part 5</a></td>
 </tr>
 <tr>
-<td>Adam’s first update is sign descent</td>
+<td>Adam’s first update is sign descent (each weight moves by about the learning rate, against its gradient’s sign)</td>
 <td>About 90–91% of weights moved by the learning rate, within ±1% <em>(audited wording)</em></td>
 <td>One update</td>
 <td><a href="/blog/05-numerics-and-reproducibility/">Part 5</a></td>
 </tr>
 <tr>
-<td>The K3 KL is a tail statistic</td>
-<td>On the 824 trained tokens, the top 1% of tokens hold 77% (fp32) and 100% (bf16) of the mean; on the 2,747 untrained tokens of the same rollout, 35–36% and 63–66% <em>(audited)</em></td>
+<td>The K3 KL is a tail statistic, with a large share of its mean in a few tokens</td>
+<td>On the 824 trained tokens, the top 1% of tokens hold 77% (fp32) and 100% (bf16) of the mean. On the 2,747 untrained tokens of the same rollout, they hold 35–36% and 63–66% <em>(audited)</em></td>
 <td>One rollout</td>
 <td><a href="/blog/09-rl-grpo-gspo/">Part 9</a></td>
 </tr>
 <tr>
 <td>The same-weights re-scoring gap</td>
-<td>bf16: 0.064–0.189 nats/token (20-step means; per step 0.021–0.261). fp32: mean 2.32e-6 (max 3.33e-6). <em>(audited: two forward passes over finished answers in different batch layouts, not the sampler’s own log-probs)</em></td>
+<td>bf16: 0.064–0.189 nats/token (20-step means, per step 0.021–0.261). fp32: mean 2.32e-6 (max 3.33e-6). <em>(audited: both sides are forward passes over finished answers in different batch layouts. The sampler’s own log-probs were never measured.)</em></td>
 <td>20-step means</td>
 <td><a href="/blog/05-numerics-and-reproducibility/">Part 5</a></td>
 </tr>
 <tr>
 <td>Speed of the fp32 sampler</td>
-<td>Run means 2.69 vs 2.10 s per step (1.28×), not isolated: the two runs generated different lengths, and at similar lengths no slowdown shows <em>(audited)</em></td>
+<td>Run means 2.69 vs 2.10 s per step (1.28×). The effect is not isolated, because the two runs generated different lengths. At similar lengths no slowdown shows <em>(audited)</em></td>
 <td>Two runs</td>
 <td><a href="/blog/05-numerics-and-reproducibility/">Part 5</a></td>
 </tr>
 <tr>
 <td>Later mini-batches after one update</td>
-<td>Leaving out the first mini-batch: up to +1.04% (fp32 sampler, step 17) and +15.5% (bf16 sampler, step 1, the first Adam update; ±0.3% at step 56). GSPO’s window is −0.03% / +0.04%. <em>(audited: the sampler’s effect is not isolated)</em></td>
+<td>Leaving out the first mini-batch: up to +1.04% (fp32 sampler, step 17) and +15.5% (bf16 sampler, step 1, the first Adam update). The bf16 sampler was within ±0.3% at step 56. GSPO’s window is −0.03% / +0.04%. <em>(audited: the sampler’s effect is not isolated)</em></td>
 <td>Per-step maxima</td>
 <td><a href="/blog/05-numerics-and-reproducibility/">Part 5</a></td>
 </tr>
@@ -145,7 +180,7 @@ They de-risked the H100 run: the numerics, the GSPO trainer and the memory limit
 <td><a href="/blog/05-numerics-and-reproducibility/">Part 5</a></td>
 </tr>
 <tr>
-<td>Logging is neutral; training is not guaranteed deterministic</td>
+<td>Logging is neutral, but training is not guaranteed deterministic</td>
 <td>With every new metric on, 180 of 180 steps were bit-identical to Run 2. Three default-mode runs agreed for 40 steps, then differed inside one update. Deterministic mode took 1.20× as long per step on identical rollouts (generation 1.23×, update 1.04×). <em>(audited)</em></td>
 <td>Three default runs, two deterministic runs</td>
 <td><a href="/blog/05-numerics-and-reproducibility/">Part 5</a></td>
@@ -158,7 +193,7 @@ They de-risked the H100 run: the numerics, the GSPO trainer and the memory limit
 </tr>
 <tr>
 <td>Evaluation with a fixed seed</td>
-<td>Two step-0 evaluations identical on every problem. <em>(audited: the check after the state restore could not fail; turning evaluation on removes 200 problems from the training pool)</em></td>
+<td>Two step-0 evaluations identical on every problem. <em>(audited: the check after the state restore could not fail, and turning evaluation on removes 200 problems from the training pool)</em></td>
 <td>Exact</td>
 <td><a href="/blog/13-evaluation/">Part 13</a></td>
 </tr>
@@ -170,25 +205,25 @@ They de-risked the H100 run: the numerics, the GSPO trainer and the memory limit
 </tr>
 <tr>
 <td>On-policy sampling leaves a negligible sampler–learner mismatch</td>
-<td>Temperature 1, no truncation, fp32: mean absolute log-prob difference 4.5e-6 per token (worst 5.6e-5); KL (k3) 2.7e-11; the largest answer-level log-ratio 4.5e-6, about 70× inside GSPO’s 3e-4 window</td>
+<td>Temperature 1, no truncation, fp32: mean absolute log-prob difference 4.5e-6 per token (worst 5.6e-5) and KL (k3) 2.7e-11. The largest answer-level log-ratio was 4.5e-6, about 70× inside GSPO’s 3e-4 window</td>
 <td>One batch of 128 answers</td>
 <td><a href="/blog/05-numerics-and-reproducibility/">Part 5</a></td>
 </tr>
 <tr>
 <td>The old sampler made every earlier GSPO run off-policy</td>
-<td>Temperature 0.8, top-k 50, top-p 0.85: 0.121 nats/token on average (worst token 0.97); all 128 answers outside GSPO’s window; mean answer log-ratio −0.145, about 480× the window</td>
+<td>Temperature 0.8, top-k 50, top-p 0.85: 0.121 nats/token on average (worst token 0.97). All 128 answers fell outside GSPO’s window, with a mean answer log-ratio of −0.145, about 480× the window</td>
 <td>One batch of 128 answers</td>
 <td><a href="/blog/05-numerics-and-reproducibility/">Part 5</a></td>
 </tr>
 <tr>
-<td>fp32 generation takes 1.65× as long as bf16</td>
-<td>9.25 s vs 5.60 s per 128-answer batch at 256 tokens. Kept fp32, because bf16 adds a 0.02–0.26 nats/token gap</td>
+<td>Generation in fp32 takes 1.65× as long as in bf16</td>
+<td>9.25 s vs 5.60 s per 128-answer batch at 256 tokens. I kept fp32, because bf16 adds a 0.02–0.26 nats/token gap</td>
 <td>One batch each</td>
 <td><a href="/blog/05-numerics-and-reproducibility/">Part 5</a></td>
 </tr>
 <tr>
 <td>On-policy sampling stays exact over 1,200 training steps</td>
-<td>Off-policy gap exactly 0 in every step; sampler–learner mean absolute log-prob difference at most 5.9e-6 per token; no answer outside GSPO’s window</td>
+<td>Off-policy gap exactly 0 in every step. The sampler–learner mean absolute log-prob difference was at most 5.9e-6 per token, and no answer fell outside GSPO’s window</td>
 <td>1,200 steps</td>
 <td><a href="/blog/05-numerics-and-reproducibility/">Part 5</a></td>
 </tr>
@@ -219,13 +254,13 @@ They de-risked the H100 run: the numerics, the GSPO trainer and the memory limit
 </tr>
 <tr>
 <td>Generation’s share of step time</td>
-<td>91–93% (synchronous, colocated loop)</td>
+<td>91–93% (a synchronous, colocated loop, where generation and training take turns on one GPU)</td>
 <td>60 steps per rate</td>
 <td><a href="/blog/10-rl-system/">Part 10</a></td>
 </tr>
 <tr>
 <td>Drift against the learning rate on fixed inputs</td>
-<td>First update: K3 9.0× and 100× for 3× and 10× the rate (theory, LR²: 9× and 100×); after 80 updates 7.1× and 32×</td>
+<td>First update: K3 9.0× and 100× for 3× and 10× the rate (theory, LR²: 9× and 100×). After 80 updates, 7.1× and 32×</td>
 <td>One run per rate</td>
 <td><a href="/blog/09-rl-grpo-gspo/">Part 9</a></td>
 </tr>
@@ -237,38 +272,38 @@ They de-risked the H100 run: the numerics, the GSPO trainer and the memory limit
 </tr>
 <tr>
 <td>Clipping by staleness k (updates since the rollout)</td>
-<td>Within the same steps: 3e-7: 13% / 55% / 49% at k = 1 / 2 / 3 (6 steps); 1e-6: 36% / 47% / 53% (12 steps); 1e-7: 10% / 23% / 18% (k = 3 from one step). <em>(audited)</em></td>
+<td>Within the same steps, 3e-7: 13% / 55% / 49% at k = 1 / 2 / 3 (6 steps). 1e-6: 36% / 47% / 53% (12 steps). 1e-7: 10% / 23% / 18% (k = 3 from one step). <em>(audited)</em></td>
 <td>1–12 steps per value</td>
 <td><a href="/blog/10-rl-system/">Part 10</a></td>
 </tr>
 <tr>
 <td>Gradient clipping at 1.0</td>
-<td>Median pre-clip norm 13–18; clipped on 97–100% of updates</td>
+<td>Median gradient norm before clipping 13–18, clipped on 97–100% of updates</td>
 <td>Per-run medians</td>
 <td><a href="/blog/09-rl-grpo-gspo/">Part 9</a></td>
 </tr>
 <tr>
 <td>The reward gain was mostly the length penalty</td>
-<td>At 1e-6: +0.112 = +0.027 from solving + 0.085 from length; of the 0.085, about 0.075 from fewer truncated answers (11% → 3%) and 0.010 from the 193–255-token soft band <em>(audited)</em></td>
+<td>At 1e-6: +0.112 = +0.027 from solving + 0.085 from length. Of the 0.085, about 0.075 came from fewer truncated answers (11% → 3%) and 0.010 from the 193–255-token soft-penalty band <em>(audited)</em></td>
 <td>One run</td>
 <td><a href="/blog/08-rewards-and-graders/">Part 8</a></td>
 </tr>
 <tr>
 <td>Generation is set by the longest answer</td>
-<td>About 9.25 s per step at every rate, with the laptop GPU at its 60 W cap (SM clock about 1.18 of 2.1 GHz). In Run 3, steps without a capped answer took 3.0 s (longest answer 114 tokens) to 9.1 s (254 tokens). <em>(audited)</em></td>
+<td>About 9.25 s per step at every rate, with the laptop GPU at its 60 W cap (streaming-multiprocessor clock about 1.18 of 2.1 GHz). In Run 3, steps without a capped answer took 3.0 s (longest answer 114 tokens) to 9.1 s (254 tokens). <em>(audited)</em></td>
 <td>Per-step times</td>
 <td><a href="/blog/10-rl-system/">Part 10</a></td>
 </tr>
 <tr>
 <td>Run 3, a held-out test fixed in advance (1e-6, 300 steps)</td>
-<td><strong>No learning claim</strong>: the collapse rule (median answer under 20 tokens) fired at step 18, before the first evaluation after step 0. Direct answers are 6–12 tokens, so the verdict stands. <em>(audited)</em></td>
+<td><strong>No learning claim.</strong> The collapse rule (median answer under 20 tokens) fired at step 18, before the first evaluation after step 0. Direct answers are 6–12 tokens, so the verdict stands. <em>(audited)</em></td>
 <td>Rule fixed before the run</td>
 <td><a href="/blog/09-rl-grpo-gspo/">Part 9</a></td>
 </tr>
 <tr>
 <td>Run 3’s held-out accuracy, exploratory</td>
 <td>0.81% → 3.81% at step 300: +3.0 points, bootstrap 95% [+1.375, +4.875] with 10,000 resamples <em>(audited)</em>. “57 + 10” went from 1 to 7 of 8 correct by step 50, and was 5 of 8 at step 300</td>
-<td>Bootstrap over problems; one seed</td>
+<td>Bootstrap over problems, one seed</td>
 <td><a href="/blog/09-rl-grpo-gspo/">Part 9</a></td>
 </tr>
 <tr>
@@ -278,39 +313,39 @@ They de-risked the H100 run: the numerics, the GSPO trainer and the memory limit
 <td><a href="/blog/09-rl-grpo-gspo/">Part 9</a></td>
 </tr>
 <tr>
-<td>The KL penalty at β = 0.01</td>
-<td>Run 3: per-token KL levels off near 0.3 (highest 10-step mean 0.486); fixed-probe K3 still rising at 640 updates (0.238). Run 3b: 0.209 → 0.479 (highest 10-step mean 0.598). <em>(audited)</em></td>
+<td>The KL penalty, with weight β = 0.01</td>
+<td>Run 3: per-token KL levels off near 0.3 (highest 10-step mean 0.486), while K3 on fixed probe inputs was still rising at 640 updates (0.238). Run 3b: 0.209 → 0.479 (highest 10-step mean 0.598). <em>(audited)</em></td>
 <td>Two runs</td>
 <td><a href="/blog/09-rl-grpo-gspo/">Part 9</a></td>
 </tr>
 <tr>
 <td>Generation waits for the longest answer</td>
-<td>89% of step time over steps 21–120, where the median answer was 10 tokens; 77 of those 100 steps had an answer at the 256-token cap</td>
+<td>89% of step time over steps 21–120, where the median answer was 10 tokens. Of those 100 steps, 77 had an answer at the 256-token cap</td>
 <td>100 steps</td>
 <td><a href="/blog/10-rl-system/">Part 10</a></td>
 </tr>
 <tr>
 <td>Run 3’s gain is new right numbers, exploratory</td>
-<td>Format share −0.37 [−1.00, +0.03]; the right number written anywhere 2.8% → 7.0% against correct 0.8% → 3.8%. At step 50 the format share was 0.29 [0.08, 0.58]. <em>(audited)</em></td>
+<td>Format share (the part of the gain that is a right number already written, now written last) −0.37 [−1.00, +0.03]. The right number written anywhere went 2.8% → 7.0%, against correct 0.8% → 3.8%. At step 50 the format share was 0.29 [0.08, 0.58]. <em>(audited)</em></td>
 <td>Bootstrap over problems</td>
 <td><a href="/blog/09-rl-grpo-gspo/">Part 9</a></td>
 </tr>
 <tr>
 <td>The short phase was bare equations</td>
-<td>Step 50: median 9 tokens; “a + b = c” and “a − b = c” are 41% of answers; no empty answers; 1% at the cap. <em>(audited: one snapshot, from a replay that diverged after step 40)</em></td>
+<td>Step 50: median 9 tokens, with “a + b = c” and “a − b = c” making up 41% of answers. No answer was empty, and 1% hit the cap. <em>(audited: one snapshot, from a replay that diverged after step 40)</em></td>
 <td>One snapshot</td>
 <td><a href="/blog/09-rl-grpo-gspo/">Part 9</a></td>
 </tr>
 <tr>
 <td>What drove the shortening is untested</td>
-<td>Weighted by mixed groups, wrong answers were 6.7 tokens longer than correct ones in steps 1–10; the sign is not determined <em>(audited)</em></td>
+<td>Weighted by mixed groups, wrong answers were 6.7 tokens longer than correct ones in steps 1–10. The sign is not determined <em>(audited)</em></td>
 <td>Noisy step values</td>
 <td><a href="/blog/09-rl-grpo-gspo/">Part 9</a></td>
 </tr>
 <tr>
 <td>Run 3b: GSPO raised final-answer accuracy (test fixed in advance, passed)</td>
 <td>13 → 83 correct of 1,600 (0.81% → 5.19%): <strong>+4.37 points, bootstrap 95% [+2.44, +6.50]</strong>. The grader reads only the final number, and the whole gain is on one-operation problems. <em>(audited, then corrected after an external review)</em></td>
-<td>One seed; the bootstrap covers evaluation noise only; old tempered sampler</td>
+<td>One seed. The bootstrap covers evaluation noise only, and the sampler was the old tempered one</td>
 <td><a href="/blog/09-rl-grpo-gspo/">Part 9</a></td>
 </tr>
 <tr>
@@ -327,7 +362,7 @@ They de-risked the H100 run: the numerics, the GSPO trainer and the memory limit
 </tr>
 <tr>
 <td>Run 3b: no collapse into identical texts, but answers converged, mostly onto wrong ones</td>
-<td>Entropy proxy 0.57 → 0.80; distinct final numbers per group 6.3 → 4.2 of 8, while distinct texts stay near 7.5. On the 160 never-solved problems, distinct final numbers 6.95 → 4.93, and problems where one wrong number fills at least 4 of 8 answers 7 → 65. <em>(audited)</em></td>
+<td>Entropy proxy 0.57 → 0.80. Distinct final numbers per group went 6.3 → 4.2 of 8, while distinct texts stayed near 7.5. On the 160 never-solved problems, distinct final numbers went 6.95 → 4.93. Problems where one wrong number fills at least 4 of 8 answers went 7 → 65. <em>(audited)</em></td>
 <td>One run</td>
 <td><a href="/blog/09-rl-grpo-gspo/">Part 9</a></td>
 </tr>
@@ -352,18 +387,18 @@ They de-risked the H100 run: the numerics, the GSPO trainer and the memory limit
 </tr>
 <tr>
 <td><strong>On-policy GSPO raised held-out final-answer accuracy in 3 of 3 seeds</strong> (test fixed in advance, passed)</td>
-<td>1e-7, 300 steps: 13 → 94 / 94 / 87 correct of 1,600 (0.81% → 5.9% / 5.9% / 5.4%): <strong>+5.06 [+3.19, +7.19], +5.06 [+3.06, +7.31], +4.62 [+2.75, +6.75] points</strong>; mean +4.92</td>
-<td>3 training seeds; bootstrap over problems; shared held-out set</td>
+<td>1e-7, 300 steps: 13 → 94 / 94 / 87 correct of 1,600 (0.81% → 5.9% / 5.9% / 5.4%): <strong>+5.06 [+3.19, +7.19], +5.06 [+3.06, +7.31], +4.62 [+2.75, +6.75] points</strong>, mean +4.92</td>
+<td>3 training seeds, a bootstrap over problems and a shared held-out set</td>
 <td><a href="/blog/09-rl-grpo-gspo/">Part 9</a></td>
 </tr>
 <tr>
 <td>Which problem types moved</td>
-<td>a × b +12.8 to +16.4 points; a + b +3.4 to +5.7; a − b +1.8 to +3.4; a + b − c +0.7 to +1.0</td>
+<td>a × b +12.8 to +16.4 points, a + b +3.4 to +5.7, a − b +1.8 to +3.4 and a + b − c +0.7 to +1.0</td>
 <td>Intervals not corrected for multiple comparisons</td>
 <td><a href="/blog/09-rl-grpo-gspo/">Part 9</a></td>
 </tr>
 <tr>
-<td>The gain is in the policy, not only in the evaluation sampler</td>
+<td>The gain also shows at temperature 1, so the policy itself improved</td>
 <td>At temperature 1 without truncation: +2.6 / +3.2 / +2.4 points, every interval above 0</td>
 <td>3 seeds</td>
 <td><a href="/blog/09-rl-grpo-gspo/">Part 9</a></td>
@@ -376,7 +411,7 @@ They de-risked the H100 run: the numerics, the GSPO trainer and the memory limit
 </tr>
 <tr>
 <td>A rate chosen on 60 steps does not bound a 300-step run</td>
-<td>The 10-step KL stayed under 0.1 until steps 129 / 149 / 188, then reached 0.30–0.40; the median answer fell under 20 tokens in 2 of 3 seeds</td>
+<td>The 10-step KL stayed under 0.1 until steps 129 / 149 / 188, then reached 0.30–0.40. The median answer fell under 20 tokens in 2 of 3 seeds</td>
 <td>3 seeds</td>
 <td><a href="/blog/09-rl-grpo-gspo/">Part 9</a></td>
 </tr>
@@ -388,20 +423,20 @@ They de-risked the H100 run: the numerics, the GSPO trainer and the memory limit
 </tr>
 <tr>
 <td>Generation waits for the longest answer, again</td>
-<td>Steps 271–300: the mean answer was 45–51 tokens, but 25–30 of the 30 steps had an answer at the 256 cap; rollouts took 8.9–9.2 s; generated tokens per second fell from about 1,500 to about 650</td>
+<td>Steps 271–300: the mean answer was 45–51 tokens, but 25–30 of the 30 steps had an answer at the 256 cap. Rollouts took 8.9–9.2 s, and generated tokens per second fell from about 1,500 to about 650</td>
 <td>30 steps</td>
 <td><a href="/blog/10-rl-system/">Part 10</a></td>
 </tr>
 <tr>
 <td>Training memory grows with the groups that carry signal</td>
-<td>8 answers per mini-batch: 3,082 MiB allocated (median step); 16 answers: about 4,790 MiB; 24 would exceed the 6 GB card</td>
+<td>8 answers per mini-batch: 3,082 MiB allocated (median step). 16 answers: about 4,790 MiB. 24 would exceed the 6 GB card</td>
 <td>Median steps</td>
 <td><a href="/blog/10-rl-system/">Part 10</a></td>
 </tr>
 <tr>
-<td><strong>No transfer claim</strong>: with a × b withheld from training, a × b moved only a little (the claim needed 3 of 3 seeds)</td>
+<td><strong>No transfer claim.</strong> With a × b withheld from training, a × b moved only a little (the claim needed 3 of 3 seeds)</td>
 <td>5 → 13 / 14 / 11 correct of 312: <strong>+2.56 [+0.32, +5.13], +2.88 [−0.64, +7.69], +1.92 [0.00, +4.49] points</strong>, above 0 in 1 of 3 seeds</td>
-<td>3 seeds; test fixed in advance</td>
+<td>3 seeds, test fixed in advance</td>
 <td><a href="/blog/09-rl-grpo-gspo/">Part 9</a></td>
 </tr>
 <tr>
@@ -412,7 +447,7 @@ They de-risked the H100 run: the numerics, the GSPO trainer and the memory limit
 </tr>
 <tr>
 <td>The withheld type got shorter answers but kept its wording</td>
-<td>279–290 of 312 a × b answers still say “times”; the right product appears in 3.5–4.5% of them (with a × b trained: 15.7–17.9%)</td>
+<td>279–290 of 312 a × b answers still say “times”. The right product appears in 3.5–4.5% of them (with a × b trained: 15.7–17.9%)</td>
 <td>Exploratory</td>
 <td><a href="/blog/09-rl-grpo-gspo/">Part 9</a></td>
 </tr>
@@ -431,30 +466,30 @@ They de-risked the H100 run: the numerics, the GSPO trainer and the memory limit
 <tbody>
 <tr>
 <td>A 198M MoE against the 64M dense model on short slices</td>
-<td>The MoE is behind on held-out text. Pretraining: 5.4218 vs 5.3432 nats/token (+0.0758 [+0.0699, +0.0817]). SFT: 3.6894 vs 3.6093 (+0.0808 [+0.0750, +0.0864])</td>
-<td>One run each; the intervals cover the choice of test text only</td>
+<td>The MoE is behind on held-out text. Pretraining: 5.4218 vs 5.3432 nats/token (+0.0758 [+0.0699, +0.0817]). Supervised fine-tuning (SFT): 3.6894 vs 3.6093 (+0.0808 [+0.0750, +0.0864])</td>
+<td>One run each. The intervals cover the choice of test text only. Each gap averages the per-text differences, while the losses average over tokens</td>
 <td><a href="/blog/06-pretraining/">Part 6</a></td>
 </tr>
 <tr>
 <td>Distillation with MiniMind’s defaults made a student worse</td>
-<td>Held-out CE: MoE teacher 2.978, dense teacher 2.978, no teacher 2.940 (means). The MoE-teacher student is worse in 3 of 3 seeds, the dense-teacher one in 2 of 3. The likely cause, untested: the no-teacher arm has the full CE weight (alpha 1.0 vs 0.5)</td>
+<td>Held-out CE: MoE teacher 2.978, dense teacher 2.978, no teacher 2.940 (means). The MoE-teacher student is worse in 3 of 3 seeds, the dense-teacher one in 2 of 3. The likely cause, untested, is that the no-teacher arm has the full CE weight (alpha 1.0 vs 0.5)</td>
 <td>3 seeds per arm, paired (chance of 3 of 3 with no effect: 1/8)</td>
 <td><a href="/blog/12-distillation-and-4bit/">Part 12</a></td>
 </tr>
 <tr>
 <td>Distilled students match the teacher at the training temperature</td>
-<td>Held-out KL(teacher ‖ student) at T = 1.5 (× T²): below the no-teacher student in 6 of 6 seed–teacher pairs (by 0.82–0.95); at T = 1, in 1 of 6</td>
+<td>Held-out KL(teacher ‖ student) at softmax temperature T = 1.5 (× T²) is below the no-teacher student’s in 6 of 6 seed–teacher pairs, by 0.82–0.95. At T = 1, it is below in 1 of 6</td>
 <td>6 pairs</td>
 <td><a href="/blog/12-distillation-and-4bit/">Part 12</a></td>
 </tr>
 <tr>
-<td>Recomputing activations is bit-identical and nearly free</td>
-<td>0 of 40 log lines differ; training peak 3,087 → 1,578 MiB; reserved peak 5,510 → 3,572 MiB; +0.7% time per step</td>
+<td>Recomputing activations (gradient checkpointing) is bit-identical and nearly free</td>
+<td>0 of 40 log lines differ. Training peak 3,087 → 1,578 MiB, reserved peak 5,510 → 3,572 MiB and +0.7% time per step</td>
 <td>30 steps, deterministic mode</td>
 <td><a href="/blog/04-training-system/">Part 4</a></td>
 </tr>
 <tr>
-<td>On 6 GB, the MoE’s RL rollout, not its update, is the limit</td>
+<td>On 6 GB, with every memory saving, the MoE’s update fits but a full 128-answer RL rollout does not</td>
 <td>Fixed memory: MoE 3,140 MiB, dense 1,087. The MoE update needs 4,653–4,702 MiB for 8–32 answers, but a full 128-answer rollout runs out of memory with every saving. MoE step 18.2 s against dense 10.2 s</td>
 <td>Identical in both runs</td>
 <td><a href="/blog/10-rl-system/">Part 10</a></td>
@@ -480,7 +515,7 @@ They de-risked the H100 run: the numerics, the GSPO trainer and the memory limit
 </tr>
 <tr>
 <td>The answer checker is tight on numbers</td>
-<td>0 of 20,528 numeric golds rejected; no wrong numeric or degenerate answer accepted; on LaTeX, 35 wrong answers accepted on 28 of 2,698 problems, 6 of them real holes. Free-score floors: SVAMP 8.33%, MultiArith 7.78%</td>
+<td>0 of 20,528 numeric gold answers rejected, and no wrong numeric or degenerate answer accepted. On LaTeX, 35 wrong answers were accepted on 28 of 2,698 problems, 6 of them real holes. Free-score floors (the score of giving a set’s most common answer every time): SVAMP 8.33%, MultiArith 7.78%</td>
 <td>Every problem checked</td>
 <td><a href="/blog/08-rewards-and-graders/">Part 8</a></td>
 </tr>
@@ -491,8 +526,8 @@ They de-risked the H100 run: the numerics, the GSPO trainer and the memory limit
 <td><a href="/blog/03-data-and-tokenizer/">Part 3</a></td>
 </tr>
 <tr>
-<td>NVIDIA’s decontamination keeps changed-number copies of test questions</td>
-<td>78 questions share a 10-word run with my test sets (52 with GSM8K test); 2 of 10 sampled are template copies of GSM8K test questions with new numbers</td>
+<td>NVIDIA’s decontamination, meant to remove copies of test questions, keeps changed-number copies</td>
+<td>78 questions share a 10-word run with my test sets (52 with GSM8K test). 2 of 10 sampled are template copies of GSM8K test questions with new numbers</td>
 <td>A sample of 10</td>
 <td><a href="/blog/03-data-and-tokenizer/">Part 3</a></td>
 </tr>
@@ -505,14 +540,14 @@ They de-risked the H100 run: the numerics, the GSPO trainer and the memory limit
 <tr>
 <td>The final SFT set</td>
 <td>55,083 questions (53,970 train, 1,113 validation), 5.92M response tokens (mean 107.5). A fresh blind label check found 0 of 50 wrong, 95% upper bound 7.1% (build 3 had 4 of 50)</td>
-<td>Exact (Clopper–Pearson) 95% interval on 50 labels</td>
+<td>Exact binomial (Clopper–Pearson) 95% interval on 50 labels</td>
 <td><a href="/blog/03-data-and-tokenizer/">Part 3</a></td>
 </tr>
 </tbody>
 </table></div>
 </section><section class="sec"><div class="kicker">// § 03</div><h2 id="stage-3-the-rehearsal-one-h100-shrunk-models">Stage 3: the rehearsal (one H100, shrunk models)<a aria-hidden="true" class="anchor" href="#stage-3-the-rehearsal-one-h100-shrunk-models">#</a></h2>
-<p>The shrunk models (2 layers, hidden 512) tested that each step runs and records its metrics. Their speeds and losses say nothing
-about the full model.</p>
+<p>The shrunk models, with 2 layers and hidden size 512, checked that each step runs and records its metrics. Their speeds and losses
+say nothing about the full model.</p>
 <div class="table-wrap"><table>
 <thead>
 <tr>
@@ -525,31 +560,31 @@ about the full model.</p>
 <tbody>
 <tr>
 <td>An SSH shell is not the container’s environment</td>
-<td>12 variables against the container’s 114 (CUDA, Triton and NCCL paths among them); <code>container_env.sh</code> keeps 110, secrets left out</td>
+<td>12 variables against the container’s 114 (CUDA, Triton and NCCL paths among them). The script <code>container_env.sh</code> keeps 110, with secrets left out</td>
 <td>Exact count</td>
 <td><a href="/blog/04-training-system/">Part 4</a></td>
 </tr>
 <tr>
 <td>A configured metric is not a recorded one</td>
-<td>The 40-iteration arms would have written no expert counts at interval 100 (8 records each at 10); TFLOP/s and step time reached the logged scalars only with <code>--log-timers-to-tensorboard</code> (21 → 27 TensorBoard tags)</td>
+<td>The 40-iteration arms would have written no expert counts at interval 100 (8 records each at 10). TFLOP/s (trillions of floating-point operations per second) and step time reached the logged scalars only with <code>--log-timers-to-tensorboard</code> (21 → 27 TensorBoard tags)</td>
 <td>Exact count</td>
 <td><a href="/blog/04-training-system/">Part 4</a></td>
 </tr>
 <tr>
 <td>Checking the arguments is not checking the config</td>
-<td>The overlap arm stopped after 29 s in TransformerConfig’s own checks; <code>check_flags.py</code> now builds the config, and every main-run launch passes at expert parallelism 8</td>
+<td>The overlap arm stopped after 29 s in TransformerConfig’s own checks. Now <code>check_flags.py</code> builds the config, and every main-run launch passes at expert parallelism 8 (the experts spread across 8 GPUs)</td>
 <td>Pass or fail</td>
 <td><a href="/blog/04-training-system/">Part 4</a></td>
 </tr>
 <tr>
 <td>The shrunk V4 arm’s balance gets worse within 40 iterations</td>
-<td>Layer 1 MaxVio 1.744 → 2.187 → 2.996 → 3.000 at steps 10–40 (layer 0: 0.578 → 1.674); two experts at 0 and 14 tokens; the bias moves at most 1e-3 per step. <em>(corrected 2026-11-26 from an approximate reading)</em></td>
+<td>Layer 1 MaxVio 1.744 → 2.187 → 2.996 → 3.000 at steps 10–40 (layer 0: 0.578 → 1.674). Two experts were down to 0 and 14 tokens. The expert bias, a per-expert offset to the routing scores that the V4 rule shifts toward even load, moves at most 1e-3 per step. <em>(corrected 2026-11-26 from an approximate reading)</em></td>
 <td>One arm</td>
 <td><a href="/blog/06-pretraining/">Part 6</a></td>
 </tr>
 <tr>
 <td>Save, resume and the RL restart work</td>
-<td>Reloaded “at iteration 40”, logged 41 first, ran on to 80; the RL restart resumed at 8 once <code>--finetune</code> was removed</td>
+<td>Reloaded “at iteration 40”, logged 41 first and ran on to 80. The RL restart resumed at 8 once <code>--finetune</code> was removed</td>
 <td>Pass or fail</td>
 <td><a href="/blog/04-training-system/">Part 4</a></td>
 </tr>
@@ -561,55 +596,55 @@ about the full model.</p>
 </tr>
 <tr>
 <td>The sampler–learner metric measured the wrong thing until fixed</td>
-<td>With the IS correction off, Megatron put zeros in the batch, so the “gap” was −log p; after the patch, 0.0136 nats/token against an answer spread of 8.58</td>
+<td>With the importance-sampling (IS) correction off, Megatron put zeros in the batch, so the “gap” was −log p. After the patch it was 0.0136 nats/token, against an answer spread of 8.58</td>
 <td>One run</td>
 <td><a href="/blog/05-numerics-and-reproducibility/">Part 5</a></td>
 </tr>
 <tr>
 <td>GSPO’s invariants hold on one GPU</td>
-<td>First update: ratio exactly 1, KL exactly 0; gap 0.0133 nats/token (max 0.0195); 11.5% of answers at the 1,536-token stop</td>
+<td>First update: ratio exactly 1 and KL exactly 0. The gap was 0.0133 nats/token (max 0.0195), with 11.5% of answers at the 1,536-token stop</td>
 <td>Exact invariant</td>
 <td><a href="/blog/09-rl-grpo-gspo/">Part 9</a></td>
 </tr>
 <tr>
 <td>Two failures that looked like success</td>
-<td>An evaluation on random weights (loss 11.85, ln of the vocabulary) exited 0; <code>--finetune</code> made the RL restart start over (tracker 61 → 13). <code>check_flags.py</code> refuses both</td>
+<td>An evaluation on random weights (loss 11.85, close to ln 128,256 ≈ 11.76, a uniform guess’s loss) exited 0. The <code>--finetune</code> flag made the RL restart start over (tracker 61 → 13). My <code>check_flags.py</code> refuses both</td>
 <td>Pass or fail</td>
 <td><a href="/blog/04-training-system/">Part 4</a></td>
 </tr>
 <tr>
 <td>The V4 expert-bias rule moves the policy with zero advantages</td>
-<td>KL after update 1: 4.6e-4 at rate 1e-7, 3.6e-4 at 1e-6; the bias changed in 87–100% of entries; QAD’s KD loss 1.80e-3 → 2.04e-3</td>
+<td>KL after update 1: 4.6e-4 at rate 1e-7, 3.6e-4 at 1e-6. The bias changed in 87–100% of entries. The KD loss of quantization-aware distillation (QAD), which trains a 4-bit copy to match the original model, went 1.80e-3 → 2.04e-3</td>
 <td>One run per rate</td>
 <td><a href="/blog/09-rl-grpo-gspo/">Part 9</a></td>
 </tr>
 <tr>
-<td>For 4-bit deployment, take the codes from the QAT model</td>
-<td>ModelOpt’s own codes: weight and layer-output gap 0.0. Codes recomputed from W: 99.94% agree, layer outputs up to about 4% off. Quantization error 11.7%, codes symmetric</td>
+<td>For 4-bit deployment, take the codes (the stored 4-bit values) from the quantization-aware training (QAT) model</td>
+<td>ModelOpt’s own codes: weight and layer-output gap 0.0. Codes recomputed from the full-precision weights W: 99.94% agree, layer outputs up to about 4% off. Quantization error 11.7%, codes symmetric</td>
 <td>One model</td>
 <td><a href="/blog/12-distillation-and-4bit/">Part 12</a></td>
 </tr>
 <tr>
 <td>Distillation and serving run end to end</td>
-<td>The KD student’s KL to the teacher 0.215 against the CE student’s 0.293; serving at batch 1: TTFT 137 ms, TPOT 71.2 ms; KV cache 1,024 bytes per token</td>
+<td>The KD student’s KL to the teacher was 0.215, against the CE student’s 0.293. Serving at batch 1 gave a time to first token (TTFT) of 137 ms and a time per output token (TPOT) of 71.2 ms. The KV cache, the attention keys and values kept for past tokens, took 1,024 bytes per token</td>
 <td>Shrunk model only</td>
 <td><a href="/blog/12-distillation-and-4bit/">Part 12</a></td>
 </tr>
 <tr>
 <td>GSPO trains one answer per forward pass in Megatron</td>
-<td>Micro-batch 2 stops in Transformer Engine’s fused RoPE (“expected 3D tensor”). Batch invariance holds by construction (first-update ratio exactly 1); <code>check_flags.py</code> refuses micro-batch &gt; 1</td>
+<td>Micro-batch 2 stops with “expected 3D tensor” in Transformer Engine’s fused rotary position embedding (RoPE). Batch invariance, scores that do not depend on batch layout, holds by construction (first-update ratio exactly 1). My <code>check_flags.py</code> refuses micro-batch &gt; 1</td>
 <td>Exact invariant</td>
 <td><a href="/blog/10-rl-system/">Part 10</a></td>
 </tr>
 <tr>
 <td>A crashed RL run hangs instead of exiting</td>
-<td>24 min at 0% GPU, holding 25.9 GB, until killed; reproduced in ten lines of Python (a non-daemon child waits; a daemon exits in 0.1 s)</td>
+<td>24 min at 0% GPU, holding 25.9 GB, until killed. Ten lines of Python reproduced it. A non-daemon child process keeps the program waiting, and a daemon child lets it exit in 0.1 s</td>
 <td>Reproduced</td>
 <td><a href="/blog/10-rl-system/">Part 10</a></td>
 </tr>
 <tr>
 <td>Megatron’s GSPO learns from a real signal</td>
-<td>Tiny model, 16 steps at 1e-5: reward +0.236 above the control (z = 4.9); share of answers past 1,024 tokens 25.8% → 7.4%; mean length 624 → 390. With the balance loss off (the fix): +0.2935 above its control, z = 6.5</td>
+<td>Tiny model, 16 steps at 1e-5: reward +0.236 above the control (z = 4.9). The share of answers past 1,024 tokens went 25.8% → 7.4%, and mean length 624 → 390. With the balance loss off (the fix), reward was +0.2935 above its control, z = 6.5</td>
 <td>Test against a control</td>
 <td><a href="/blog/09-rl-grpo-gspo/">Part 9</a></td>
 </tr>
@@ -626,21 +661,21 @@ about the full model.</p>
 <td><a href="/blog/09-rl-grpo-gspo/">Part 9</a></td>
 </tr>
 <tr>
-<td>The coordinator fix: a crashed RL run now exits</td>
-<td>The same crash exits about 1 s after its error (it had hung 24 min)</td>
+<td>After the coordinator fix, a crashed RL run exits</td>
+<td>The same crash exits about 1 s after its error (it had hung 24 min). A second hang mode, an exception inside the engine’s asynchronous task, still needs the stall guard</td>
 <td>Reproduced</td>
 <td><a href="/blog/10-rl-system/">Part 10</a></td>
 </tr>
 <tr>
 <td>A ModelOpt 4-bit model cannot run in Megatron’s RL inference engine</td>
-<td><code>flash_decode_and_prefill</code> raises under ModelOpt’s attention wrapper, the engine’s only path; 4-bit GSM8K accuracy was left out</td>
+<td>The engine’s only path, <code>flash_decode_and_prefill</code>, raises under ModelOpt’s attention wrapper. So 4-bit GSM8K accuracy was left out</td>
 <td>Pass or fail</td>
 <td><a href="/blog/12-distillation-and-4bit/">Part 12</a></td>
 </tr>
 </tbody>
 </table></div>
 </section><section class="sec"><div class="kicker">// § 04</div><h2 id="stage-4-the-main-run-8h100-the-full-model">Stage 4: the main run (8×H100, the full model)<a aria-hidden="true" class="anchor" href="#stage-4-the-main-run-8h100-the-full-model">#</a></h2>
-<p>The full model, 6.86B parameters in total and 1.22B active per token, went through every stage on one 8×H100 node.
+<p>I took the full model, 6.86B parameters in total and 1.22B active per token, through every stage on one 8×H100 node.
 Every comparison here rests on one training run per arm.</p>
 <div class="table-wrap"><table>
 <thead>
@@ -654,72 +689,72 @@ Every comparison here rests on one training run per arm.</p>
 <tbody>
 <tr>
 <td>Pretraining ran to plan once quantile balancing fixed the router</td>
-<td>The V4 and aux-loss routers collapsed to MaxVio 7.0 (all 16 layers by step 10); V4 scores with quantile balancing pulled every layer out. 1,240 steps, 2.6×10⁹ tokens, 4.09 h; validation loss 3.046 (perplexity 21.0); 194.7 TFLOP/s per GPU (MFU 19.7%, Megatron’s count)</td>
-<td>One run; MaxVio 7.0 is the maximum for 64 experts and top-8</td>
+<td>The V4 router and the aux-loss router, balanced by an auxiliary loss, both collapsed to MaxVio 7.0, in all 16 layers by step 10. V4 scores with quantile balancing pulled every layer out. The run took 1,240 steps, 2.6×10⁹ tokens and 4.09 h, ending at validation loss 3.046 (perplexity 21.0). It ran at 194.7 TFLOP/s per GPU, an MFU (model FLOPs utilization, the share of peak GPU arithmetic used) of 19.7% by Megatron’s count</td>
+<td>One run. MaxVio 7.0 is the maximum for 64 experts and top-8</td>
 <td><a href="/blog/06-pretraining/">Part 6</a></td>
 </tr>
 <tr>
 <td>The base model answered nothing</td>
-<td>0 on every test set; its answers loop to the ~1,500-token stop</td>
+<td>0 on every test set. Its answers loop until the ~1,500-token stop</td>
 <td>200 problems per set, greedy</td>
 <td><a href="/blog/06-pretraining/">Part 6</a></td>
 </tr>
 <tr>
-<td>SFT teaches the format, not the arithmetic</td>
-<td>Step 175 of 6 epochs kept (validation 0.748); GSM8K 2.0% greedy, 12.0% pass@8; hold-out perplexity 20.97 → 22.74 (+8.4%); RL’s group signal at 8 answers per problem: 1.6% of groups mixed (FAIL)</td>
-<td>One run; validation is one batch of 46 packed rows</td>
+<td>SFT teaches the format but leaves the arithmetic weak</td>
+<td>I kept step 175 of 6 epochs (validation 0.748). GSM8K scored 2.0% greedy and 12.0% pass@8. Hold-out perplexity went 20.97 → 22.74 (+8.4%). RL’s group signal at 8 answers per problem was 1.6% of groups mixed (FAIL)</td>
+<td>One run. Validation is one batch of 46 packed rows</td>
 <td><a href="/blog/07-sft/">Part 7</a></td>
 </tr>
 <tr>
 <td>GSPO’s first update is not exactly on-policy at expert parallelism 8</td>
-<td>Before any weight change: median absolute log-ratio 4.9e-3 (p99 0.034), KL 0.0027 (the one-GPU rehearsal: exactly 1 and 0). The clip was raised to 2e-2 / 2.7e-2</td>
+<td>Before any weight change, the median absolute log-ratio was 4.9e-3 (99th percentile 0.034) and KL 0.0027. The one-GPU rehearsal had a ratio of exactly 1 and a KL of exactly 0. I raised the clip to 2e-2 / 2.7e-2</td>
 <td>Against the one-GPU exact baseline</td>
 <td><a href="/blog/10-rl-system/">Part 10</a></td>
 </tr>
 <tr>
 <td>GSPO-A (45 steps, medium tier) improved the near test sets</td>
-<td>Pooled pass@8 10.5% → 13.2% (p = 0.038); SVAMP 11.0% → 21.5% (p = 0.0025); greedy 1.9% → 2.6% (p = 0.24); whole SVAMP pass@8 12.0% → 18.0% (p = 0.04); hold-out perplexity 22.76 (no added forgetting)</td>
-<td>Paired McNemar on the same 1,178 problems; one seed; the pooled pass@8 p is borderline after a Bonferroni correction (0.075)</td>
+<td>Pooled pass@8 10.5% → 13.2% (p = 0.038), and SVAMP 11.0% → 21.5% (p = 0.0025). Pooled greedy 1.9% → 2.6% (p = 0.24). On the whole SVAMP set, pass@8 went 12.0% → 18.0% (p = 0.04). Hold-out perplexity 22.76 (no added forgetting)</td>
+<td>Paired McNemar on the same 1,178 problems, one seed. The pooled pass@8 p is borderline after a Bonferroni correction for the two pooled measures (0.075)</td>
 <td><a href="/blog/09-rl-grpo-gspo/">Part 9</a></td>
 </tr>
 <tr>
-<td>Difficulty filtering (GSPO-B) sped up learning its own pool, not the held-out tests</td>
-<td>418 of 1,905 problems learnable; training solve-rate trend t 5.4 (GSPO-A: 1.7). B vs A: greedy p = 0.31, pass@8 p = 0.22. B vs SFT: greedy 1.9% → 3.3% (p = 0.02); whole ASDiv + SVAMP pass@8 12.6% → 19.1% (p &lt; 0.005)</td>
-<td>Paired McNemar; least-squares slope t on per-step solve rates (Welch t: B 4.24, A 1.68); one seed per arm</td>
+<td>Difficulty filtering (GSPO-B) sped up learning on its own pool, with no clear held-out gain over GSPO-A</td>
+<td>418 of 1,905 problems were learnable. Training solve-rate trend t 5.4 (GSPO-A: 1.7). B vs A: greedy p = 0.31, pass@8 p = 0.22. B vs SFT: greedy 1.9% → 3.3% (p = 0.02), and whole ASDiv + SVAMP pass@8 12.6% → 19.1% (p &lt; 0.005)</td>
+<td>Paired McNemar, and a least-squares slope t on per-step solve rates (Welch t: B 4.24, A 1.68). One seed per arm</td>
 <td><a href="/blog/09-rl-grpo-gspo/">Part 9</a></td>
 </tr>
 <tr>
 <td>In avg@8 (PocketRL’s metric), GSPO-A’s gain is clearer</td>
 <td>Six-set mean: SFT 1.46%, GSPO-A 2.04% (paired +0.58 points, p = 0.002), GSPO-B 1.73% (p = 0.11). Whole ASDiv + SVAMP: SFT 1.75% → GSPO-B 3.18% (p &lt; 0.001)</td>
-<td>Paired difference per problem, sign-flip p (20,000 flips); one seed per arm</td>
+<td>Paired difference per problem with a sign-flip p (20,000 flips), one seed per arm</td>
 <td><a href="/blog/13-evaluation/">Part 13</a></td>
 </tr>
 <tr>
 <td>RL generation was about 40× slower per GPU than PocketRL’s</td>
-<td>GSPO-A: 2,078,901 tokens in 5,277 s on 8 GPUs, about 49 per GPU per second (mean answer 90 tokens; the longest per step, median 865). PocketRL’s 7B: about 2,000 on one H100</td>
+<td>GSPO-A generated 2,078,901 tokens in 5,277 s on 8 GPUs, about 49 per GPU per second. The mean answer was 90 tokens, and the longest answer per step had a median of 865. PocketRL’s 7B made about 2,000 on one H100</td>
 <td>PocketRL’s figure is from their 100-step profile, with answer lengths read off their Fig. 8</td>
 <td><a href="/blog/10-rl-system/">Part 10</a></td>
 </tr>
 <tr>
 <td>Serving</td>
-<td>Batch 1: 149 ms to the first token, 68.3 ms per token (no CUDA graphs). 512 requests at once on 8 GPUs: 1,731 tokens/s (216 per GPU)</td>
+<td>Batch 1: 149 ms to the first token and 68.3 ms per token, without CUDA graphs (recorded kernel sequences replayed in one launch). 512 requests at once on 8 GPUs: 1,731 tokens/s (216 per GPU)</td>
 <td>One benchmark per mode</td>
 <td><a href="/blog/11-serving/">Part 11</a></td>
 </tr>
 <tr>
 <td>The router held through RL</td>
-<td>Router z-loss 25.3 → 25.9 (+2.4%); entropy of the 8 selected weights 1.996 → 1.989 nats</td>
+<td>Router z-loss (the mean squared log-sum-exp of the router logits) 25.3 → 25.9 (+2.4%). Entropy of the 8 selected weights 1.996 → 1.989 nats</td>
 <td>One trace at the start and one at the end</td>
 <td><a href="/blog/09-rl-grpo-gspo/">Part 9</a></td>
 </tr>
 </tbody>
 </table></div>
 </section><section class="sec"><div class="kicker">// § 05</div><h2 id="stage-5-the-control-run-one-h100-qwen25-math-15b">Stage 5: the control run (one H100, Qwen2.5-Math-1.5B)<a aria-hidden="true" class="anchor" href="#stage-5-the-control-run-one-h100-qwen25-math-15b">#</a></h2>
-<p>The question was whether my small RL gain came from my weak base model or from my pipeline. I ran my Megatron GSPO code on
-Qwen2.5-Math-1.5B with PocketRL’s data, prompt and grader. Its own settings stayed (GSPO’s sequence ratio, KL 0.01, full Adam,
-learning rate 1e-6, gradient clipping 1.0); the batch shape was PocketRL’s: 16 prompts × 8 answers, one update per step, answers
-up to 3,000 tokens. The decision rule was fixed before any data.</p>
-<p>The noise yardstick for MATH-500: the same weights, evaluated twice, moved avg@8 by −0.33 points (SE 0.86).</p>
+<p>I wanted to know whether my small RL gain came from my weak base model or from my pipeline. Using PocketRL’s data, prompt and
+grader, I ran my Megatron GSPO code on Qwen2.5-Math-1.5B, with the decision rule fixed before any results. My settings stayed:
+GSPO’s sequence ratio, KL 0.01, full Adam as in PocketRL’s Dense arm, learning rate 1e-6 and gradient clipping 1.0. The batch
+shape was PocketRL’s: 16 prompts × 8 answers, one update per step and answers up to 3,000 tokens.</p>
+<p>The noise yardstick for MATH-500 comes from evaluating the same weights twice, which moved avg@8 by −0.33 points (SE 0.86).</p>
 <div class="table-wrap"><table>
 <thead>
 <tr>
@@ -732,68 +767,68 @@ up to 3,000 tokens. The decision rule was fixed before any data.</p>
 <tbody>
 <tr>
 <td>The whole chain checks out on the base model</td>
-<td>MATH-500 avg@8 21.8% (PocketRL: 21.9%); greedy 33.6%; pass@8 69.6%</td>
+<td>MATH-500 avg@8 21.8% (PocketRL: 21.9%), greedy 33.6% and pass@8 69.6%</td>
 <td>PocketRL’s published base number</td>
 <td><a href="/blog/14-control-run/">Part 14</a></td>
 </tr>
 <tr>
 <td>My converter matches Hugging Face token by token</td>
-<td>Teacher-forced log-probs: mean absolute difference 0.034 nats; 0.92% of tokens over 0.5 (limits 0.05 and 1%). Re-tested on the engine’s own token ids: 0.009 nats, 0.007%</td>
+<td>Both models scored the same fixed text (teacher-forced log-probs). The mean absolute difference was 0.034 nats, with 0.92% of tokens over 0.5 (limits 0.05 and 1%). Re-tested on the engine’s own token ids: 0.009 nats, 0.007%</td>
 <td>Thresholds fixed before the check</td>
 <td><a href="/blog/14-control-run/">Part 14</a></td>
 </tr>
 <tr>
 <td>Megatron silently decoded greedily</td>
-<td>Qwen’s <code>generation_config.json</code> (do_sample false) became top_k 1: 1.44 distinct answers per group of 8; without that file, 8.0</td>
+<td>Qwen’s <code>generation_config.json</code> (do_sample false) became top_k 1, which gave 1.44 distinct texts per group of 8. Without that file, 8.0</td>
 <td>Distinct texts per group (8 expected)</td>
 <td><a href="/blog/14-control-run/">Part 14</a></td>
 </tr>
 <tr>
 <td>The grader can hang training</td>
-<td>sympy spun for good on one answer at update 16. Fixed by not grading cut-off training answers and a 10 s CPU-time limit (0 timeouts since)</td>
+<td>The grader’s sympy call never returned on one answer at update 16. I fixed it by not grading cut-off training answers and adding a 10 s CPU-time limit (0 timeouts since)</td>
 <td>Count of timeouts</td>
 <td><a href="/blog/08-rewards-and-graders/">Part 8</a></td>
 </tr>
 <tr>
-<td><strong>My pipeline works: the base model explains my small gain</strong></td>
-<td>Update 50: MATH-500 avg@8 21.77% → 41.42%, <strong>+19.65 points</strong> (t 17.3; 95% bootstrap [+17.40, +21.93]); greedy 33.6% → 65.4%; about 85% of PocketRL Dense’s +23 at the same point. Rule: ≥ 11.5 → PASS</td>
-<td>Paired over 500 problems; rule fixed before the run</td>
+<td><strong>My pipeline works, so the base model explains my small gain</strong></td>
+<td>Update 50: MATH-500 avg@8 21.77% → 41.42%, <strong>+19.65 points</strong> (t 17.3, 95% bootstrap [+17.40, +21.93]). Greedy 33.6% → 65.4%. That is about 85% of PocketRL Dense’s +23 at the same point. Rule: ≥ 11.5 → PASS</td>
+<td>Paired over 500 problems, rule fixed before the run</td>
 <td><a href="/blog/14-control-run/">Part 14</a></td>
 </tr>
 <tr>
 <td>Training improved steadily</td>
-<td>Solve rate 24.5% (updates 1–25) → 34.0% (26–50), Welch t 5.49; +0.33 points per update (t 5.45); median greedy answer 1,030.5 → 517.5 tokens</td>
+<td>Solve rate 24.5% (updates 1–25) → 34.0% (26–50), Welch t 5.49. The trend was +0.33 points per update (t 5.45). The median greedy answer went 1,030.5 → 517.5 tokens</td>
 <td>Welch t and least-squares slope over updates</td>
 <td><a href="/blog/14-control-run/">Part 14</a></td>
 </tr>
 <tr>
 <td><strong>At update 100: level with PocketRL’s Dense arm</strong></td>
-<td>MATH-500 avg@8 21.77% → 53.95%, <strong>+32.17 points</strong> (t 22.9; 95% bootstrap [+29.45, +35.00]); greedy 33.6% → 68.8%. Dense: about 22% → 53.5% (+31.5) at the same point, read off their plot. Updates 51–100 mostly sharpened sampling (avg@8 +12.5, greedy +3.4)</td>
+<td>MATH-500 avg@8 21.77% → 53.95%, <strong>+32.17 points</strong> (t 22.9, 95% bootstrap [+29.45, +35.00]). Greedy 33.6% → 68.8%. Dense: about 22% → 53.5% (+31.5) at the same point, read off their plot. Updates 51–100 mostly sharpened sampling (avg@8 +12.5, greedy +3.4)</td>
 <td>Paired over 500 problems</td>
 <td><a href="/blog/14-control-run/">Part 14</a></td>
 </tr>
 <tr>
 <td>Training kept improving to the end</td>
-<td>Solve rate 29.3% (updates 1–50) → 48.6% (51–100), Welch t 11.95; +0.36 points per update (t 14.8); 0 grader timeouts</td>
+<td>Solve rate 29.3% (updates 1–50) → 48.6% (51–100), Welch t 11.95. The trend was +0.36 points per update (t 14.8), with 0 grader timeouts</td>
 <td>Welch t and least-squares slope</td>
 <td><a href="/blog/14-control-run/">Part 14</a></td>
 </tr>
 <tr>
-<td>RL mostly sharpened; the reach it added came in the first 50 updates</td>
-<td>MATH-500, base → 100: avg@8 +32.2; pass@8 69.6% → 84.0%; problems with all 8 samples right 2 → 63; net about +62 problems reached (80 new, 18 lost). From 50 to 100, reach was unchanged (24 new, 23 lost)</td>
+<td>RL mostly sharpened, and the reach it added came in the first 50 updates</td>
+<td>MATH-500, base → 100: avg@8 +32.2 and pass@8 69.6% → 84.0%. Problems with all 8 samples right went 2 → 63. Net reach, counted over any of 9 tries, was about +62 problems (80 new, 18 lost). From 50 to 100, reach was unchanged (24 new, 23 lost)</td>
 <td>Noise floor between identical weights: 22 new, 21 lost</td>
 <td><a href="/blog/14-control-run/">Part 14</a></td>
 </tr>
 <tr>
 <td>Evaluation noise, from the same weights evaluated twice</td>
-<td>avg@8 −0.33 (SE 0.86, p 0.72); greedy 68.8% vs 67.0%; only 198 of 500 greedy texts identical (batch-dependent bf16 in dynamic batching)</td>
+<td>avg@8 −0.33 (SE 0.86, p 0.72). Greedy 68.8% vs 67.0%. Only 198 of 500 greedy texts were identical, because dynamic batching, which groups requests on the fly, makes the bf16 arithmetic batch-dependent</td>
 <td>This row is the noise floor</td>
 <td><a href="/blog/13-evaluation/">Part 13</a></td>
 </tr>
 <tr>
 <td>PocketRL’s six test sets: level with Dense at update 100 too</td>
-<td>Six-set mean 9.67% → 23.21% (+13.54, t 15.2); Dense is about 23% at update 100 (their Fig. 4b). Significant on MATH-500, AMC, Minerva and OlympiadBench; AIME not (30 problems each). My base matches theirs per set (9.7% vs 10.0%)</td>
-<td>Per-set paired t; AIME has 30 problems per set</td>
+<td>Six-set mean 9.67% → 23.21% (+13.54, t 15.2), against Dense’s about 23% at update 100 (their Fig. 4b). The gain is significant on MATH-500, AMC, Minerva and OlympiadBench. AIME shows no significant gain (30 problems each). My base matches theirs per set (9.7% vs 10.0%)</td>
+<td>Per-set paired t. AIME has 30 problems per set</td>
 <td><a href="/blog/14-control-run/">Part 14</a></td>
 </tr>
 <tr>
@@ -804,7 +839,7 @@ up to 3,000 tokens. The decision rule was fixed before any data.</p>
 </tr>
 <tr>
 <td>One gradient spike, caught and clipped</td>
-<td>Update 36: gradient norm 5.77 (otherwise 0.18–1.04). Megatron’s re-run check reproduced it, so the batch caused it, not the GPU</td>
+<td>Update 36: gradient norm 5.77 (otherwise 0.18–1.04). Megatron’s re-run check reproduced it, which puts the cause in the batch and clears the GPU</td>
 <td>Megatron’s re-run check</td>
 <td><a href="/blog/14-control-run/">Part 14</a></td>
 </tr>
@@ -814,10 +849,11 @@ up to 3,000 tokens. The decision rule was fixed before any data.</p>
 <ul>
 <li><strong>Seeds.</strong> Every H100 comparison rests on one run per arm. Only the laptop studies had three seeds: the on-policy GSPO tests
 and the distillation arms.</li>
-<li><strong>Final-answer graders.</strong> The laptop graders read only the final number, so “accuracy” there means the final answer, not the working.</li>
-<li><strong>Plot readings.</strong> PocketRL’s curve values (Dense at updates 50 and 100) are read off their figures.</li>
-<li><strong>Greedy noise.</strong> On MATH-500 in the control run, greedy accuracy carried about ±2 points of run-to-run noise; avg@8 averaged it
-away.</li>
+<li><strong>Final-answer graders.</strong> The laptop graders read only the final number, so “accuracy” there means a right final answer. It says
+nothing about the working.</li>
+<li><strong>Plot readings.</strong> I read PocketRL’s curve values (Dense at updates 50 and 100) off their figures.</li>
+<li><strong>Greedy noise.</strong> On MATH-500 in the control run, greedy accuracy moved by about ±2 points between two evaluations of the same weights. The avg@8 metric
+averaged it away.</li>
 </ul>
 </section>
     </article>

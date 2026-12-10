@@ -389,7 +389,8 @@ document.documentElement.setAttribute('data-theme',t)})();
 <h3 id="derivation">Derivation<a aria-hidden="true" class="anchor" href="#derivation">#</a></h3>
 <p>Bayes’ rule gives <span class="math-inline">\(P(\text{correct} \mid \text{accepted}) = P(\text{accepted} \mid \text{correct})\,P(\text{correct}) / P(\text{accepted})\)</span>. The total probability of acceptance splits over right and wrong answers:</p>
 <div class="math-display">\[\begin{aligned}
-P(\text{accepted}) &amp;= P(\text{accepted} \mid \text{correct})\,P(\text{correct}) + P(\text{accepted} \mid \text{wrong})\,P(\text{wrong}) \\
+P(\text{accepted}) &amp;= P(\text{accepted} \mid \text{correct})\,P(\text{correct}) \\
+&amp;\quad + P(\text{accepted} \mid \text{wrong})\,P(\text{wrong}) \\
 &amp;= \mathrm{TPR}\cdot p + \mathrm{FPR}\cdot(1-p)
 \end{aligned} \tag{7}\]</div>
 <p>Substituting <span class="math-inline">\(P(\text{accepted} \mid \text{correct}) = \mathrm{TPR}\)</span> and <span class="math-inline">\(P(\text{correct}) = p\)</span> into Bayes’ rule gives Eq. (6).</p>

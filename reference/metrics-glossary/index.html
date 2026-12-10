@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Metrics glossary · Prince Osei Aboagye</title>
-<meta name="description" content="Definitions of every tracked metric, from loss and MFU to MaxVio, the GSPO sequence ratio, KL estimators, pass@k and avg@k, each with its alarm threshold and, where it fired, the number I saw.">
+<meta name="description" content="Definitions of every metric I tracked, from loss and MFU to MaxVio, the GSPO sequence ratio, KL estimators, pass@k and avg@n. Each comes with its alarm threshold and, where it fired, the number I saw.">
 <meta name="author" content="Prince Osei Aboagye">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Metrics glossary">
-<meta property="og:description" content="Definitions of every tracked metric, from loss and MFU to MaxVio, the GSPO sequence ratio, KL estimators, pass@k and avg@k, each with its alarm threshold and, where it fired, the number I saw.">
+<meta property="og:description" content="Definitions of every metric I tracked, from loss and MFU to MaxVio, the GSPO sequence ratio, KL estimators, pass@k and avg@n. Each comes with its alarm threshold and, where it fired, the number I saw.">
 <meta property="og:url" content="https://poaboagye.github.io/reference/metrics-glossary/">
 <meta name="twitter:card" content="summary">
 <link rel="alternate" type="application/rss+xml" title="Prince Osei Aboagye" href="/feed.xml">
@@ -50,30 +50,31 @@ document.documentElement.setAttribute('data-theme',t)})();
     <article class="article doc-article">
       <div class="post-kicker"><span class="sq" aria-hidden="true"></span>Reference</div>
       <h1 class="doc-title">Metrics glossary</h1>
-      <p class="doc-sum">Definitions of every tracked metric, from loss and MFU to MaxVio, the GSPO sequence ratio, KL estimators, pass@k and avg@k, each with its alarm threshold and, where it fired, the number I saw.</p>
+      <p class="doc-sum">Definitions of every metric I tracked, from loss and MFU to MaxVio, the GSPO sequence ratio, KL estimators, pass@k and avg@n. Each comes with its alarm threshold and, where it fired, the number I saw.</p>
       <nav class="onpage" aria-label="On this page"><span class="toc-label">On this page</span>
         <a href="#pretraining">Pretraining</a><a href="#supervised-fine-tuning">Supervised fine-tuning</a><a href="#evaluation">Evaluation</a><a href="#the-sft-rl-gate">The SFT → RL gate</a><a href="#gspo-every-step">GSPO, every step</a><a href="#gspo-every-50-steps">GSPO, every 50 steps</a><a href="#moe-metrics-during-rl">MoE metrics during RL</a><a href="#samplerlearner-mismatch">Sampler–learner mismatch</a><a href="#rl-checkpoints">RL checkpoints</a><a href="#4-bit-and-distillation">4-bit and distillation</a><a href="#serving">Serving</a><a href="#infrastructure-and-data-checks">Infrastructure and data checks</a><a href="#failure-modes-and-their-symptoms">Failure modes and their symptoms</a></nav>
-      <section class="sec intro"><p>This page defines every metric I tracked, in the order of the pipeline. The list of metrics is
-<code>pretraining/Metrics-and-Monitoring-Reference.md</code>; every formula below was checked against the code that computes it.
-Each entry says what an <strong>alarm</strong> looks like, and <strong>seen</strong> gives the value this project hit, where one was recorded.</p>
+      <section class="sec intro"><p>This page defines every metric I tracked, in the order of the pipeline. The list of metrics comes from
+<code>pretraining/Metrics-and-Monitoring-Reference.md</code>, and I checked every formula below against the code that computes it.
+Each entry says what an <strong>alarm</strong> looks like, and <strong>seen</strong> gives the value my runs hit, where I recorded one.</p>
 <p>A monitor checked every alarm threshold every 2 minutes during the GPU runs.
 Before the end of the main run, every one of the reference’s 281 rows had a producer.</p>
 </section><section class="sec"><div class="kicker">// § 01</div><h2 id="pretraining">Pretraining<a aria-hidden="true" class="anchor" href="#pretraining">#</a></h2>
 <h3 id="loss-and-perplexity">Loss and perplexity<a aria-hidden="true" class="anchor" href="#loss-and-perplexity">#</a></h3>
-<p>The training and validation loss is the mean next-token cross-entropy:</p>
+<p>The <strong>training and validation loss</strong> is the mean next-token cross-entropy:</p>
 <div class="math-display">\[L = -\frac{1}{N}\sum_{t=1}^{N} \log p_\theta\left(x_t \mid x_{&lt;t}\right) \tag{1}\]</div>
-<p>Here <span class="math-inline">\(N\)</span> is the number of predicted tokens, <span class="math-inline">\(x_t\)</span> the token at position <span class="math-inline">\(t\)</span>, <span class="math-inline">\(x_{&lt;t}\)</span> the tokens before it, and <span class="math-inline">\(p_\theta\)</span> the
-model’s next-token probability.</p>
+<p>Here <span class="math-inline">\(N\)</span> is the number of predicted tokens, <span class="math-inline">\(x_t\)</span> the token at position <span class="math-inline">\(t\)</span>, and <span class="math-inline">\(x_{\lt t}\)</span> the tokens before it. The
+model’s next-token probability is <span class="math-inline">\(p_\theta\)</span>, where <span class="math-inline">\(\theta\)</span> are its parameters, and log is the natural logarithm.</p>
 <p>In words: the average surprise, in nats, of the model at each true next token.</p>
+<p><strong>Perplexity</strong> is the exponential of the validation loss:</p>
 <div class="math-display">\[\mathrm{PPL} = \exp\left(L_{\text{val}}\right) \tag{2}\]</div>
 <p>Here <span class="math-inline">\(L_{\text{val}}\)</span> is equation (1) on the validation set.</p>
 <p>In words: perplexity is the number of equally likely tokens the model is, on average, choosing between.</p>
 <ul>
-<li><strong>Alarm:</strong> the loss is flat from step 1, or the validation loss stops tracking the training loss. A loss at least 10× the
-maximum of the first 100 steps is flagged by Megatron and that step is re-run.</li>
+<li><strong>Alarm:</strong> the loss is flat from step 1, or the validation loss stops tracking the training loss. Megatron flags any loss
+at least 10× the maximum of the first 100 steps and re-runs that step.</li>
 <li><strong>Yardstick:</strong> a uniform guess over the 128,256-token vocabulary scores <span class="math-inline">\(\ln 128{,}256 = 11.76\)</span>.</li>
-<li><strong>Seen:</strong> an evaluation on random weights read a loss of 11.85 and still exited 0.
-The main run ended at validation loss 3.046, perplexity 21.0.</li>
+<li><strong>Seen:</strong> an evaluation on random weights read a loss of 11.85 and still exited with code 0.
+The main run ended at a validation loss of 3.046, a perplexity of 21.0.</li>
 </ul>
 <h3 id="other-training-signals">Other training signals<a aria-hidden="true" class="anchor" href="#other-training-signals">#</a></h3>
 <div class="table-wrap"><table>
@@ -93,12 +94,12 @@ The main run ended at validation loss 3.046, perplexity 21.0.</li>
 <tr>
 <td>Gradient zeros</td>
 <td>The count of exactly-zero gradient entries (<code>--log-num-zeros-in-grad</code>)</td>
-<td>A sudden increase: underflow</td>
+<td>A sudden increase, which signals underflow</td>
 </tr>
 <tr>
 <td>Learning rate</td>
-<td>The current rate</td>
-<td>Off the WSD schedule</td>
+<td>The current learning rate</td>
+<td>Off the warmup-stable-decay (WSD) schedule</td>
 </tr>
 <tr>
 <td>Tokens processed</td>
@@ -107,27 +108,31 @@ The main run ended at validation loss 3.046, perplexity 21.0.</li>
 </tr>
 <tr>
 <td>Parameter norm</td>
-<td>The weights’ norm (<code>--log-params-norm</code>)</td>
-<td>Drift: instability</td>
+<td>The L2 norm of all the weights (<code>--log-params-norm</code>)</td>
+<td>Drift, which signals instability</td>
 </tr>
 <tr>
 <td>Max attention logit</td>
 <td>The largest attention logit (<code>--log-max-attention-logit</code>)</td>
-<td>Growth: attention instability</td>
+<td>Growth, which signals attention instability</td>
 </tr>
 </tbody>
 </table></div>
 <p><strong>Seen:</strong> the dense baseline’s gradient norm spiked to 116 at iteration 3, during warm-up, then settled at 0.5–2.5.
-The main run’s schedule matched WSD to a maximum error of 5.0e-8 × the rate.</p>
+The main run’s schedule matched WSD to a maximum error of 5.0e-8 × the learning rate.</p>
 <h3 id="throughput-and-efficiency">Throughput and efficiency<a aria-hidden="true" class="anchor" href="#throughput-and-efficiency">#</a></h3>
+<p><strong>Throughput</strong> counts training tokens per second:</p>
 <div class="math-display">\[\text{tokens/s} = \frac{B \cdot S}{t_{\text{step}}} \tag{3}\]</div>
-<p>Here <span class="math-inline">\(B\)</span> is the global batch in sequences (512), <span class="math-inline">\(S\)</span> the sequence length (4,096) and <span class="math-inline">\(t_{\text{step}}\)</span> the step time.</p>
+<p>Here <span class="math-inline">\(B\)</span> is the global batch in sequences (512), <span class="math-inline">\(S\)</span> the sequence length (4,096) and <span class="math-inline">\(t_{\text{step}}\)</span> the step time in seconds.</p>
 <p>In words: the tokens in one optimizer step divided by the time that step took.</p>
+<p>I compute <strong>model FLOPs utilization</strong> (MFU) two ways:</p>
 <div class="math-display">\[\mathrm{MFU}_{6P} = \frac{6 \, P_{\text{active}} \cdot \text{tokens/s}}{n_{\text{GPU}} \, F_{\text{peak}}}, \qquad \mathrm{MFU}_{\text{Megatron}} = \frac{\text{TFLOP/s per GPU}}{F_{\text{peak}}} \tag{4}\]</div>
-<p>Here <span class="math-inline">\(P_{\text{active}} = 1.22 \times 10^9\)</span> is the parameter count a token passes through, <span class="math-inline">\(n_{\text{GPU}} = 8\)</span>, and <span class="math-inline">\(F_{\text{peak}}\)</span> is
-the H100 SXM’s dense BF16 peak, 989.4 TFLOP/s per GPU in the code.
-Megatron’s own count takes 3 × the forward FLOPs, attention and logits included, without recomputation; the <span class="math-inline">\(6P\)</span> count leaves
-attention out.</p>
+<p>Here tokens/s is equation (3), and <span class="math-inline">\(P_{\text{active}} = 1.22 \times 10^9\)</span> is the number of parameters each token passes
+through. The run used <span class="math-inline">\(n_{\text{GPU}} = 8\)</span> GPUs, and <span class="math-inline">\(F_{\text{peak}}\)</span> is one H100 SXM’s dense BF16 peak, which the code
+sets to 989.4 TFLOP/s.</p>
+<p>The factor 6 counts 2 FLOPs per parameter per token in the forward pass and 4 in the backward pass. TFLOP/s per GPU is
+Megatron’s logged model throughput, which counts 3 × the forward FLOPs, attention and logits included, without
+recomputation. The <span class="math-inline">\(6P_{\text{active}}\)</span> count leaves out the attention-score multiplies, which use no parameters.</p>
 <p>In words: the share of the GPUs’ peak arithmetic that went into the model’s own matrix multiplies.</p>
 <div class="table-wrap"><table>
 <thead>
@@ -155,7 +160,7 @@ attention out.</p>
 </tr>
 <tr>
 <td>Communication fraction</td>
-<td>Profiler time with any NCCL kernel running, over step time</td>
+<td>Time with any NCCL kernel running, over step time, from the profiler</td>
 <td>Under 10% on one NVLink node</td>
 </tr>
 <tr>
@@ -170,36 +175,42 @@ attention out.</p>
 </tr>
 <tr>
 <td>GEMM share</td>
-<td>Profiler: matrix multiplies’ share of step time</td>
+<td>The share of step time in matrix multiplies, from the profiler</td>
 <td>Should dominate the step</td>
 </tr>
 <tr>
 <td>Memory-bound share</td>
-<td>Profiler: RMSNorm, SwiGLU and other memory-bound kernels</td>
+<td>The share in RMSNorm, SwiGLU and other memory-bound kernels, from the profiler</td>
 <td>If dominant, try <code>torch.compile</code></td>
 </tr>
 <tr>
 <td>Idle gaps</td>
-<td>nsys: time with no kernel running</td>
-<td>Communication not overlapping compute</td>
+<td>Time with no kernel running, from nsys</td>
+<td>Gaps mean communication is not overlapping compute</td>
 </tr>
 </tbody>
 </table></div>
-<p><strong>Seen:</strong> the main pretraining run reached 194.7 TFLOP/s per GPU, MFU 19.7% by Megatron’s count and 17.7% by <span class="math-inline">\(6P\)</span>.
-The forced-even arm, perfectly balanced, spent 30.8% of its step in communication, with 3.96 ms per all-to-all: both targets missed.
-The main run’s own profile, at steps 50–52, put GEMMs at 21.8% of the step, memory-bound kernels at 24.6% and communication at 45.3%.
+<p><strong>Seen:</strong> the main pretraining run reached 194.7 TFLOP/s per GPU, an MFU of 19.7% by Megatron’s count and 17.7% by <span class="math-inline">\(6P_{\text{active}}\)</span>.
+The forced-even arm, perfectly balanced, spent 30.8% of its step in communication, above the 10% target. Its 3.04 s
+of all-to-all per step gives 3.96 ms per exchange only under an assumed 768 exchanges. The main run’s profile counted 1,152 per step.</p>
+<p>That profile, at steps 50–52, put GEMMs at 21.8% of the step, memory-bound kernels at 24.6% and communication at 45.3%.
 The <a href="/reference/performance/">performance page</a> has the full numbers.</p>
 <h3 id="expert-balance-mixture-of-experts">Expert balance (mixture of experts)<a aria-hidden="true" class="anchor" href="#expert-balance-mixture-of-experts">#</a></h3>
-<div class="math-display">\[\mathrm{MaxVio} = \frac{\max_{e} c_e - \bar{c}}{\bar{c}}, \qquad \bar{c} = \frac{1}{E}\sum_{e=1}^{E} c_e \tag{5}\]</div>
-<p>Here <span class="math-inline">\(c_e\)</span> is the number of tokens routed to expert <span class="math-inline">\(e\)</span> in one layer and step, and <span class="math-inline">\(E = 64\)</span> is the number of experts.
-With top-8 routing, one expert can receive at most every token once, so MaxVio can reach <span class="math-inline">\(E/k - 1 = 64/8 - 1 = 7\)</span>.</p>
-<p>In words: how far the busiest expert is above an even share, as a fraction of that share.</p>
+<p><strong>MaxVio</strong> (maximal violation) measures how unevenly one layer’s router loads its experts:</p>
+<div class="math-display">\[\mathrm{MaxVio} = \frac{\max_{e} \mathrm{load}_e - \overline{\mathrm{load}}}{\overline{\mathrm{load}}}, \qquad \overline{\mathrm{load}} = \frac{1}{E}\sum_{e=1}^{E} \mathrm{load}_e \tag{5}\]</div>
+<p>Here <span class="math-inline">\(\mathrm{load}_e\)</span> is the number of tokens routed to expert <span class="math-inline">\(e\)</span> in one layer and step, and <span class="math-inline">\(E = 64\)</span> is the number of
+experts. The mean <span class="math-inline">\(\overline{\mathrm{load}}\)</span> is the even share.</p>
+<p>In words: how far the busiest expert’s load exceeds an even share, as a multiple of that share.</p>
+<p>With top-8 routing, each token goes to 8 different experts, so the even share is 8/64 of the tokens. One expert can receive
+each token at most once, so MaxVio tops out at <span class="math-inline">\(E/8 - 1 = 64/8 - 1 = 7\)</span>.</p>
 <ul>
-<li><strong>Alarm (pretraining):</strong> 0 is even; above 2 is concerning. The value 7.0 means every token goes to the same 8 experts.</li>
+<li><strong>Alarm (pretraining):</strong> 0 means perfectly even, and above 2 is concerning. The value 7.0 means the busiest expert
+receives every token.</li>
 <li><strong>Alarm (SFT and RL):</strong> MaxVio above 2× its value at the start of that stage.</li>
-<li><strong>Seen:</strong> 7.000 in all 16 layers by step 10, for both the V4 and the aux-loss routers. Quantile balancing brought the layer mean
-to 0.737 at step 100 and 0.437 at step 200.</li>
-<li><strong>Seen in GSPO:</strong> a flat 6.29–6.41, which is an artifact. About 90% of the routed tokens were padding, sent to the same 8 experts.</li>
+<li><strong>Seen:</strong> 7.000 in all 16 layers by step 10, for both the V4 and the aux-loss routers. Quantile balancing brought the layer
+mean to 0.737 at step 100 and 0.437 at step 200.</li>
+<li><strong>Seen in GSPO:</strong> a flat 6.29–6.41, which is an artifact. About 90% of the routed tokens were padding, sent to the same 8
+experts.</li>
 </ul>
 <div class="table-wrap"><table>
 <thead>
@@ -212,7 +223,7 @@ to 0.737 at step 100 and 0.437 at step 200.</li>
 <tbody>
 <tr>
 <td>Tokens per expert</td>
-<td><span class="math-inline">\(c_e\)</span>, from <code>--save-tokens-per-expert-interval</code></td>
+<td><span class="math-inline">\(\mathrm{load}_e\)</span>, from <code>--save-tokens-per-expert-interval</code></td>
 <td>Roughly even across the 64 experts</td>
 </tr>
 <tr>
@@ -223,12 +234,12 @@ to 0.737 at step 100 and 0.437 at step 200.</li>
 <tr>
 <td>Starved experts</td>
 <td>Experts under 1% of an even share</td>
-<td>Used here to read a collapse; 51–55 of 64 in the collapsed arms</td>
+<td>Used here to read a collapse. The collapsed arms had 51–55 of 64</td>
 </tr>
 <tr>
 <td>Rogue experts</td>
 <td>An expert whose mean per-token output norm exceeds 10× its layer’s median</td>
-<td>None (rule fixed before reading); seen: largest 3.47×</td>
+<td>None. The 10× rule was fixed before reading. The largest seen was 3.47×</td>
 </tr>
 <tr>
 <td>Aux loss per layer</td>
@@ -237,8 +248,8 @@ to 0.737 at step 100 and 0.437 at step 200.</li>
 </tr>
 <tr>
 <td>Expert bias spread</td>
-<td><span class="math-inline">\(\max_e b_e - \min_e b_e\)</span> per layer, from the checkpoint</td>
-<td>Should stabilize within about 500 steps; seen: after about step 600</td>
+<td><span class="math-inline">\(\max_e b_e - \min_e b_e\)</span> per layer, where <span class="math-inline">\(b_e\)</span> is expert <span class="math-inline">\(e\)</span>’s balancing bias in the checkpoint</td>
+<td>Should stabilize within about 500 steps. It settled after about step 600</td>
 </tr>
 <tr>
 <td>Load-balance throughput</td>
@@ -247,25 +258,27 @@ to 0.737 at step 100 and 0.437 at step 200.</li>
 </tr>
 </tbody>
 </table></div>
-<p>The router z-loss, computed from the routing trace’s saved logits:</p>
+<p>The <strong>router z-loss</strong> <span class="math-inline">\(z\)</span> is computed from the router logits saved in the routing trace:</p>
 <div class="math-display">\[z = \frac{1}{T}\sum_{t=1}^{T}\left(\log \sum_{e=1}^{E} \exp \ell_{t,e}\right)^{2} \tag{6}\]</div>
-<p>Here <span class="math-inline">\(T\)</span> is the number of traced tokens and <span class="math-inline">\(\ell_{t,e}\)</span> the router logit of token <span class="math-inline">\(t\)</span> for expert <span class="math-inline">\(e\)</span>. This is ST-MoE’s router
-z-loss before its coefficient; I trained without it, so the trace gives the value it would have had.</p>
+<p>Here <span class="math-inline">\(T\)</span> is the number of traced tokens, and <span class="math-inline">\(\ell_{t,e}\)</span> is the router logit of token <span class="math-inline">\(t\)</span> for expert <span class="math-inline">\(e\)</span>. The inner sum
+runs over all <span class="math-inline">\(E\)</span> experts. This is ST-MoE’s router z-loss before its coefficient. I trained without it, so the trace gives
+the value it would have had.</p>
 <p>In words: the average squared log-sum-exp of the router logits, which grows when the logits grow.</p>
 <ul>
 <li><strong>Alarm:</strong> it should stay bounded.</li>
 <li><strong>Seen:</strong> the 16-layer mean went from 25.3 to 25.9 (+2.4%) through RL.</li>
 </ul>
-<p>The entropy of a token’s routing mix, over its 8 chosen experts:</p>
-<div class="math-display">\[H_t = -\sum_{j \in \mathcal{T}_t} \tilde{g}_{t,j} \ln \tilde{g}_{t,j}, \qquad \tilde{g}_{t,j} = \frac{g_{t,j}}{\sum_{i \in \mathcal{T}_t} g_{t,i}} \tag{7}\]</div>
-<p>Here <span class="math-inline">\(\mathcal{T}_t\)</span> is the set of 8 experts chosen for token <span class="math-inline">\(t\)</span> and <span class="math-inline">\(g_{t,j}\)</span> the gate weight of expert <span class="math-inline">\(j\)</span>.</p>
-<p>In words: how evenly a token spreads its weight over the 8 experts it uses; the maximum is <span class="math-inline">\(\ln 8 = 2.079\)</span> nats.</p>
+<p>The <strong>routing entropy</strong> <span class="math-inline">\(H_t\)</span> looks at the mix of one token’s 8 chosen experts:</p>
+<div class="math-display">\[H_t = -\sum_{e \in \mathcal{T}_t} \tilde{g}_{t,e} \ln \tilde{g}_{t,e}, \qquad \tilde{g}_{t,e} = \frac{g_{t,e}}{\sum_{e' \in \mathcal{T}_t} g_{t,e'}} \tag{7}\]</div>
+<p>Here <span class="math-inline">\(\mathcal{T}_t\)</span> is the set of 8 experts chosen for token <span class="math-inline">\(t\)</span>, and <span class="math-inline">\(g_{t,e}\)</span> is the gate weight of expert <span class="math-inline">\(e\)</span>. The
+normalized weight <span class="math-inline">\(\tilde{g}_{t,e}\)</span> is <span class="math-inline">\(g_{t,e}\)</span> divided by the sum of the 8 gate weights, indexed by <span class="math-inline">\(e'\)</span>.</p>
+<p>In words: how evenly a token divides its weight among the 8 experts it uses, up to a maximum of <span class="math-inline">\(\ln 8 = 2.079\)</span> nats.</p>
 <ul>
-<li><strong>Alarm:</strong> low entropy means one expert dominates each token’s mix. A collapse across experts shows in MaxVio and dead experts,
-not here.</li>
+<li><strong>Alarm:</strong> low entropy means one expert dominates each token’s mix. A collapse across experts shows up in MaxVio and the
+dead-expert count instead.</li>
 <li><strong>Seen:</strong> 1.996 → 1.989 nats through RL.</li>
-<li><strong>Max1/Max2</strong>, the largest gate weight over the second largest: near 1 is a flat gate; the reference calls above 1.5 healthy.
-Seen: 1.349 → 1.377 through RL.</li>
+<li><strong>Max1/Max2</strong> is the largest gate weight divided by the second largest. Near 1 means a flat gate, and the reference calls
+anything above 1.5 healthy. Seen: 1.349 → 1.377 through RL.</li>
 </ul>
 <h3 id="gpus-and-memory">GPUs and memory<a aria-hidden="true" class="anchor" href="#gpus-and-memory">#</a></h3>
 <div class="table-wrap"><table>
@@ -281,7 +294,7 @@ Seen: 1.349 → 1.377 through RL.</li>
 <tr>
 <td>GPU utilization</td>
 <td>nvidia-smi</td>
-<td>Above 90%, but meaningless alone; 0% during training points at the host</td>
+<td>Above 90%, but meaningless alone. A reading of 0% during training points at the host</td>
 <td>5 of 8 GPUs at 0% during the storage stall</td>
 </tr>
 <tr>
@@ -325,8 +338,8 @@ Seen: 1.349 → 1.377 through RL.</li>
 <p>The reference’s memory model estimated about 18 GB of model state per GPU and about 110 GB for a full checkpoint.
 The main run’s full checkpoint measured 89.46 GiB.</p>
 </section><section class="sec"><div class="kicker">// § 02</div><h2 id="supervised-fine-tuning">Supervised fine-tuning<a aria-hidden="true" class="anchor" href="#supervised-fine-tuning">#</a></h2>
-<p>The training signals are those of pretraining. The gradient norm should stay under 1.0, with clipping at 1.0, and the step time
-should be similar to pretraining’s.</p>
+<p>SFT tracks the same training signals as pretraining. The gradient norm should stay under 1.0, with clipping at 1.0, and the
+step time should be similar to pretraining’s.</p>
 <div class="table-wrap"><table>
 <thead>
 <tr>
@@ -339,7 +352,7 @@ should be similar to pretraining’s.</p>
 <tr>
 <td>Format compliance</td>
 <td>Share of answers that are exactly <code>&lt;think&gt;…&lt;/think&gt;</code> then one <code>&lt;answer&gt;…&lt;/answer&gt;</code></td>
-<td>Above 80% after SFT; above 50% at the RL gate; above 90% during RL</td>
+<td>Above 80% after SFT, above 50% at the RL gate and above 90% during RL</td>
 </tr>
 <tr>
 <td>Instruction following</td>
@@ -353,8 +366,8 @@ should be similar to pretraining’s.</p>
 </tr>
 <tr>
 <td>Expert MaxVio and dead experts</td>
-<td>Equation (5), counts every 26 SFT steps</td>
-<td>Stable; 0 dead</td>
+<td>Equation (5), from counts saved every 26 SFT steps</td>
+<td>Stable, with 0 dead</td>
 </tr>
 <tr>
 <td>Router bias drift</td>
@@ -364,7 +377,7 @@ should be similar to pretraining’s.</p>
 <tr>
 <td>Per-expert token distribution</td>
 <td>Counts against pretraining</td>
-<td>Do some experts attract math tokens?</td>
+<td>Look for experts that attract math tokens</td>
 </tr>
 <tr>
 <td>Validation perplexity</td>
@@ -373,8 +386,9 @@ should be similar to pretraining’s.</p>
 </tr>
 </tbody>
 </table></div>
-<p><strong>Seen:</strong> format compliance 69%, 91% and 90% at SFT epochs 1–3. Balance stayed even (MaxVio 0.062 at step 26, 0.039 at step 104),
-and the bias moved by a mean of 1.10, 1.02 and 0.99 at steps 35, 70 and 104.</p>
+<p><strong>Seen:</strong> format compliance was 69%, 91% and 90% at SFT epochs 1–3. Balance stayed even, with MaxVio 0.062 at step 26 and
+0.039 at step 104. The balancing bias moved from its pretrained values by a mean absolute change of 1.10, 1.02 and 0.99 at
+steps 35, 70 and 104.</p>
 </section><section class="sec"><div class="kicker">// § 03</div><h2 id="evaluation">Evaluation<a aria-hidden="true" class="anchor" href="#evaluation">#</a></h2>
 <div class="table-wrap"><table>
 <thead>
@@ -386,7 +400,7 @@ and the bias moved by a mean of 1.10, 1.02 and 0.99 at steps 35, 70 and 104.</p>
 </thead>
 <tbody>
 <tr>
-<td>Greedy accuracy (pass@1)</td>
+<td>Greedy accuracy</td>
 <td>Share of problems whose greedy answer is right</td>
 <td>Greedy is not deterministic across evaluations in a dynamic-batching engine</td>
 </tr>
@@ -407,20 +421,22 @@ and the bias moved by a mean of 1.10, 1.02 and 0.99 at steps 35, 70 and 104.</p>
 </tr>
 </tbody>
 </table></div>
-<p>pass@k uses the unbiased estimator over <span class="math-inline">\(n\)</span> samples:</p>
-<div class="math-display">\[\text{pass@}k = \frac{1}{P}\sum_{p=1}^{P}\left[1 - \frac{\binom{n - c_p}{k}}{\binom{n}{k}}\right] = \frac{1}{P}\sum_{p=1}^{P}\left[1 - \prod_{i=n-c_p+1}^{n}\left(1 - \frac{k}{i}\right)\right] \tag{8}\]</div>
-<p>Here <span class="math-inline">\(P\)</span> is the number of problems, <span class="math-inline">\(n = 8\)</span> the samples per problem at temperature 1, and <span class="math-inline">\(c_p\)</span> the number of correct samples for
-problem <span class="math-inline">\(p\)</span>. With <span class="math-inline">\(k = n = 8\)</span>, a problem counts 1 if any sample is right.</p>
-<p>In words: for each problem, the chance that at least one of <span class="math-inline">\(k\)</span> answers drawn from the <span class="math-inline">\(n\)</span> samples is right, averaged over problems.</p>
-<p>avg@k is PocketRL’s metric:</p>
-<div class="math-display">\[\text{avg@}k = \frac{1}{P}\sum_{p=1}^{P} \frac{c_p}{k} \tag{9}\]</div>
-<p>Here <span class="math-inline">\(c_p\)</span> is the number of correct samples out of <span class="math-inline">\(k = 8\)</span> for problem <span class="math-inline">\(p\)</span>.
-avg@8 uses all 8 samples, while pass@8 keeps one bit per problem, so avg@8 detects smaller changes. GSPO-A against SFT gave
-p = 0.002 by avg@8 and 0.038 by pass@8.</p>
-<p>In words: the share of correct answers among the <span class="math-inline">\(k\)</span> samples, averaged over problems.</p>
+<p>The <strong>pass@k</strong> score uses the unbiased estimator over <span class="math-inline">\(n\)</span> samples per problem:</p>
+<div class="math-display">\[\text{pass@}k = \frac{1}{Q}\sum_{q=1}^{Q}\left[1 - \frac{\binom{n - c_q}{k}}{\binom{n}{k}}\right] = \frac{1}{Q}\sum_{q=1}^{Q}\left[1 - \prod_{j=n-c_q+1}^{n}\left(1 - \frac{k}{j}\right)\right] \tag{8}\]</div>
+<p>Here <span class="math-inline">\(Q\)</span> is the number of problems, and <span class="math-inline">\(n = 8\)</span> is the number of samples per problem, drawn at temperature 1. Problem <span class="math-inline">\(q\)</span>
+has <span class="math-inline">\(c_q\)</span> correct samples, and <span class="math-inline">\(k \le n\)</span> is the number of tries pass@k allows. The second form, a product over <span class="math-inline">\(j\)</span>, is how
+Megatron’s code computes it. With <span class="math-inline">\(k = n = 8\)</span>, a problem counts 1 if any sample is right.</p>
+<p>In words: for each problem, the chance that at least one of <span class="math-inline">\(k\)</span> answers drawn from its <span class="math-inline">\(n\)</span> samples is right, averaged over problems.</p>
+<p>The <strong>avg@n</strong> score is PocketRL’s metric:</p>
+<div class="math-display">\[\text{avg@}n = \frac{1}{Q}\sum_{q=1}^{Q} \frac{c_q}{n} \tag{9}\]</div>
+<p>Here <span class="math-inline">\(Q\)</span> is the number of problems, and <span class="math-inline">\(n = 8\)</span> samples are drawn per problem at temperature 1. Problem <span class="math-inline">\(q\)</span> has <span class="math-inline">\(c_q\)</span>
+correct samples among them.</p>
+<p>In words: the share of correct answers among the <span class="math-inline">\(n\)</span> samples, averaged over problems.</p>
+<p>The avg@8 score uses all 8 samples, while pass@8 keeps one bit per problem, so avg@8 detects smaller changes. Comparing
+GSPO-A with SFT, the p-value was 0.002 by avg@8 and 0.038 by pass@8.</p>
 <ul>
 <li><strong>Alarm:</strong> a gain inside the noise floor. <strong>Seen:</strong> the same weights evaluated twice moved MATH-500 avg@8 by −0.33 points
-(SE 0.86), and only 198 of 500 greedy texts were identical.</li>
+(standard error 0.86), and only 198 of 500 greedy texts were identical.</li>
 </ul>
 </section><section class="sec"><div class="kicker">// § 04</div><h2 id="the-sft-rl-gate">The SFT → RL gate<a aria-hidden="true" class="anchor" href="#the-sft-rl-gate">#</a></h2>
 <div class="table-wrap"><table>
@@ -433,8 +449,8 @@ p = 0.002 by avg@8 and 0.038 by pass@8.</p>
 </thead>
 <tbody>
 <tr>
-<td>GSM8K accuracy (greedy, 200 test)</td>
-<td>Recorded; if exactly 0%, RL has no signal</td>
+<td>GSM8K accuracy (greedy, 200 test problems)</td>
+<td>Recorded. At exactly 0%, RL has no signal</td>
 <td>2.0% after SFT</td>
 </tr>
 <tr>
@@ -443,9 +459,9 @@ p = 0.002 by avg@8 and 0.038 by pass@8.</p>
 <td>74.5% (PASS)</td>
 </tr>
 <tr>
-<td>Group signal: G = 8, 64 problems</td>
+<td>Group signal (8 answers per problem, 64 problems)</td>
 <td>At least 30% of groups mixed</td>
-<td>6.3% after 3 epochs, 1.6% at the kept step 175, epoch 5 of 6 (FAIL); 43.8% on the medium tier with G = 32 (PASS)</td>
+<td>6.3% after 3 epochs and 1.6% at the kept step 175, epoch 5 of 6 (FAIL). 43.8% on the medium tier with 32 answers per problem (PASS)</td>
 </tr>
 <tr>
 <td>First RL step</td>
@@ -453,9 +469,9 @@ p = 0.002 by avg@8 and 0.038 by pass@8.</p>
 <td>PASS</td>
 </tr>
 <tr>
-<td>Sequence ratio on the first mini-batch</td>
-<td><span class="math-inline">\(s_i = 1\)</span> exactly</td>
-<td>Exactly 1 on one GPU; not at expert parallelism 8</td>
+<td>Sequence ratio (equation 11) on the first mini-batch</td>
+<td>Exactly 1 for every answer</td>
+<td>Exactly 1 on one GPU. At expert parallelism 8, the median absolute log-ratio was 0.0049</td>
 </tr>
 <tr>
 <td>KL at step 1</td>
@@ -465,60 +481,69 @@ p = 0.002 by avg@8 and 0.038 by pass@8.</p>
 <tr>
 <td>Batch invariance</td>
 <td>Rows scored inside two different batches give identical log-probs</td>
-<td>Holds by construction: one row per forward pass</td>
+<td>Holds by construction, since each forward pass scores one row</td>
 </tr>
 <tr>
 <td>Expert combine precision</td>
 <td>The expert-output weighted sum in fp32</td>
-<td>Not met. The router runs in fp32 (<code>--moe-router-dtype fp32</code>), but at d6316eb45 the router weights are applied inside the experts and their outputs are summed in bf16. The gate’s “pass” rested on the router flag alone</td>
+<td>Not met. The router runs in fp32 (<code>--moe-router-dtype fp32</code>). At d6316eb45, though, the gate weights are applied inside the experts, and their outputs are summed in bf16. The recorded “pass” rested on the router flag alone</td>
 </tr>
 </tbody>
 </table></div>
 </section><section class="sec"><div class="kicker">// § 05</div><h2 id="gspo-every-step">GSPO, every step<a aria-hidden="true" class="anchor" href="#gspo-every-step">#</a></h2>
 <h3 id="advantage-ratio-and-clipping">Advantage, ratio and clipping<a aria-hidden="true" class="anchor" href="#advantage-ratio-and-clipping">#</a></h3>
-<div class="math-display">\[A_i = \frac{r_i - \bar{r}}{\sigma_r + 10^{-4}}, \qquad A_i = 0 \ \text{if every answer in the group is right, or every one is wrong} \tag{10}\]</div>
-<p>Here <span class="math-inline">\(r_i\)</span> is answer <span class="math-inline">\(i\)</span>’s reward, and <span class="math-inline">\(\bar{r}\)</span> and <span class="math-inline">\(\sigma_r\)</span> are the mean and standard deviation of the rewards in its group of
-<span class="math-inline">\(G\)</span> answers to the same prompt.
-The zero rule judges by correctness, not by reward, so a format bonus alone never trains the model.</p>
-<p>In words: an answer’s advantage is how much better its reward is than its group’s average, in units of the group’s spread.</p>
+<p>The <strong>advantage</strong> <span class="math-inline">\(A_i\)</span> compares answer <span class="math-inline">\(i\)</span>’s reward with its group’s mean:</p>
+<div class="math-display">\[\begin{gathered} A_i = \frac{r_i - \bar{r}}{\sigma_r + 10^{-4}}, \\ A_i = 0 \ \text{if every answer in the group is right, or every one is wrong} \end{gathered} \tag{10}\]</div>
+<p>Here <span class="math-inline">\(r_i\)</span> is the reward of answer <span class="math-inline">\(i\)</span>, one of a group of <span class="math-inline">\(G\)</span> answers to the same prompt. The group’s rewards have mean
+<span class="math-inline">\(\bar{r}\)</span> and population standard deviation <span class="math-inline">\(\sigma_r\)</span>, and the <span class="math-inline">\(10^{-4}\)</span> keeps the division finite.</p>
+<p>In words: an answer’s advantage is how far its reward sits above its group’s average, in units of the group’s standard deviation.</p>
+<p>The zero rule looks only at correctness, so a format bonus alone never trains the model.</p>
+<p>GSPO’s <strong>sequence ratio</strong> <span class="math-inline">\(s_i\)</span> compares the current policy with the one that sampled the answer:</p>
 <div class="math-display">\[s_i = \exp\left(\frac{1}{|y_i|}\sum_{t=1}^{|y_i|}\Big[\log \pi_\theta\left(y_{i,t}\right) - \log \pi_{\text{old}}\left(y_{i,t}\right)\Big]\right) \tag{11}\]</div>
-<p>Here <span class="math-inline">\(y_i\)</span> is answer <span class="math-inline">\(i\)</span>, <span class="math-inline">\(|y_i|\)</span> its length in tokens, <span class="math-inline">\(\pi_\theta\)</span> the policy being trained and <span class="math-inline">\(\pi_{\text{old}}\)</span> the policy
-that generated the batch.</p>
-<p>In words: GSPO’s importance ratio is the geometric mean, over an answer’s tokens, of how much more likely the current policy makes
-each token than the policy that sampled it.</p>
+<p>Here <span class="math-inline">\(y_i\)</span> is answer <span class="math-inline">\(i\)</span>, <span class="math-inline">\(|y_i|\)</span> its length in tokens and <span class="math-inline">\(y_{i,t}\)</span> its <span class="math-inline">\(t\)</span>-th token. The policy being trained is
+<span class="math-inline">\(\pi_\theta\)</span>, and <span class="math-inline">\(\pi_{\text{old}}\)</span> is the policy that generated the batch. Here and below, a token’s probability is
+conditioned on the prompt and the tokens before it, and log is the natural logarithm.</p>
+<p>In words: GSPO’s ratio is the geometric mean, over an answer’s tokens, of how much likelier each token is now than at sampling time.</p>
 <ul>
-<li><strong>Alarm:</strong> <span class="math-inline">\(s_i \ne 1\)</span> on the first mini-batch, which can only be numerical mismatch.</li>
-<li><strong>Seen:</strong> exactly 1 on one GPU; at expert parallelism 8, a median <span class="math-inline">\(|\log s_i|\)</span> of 0.0049 (p99 0.034) before any weight change.</li>
+<li><strong>Alarm:</strong> <span class="math-inline">\(s_i \ne 1\)</span> on the first mini-batch, which can only come from a numerical mismatch.</li>
+<li><strong>Seen:</strong> exactly 1 on one GPU. At expert parallelism 8, the median <span class="math-inline">\(|\log s_i|\)</span> was 0.0049 (p99 0.034) before any weight
+change.</li>
 </ul>
+<p>The <strong>clipped share</strong> <span class="math-inline">\(C\)</span> is the length-weighted share of answers the clip acts on:</p>
 <div class="math-display">\[C = \frac{\sum_i |y_i| \, \mathbf{1}\big[(A_i &gt; 0 \wedge s_i &gt; 1 + \varepsilon_{\text{hi}}) \vee (A_i &lt; 0 \wedge s_i &lt; 1 - \varepsilon_{\text{lo}})\big]}{\sum_i |y_i|} \tag{12}\]</div>
-<p>Here <span class="math-inline">\(\varepsilon_{\text{lo}}\)</span> and <span class="math-inline">\(\varepsilon_{\text{hi}}\)</span> are the clip bounds, and <span class="math-inline">\(\mathbf{1}[\cdot]\)</span> is 1 when its condition
-holds. The trainer also logs the same share counted per answer.</p>
+<p>Here the sums run over a mini-batch’s answers <span class="math-inline">\(i\)</span>, with <span class="math-inline">\(A_i\)</span>, <span class="math-inline">\(s_i\)</span> and <span class="math-inline">\(|y_i|\)</span> from equations (10) and (11). The clip
+bounds are <span class="math-inline">\(\varepsilon_{\text{lo}}\)</span> and <span class="math-inline">\(\varepsilon_{\text{hi}}\)</span>, and <span class="math-inline">\(\mathbf{1}[\cdot]\)</span> is 1 when its condition holds
+and 0 otherwise. The trainer also logs the same share counted per answer.</p>
 <p>In words: the share of tokens that belong to answers whose ratio has passed the clip in the direction their advantage pushes.</p>
 <ul>
-<li><strong>Alarm:</strong> above 0.30 on mini-batches 2–4, about 2× the GSPO paper’s average of 0.15. A value of 0 means clipping is inactive.</li>
-<li><strong>Seen:</strong> 0–1.6% per update in GSPO-A, at the raised clip of 2e-2 / 2.7e-2.</li>
+<li><strong>Alarm:</strong> above 0.30 on mini-batches 2–4, about 2× the GSPO paper’s average of 0.15. A value of 0 means clipping is inactive.  My run monitor applies this alarm to the per-answer share.</li>
+<li><strong>Seen:</strong> 0–1.6% of answers per update in GSPO-A, at the raised clip of 2e-2 / 2.7e-2.</li>
 </ul>
-<p>The <strong>ratio by staleness <span class="math-inline">\(k\)</span></strong> logs <span class="math-inline">\(\max_i |s_i - 1|\)</span> and the clipped share separately for each mini-batch, where <span class="math-inline">\(k\)</span> is the number
-of updates since the rollout (0–3). At <span class="math-inline">\(k = 0\)</span> the ratio should be exactly 1: it was on one GPU, but not at expert parallelism 8 (above).</p>
+<p>The <strong>ratio by staleness</strong> logs <span class="math-inline">\(\max_i |s_i - 1|\)</span> and the clipped share separately for each mini-batch. Staleness counts
+the updates since the rollout (0–3). At staleness 0 the ratio should be exactly 1. That held on one GPU and failed at expert
+parallelism 8 (see above).</p>
 <h3 id="kl-to-the-reference-model">KL to the reference model<a aria-hidden="true" class="anchor" href="#kl-to-the-reference-model">#</a></h3>
-<div class="math-display">\[\mathrm{KL}_t = e^{d_t} - d_t - 1, \qquad d_t = \log \pi_{\text{ref}}\left(y_t\right) - \log \pi_\theta\left(y_t\right) \tag{13}\]</div>
-<p>Here <span class="math-inline">\(\pi_{\text{ref}}\)</span> is the frozen SFT model and <span class="math-inline">\(y_t\)</span> a token sampled from <span class="math-inline">\(\pi_\theta\)</span>. An answer’s KL is the mean over its
-tokens, and a step’s value is the mean over answers.</p>
-<p>In words: the K3 estimate of the KL divergence from the reference, per sampled token; it is never negative and is 0 only when the
-two policies agree on that token.</p>
+<p>The <strong>KL to the reference</strong> is estimated per token with the K3 estimator (equation 18 gives its general form):</p>
+<div class="math-display">\[\mathrm{KL}_t = \exp\left(d_t\right) - d_t - 1, \qquad d_t = \log \pi_{\text{ref}}\left(y_t\right) - \log \pi_\theta\left(y_t\right) \tag{13}\]</div>
+<p>Here <span class="math-inline">\(\pi_{\text{ref}}\)</span> is the frozen SFT model, and <span class="math-inline">\(y_t\)</span> is a token of an answer drawn by <span class="math-inline">\(\pi_{\text{old}}\)</span>. At staleness 0,
+where <span class="math-inline">\(\pi_{\text{old}} = \pi_\theta\)</span>, the mean of <span class="math-inline">\(\mathrm{KL}_t\)</span> estimates <span class="math-inline">\(\mathrm{KL}(\pi_\theta \,\|\, \pi_{\text{ref}})\)</span>.
+An answer’s KL is the mean over its tokens, and a step’s value is the mean over answers.</p>
+<p>In words: a per-token estimate of the policy’s KL from the reference that is never negative, and 0 only where the two agree.</p>
 <ul>
-<li><strong>Alarm:</strong> above 0.1 per token. The contingency is to raise <span class="math-inline">\(\beta\)</span> from 0.01 to 0.05, then halve the rate. Report the median and
-the p99 as well as the mean.</li>
+<li><strong>Alarm:</strong> above 0.1 per token. The contingency is to raise <span class="math-inline">\(\beta\)</span>, the weight on this KL in the loss, from 0.01 to 0.05,
+then halve the learning rate. Report the median and the p99 as well as the mean.</li>
 <li><strong>Seen:</strong> GSPO-A rose from 0.0024, its noise floor at step 1, to 0.028 by step 39.</li>
 <li><strong>A caution:</strong> K3 is a tail statistic. On the laptop, the top 1% of the trained tokens held 77% of the fp32 mean.</li>
 </ul>
 <h3 id="answers-and-diversity">Answers and diversity<a aria-hidden="true" class="anchor" href="#answers-and-diversity">#</a></h3>
+<p>The <strong>answer spread</strong> stands in for the policy’s entropy:</p>
 <div class="math-display">\[\text{spread} = \frac{1}{N}\sum_{t=1}^{N} -\log \pi\left(y_t\right) \tag{14}\]</div>
-<p>Here the sum runs over all <span class="math-inline">\(N\)</span> sampled answer tokens of a step, with the sampler’s own log-probs.  In the Megatron runs the logged value averages each answer’s mean instead, so every answer counts equally.</p>
+<p>Here <span class="math-inline">\(\pi\)</span> is the policy that sampled the answers, and the sum runs over all <span class="math-inline">\(N\)</span> sampled answer tokens of a step. The
+log-probs are the ones the sampler returned.  In the Megatron runs the logged value averages each answer’s mean instead, so every answer counts equally.</p>
 <p>In words: the mean surprise of the policy at its own sampled tokens, a free stand-in for the entropy.</p>
 <ul>
-<li><strong>Alarm:</strong> falling toward 0 means the policy is collapsing onto single answers. Read it with accuracy, since a confident right
-answer is also low.</li>
+<li><strong>Alarm:</strong> falling toward 0 means the policy is collapsing onto single answers. Read it with accuracy, since a confident
+right answer also scores low.</li>
 <li><strong>Seen:</strong> 1.21 → 1.10 nats over GSPO-A.</li>
 </ul>
 <div class="table-wrap"><table>
@@ -533,7 +558,7 @@ answer is also low.</li>
 <tr>
 <td>Mean reward</td>
 <td>The mean of the per-answer reward (<a href="/reference/configs-and-flags/">configs</a>)</td>
-<td>Recorded, not the signal: read the solve rate</td>
+<td>Recorded for reference. Read the solve rate for the signal</td>
 </tr>
 <tr>
 <td>Reward standard deviation</td>
@@ -548,36 +573,36 @@ answer is also low.</li>
 <tr>
 <td>Policy loss</td>
 <td>The value of the GSPO objective</td>
-<td>NaN or spikes; it is not expected to fall steadily</td>
+<td>NaN or spikes. It is not expected to fall steadily</td>
 </tr>
 <tr>
 <td>Response length (mean, p50, p99, max)</td>
 <td>Tokens per answer</td>
-<td>p50 should settle near the SFT median of 100; watch the p99 tail; the hard stop is 1,536 tokens with the prompt</td>
+<td>p50 should settle near the SFT median of 100. Watch the p99 tail. The hard stop is 1,536 tokens, prompt included</td>
 </tr>
 <tr>
 <td>Length, correct vs wrong</td>
 <td>Median length of each, and the wrong-minus-correct gap inside mixed groups</td>
-<td>Wrong much longer than right: GSPO is pushing every answer shorter</td>
+<td>Wrong answers much longer than right ones mean GSPO is pushing every answer shorter</td>
 </tr>
 <tr>
 <td>Answers per group</td>
 <td>Distinct answer texts and distinct final answers among a prompt’s <span class="math-inline">\(G\)</span> answers</td>
-<td>Falling to 1: no group signal</td>
+<td>Falling to 1 means no group signal</td>
 </tr>
 <tr>
 <td>Gradient norm</td>
 <td>As in pretraining</td>
-<td>Above 10× normal: kernel mismatch</td>
+<td>Above 10× normal signals a kernel mismatch</td>
 </tr>
 <tr>
 <td>Generation, update and suspend times</td>
 <td>Seconds per rollout batch, per update, and engine suspend</td>
-<td>Generation dominates; suspend should be small</td>
+<td>Generation dominates. Suspend should be small</td>
 </tr>
 </tbody>
 </table></div>
-<p><strong>Seen:</strong> in the control run, sampling was silently greedy: 1.44 distinct texts per group of 8, where 8.0 was expected.</p>
+<p><strong>Seen:</strong> in the control run, sampling was silently greedy, giving 1.44 distinct texts per group of 8 where 8.0 was expected.</p>
 </section><section class="sec"><div class="kicker">// § 06</div><h2 id="gspo-every-50-steps">GSPO, every 50 steps<a aria-hidden="true" class="anchor" href="#gspo-every-50-steps">#</a></h2>
 <div class="table-wrap"><table>
 <thead>
@@ -606,7 +631,7 @@ answer is also low.</li>
 <tr>
 <td>Solve rate</td>
 <td>Correct answers over all answers in a step</td>
-<td>Below 0.1: too hard, move easier; above 0.8: too easy, move harder</td>
+<td>Below 0.1 is too hard, so move easier. Above 0.8 is too easy, so move harder</td>
 </tr>
 <tr>
 <td>Groups with any correct</td>
@@ -630,20 +655,21 @@ answer is also low.</li>
 </tr>
 </tbody>
 </table></div>
-<p>The share of mixed groups is the learning signal itself:</p>
+<p>The <strong>mixed-group share</strong> <span class="math-inline">\(m\)</span> is the learning signal itself:</p>
 <div class="math-display">\[m = \frac{1}{Q}\sum_{q=1}^{Q} \mathbf{1}\left[\,0 &lt; c_q &lt; G\,\right] \tag{15}\]</div>
-<p>Here <span class="math-inline">\(Q\)</span> is the number of prompts in a step, <span class="math-inline">\(c_q\)</span> the number of correct answers to prompt <span class="math-inline">\(q\)</span>, and <span class="math-inline">\(G\)</span> the group size.
-Only mixed groups carry a GSPO gradient.</p>
+<p>Here <span class="math-inline">\(Q\)</span> is the number of prompts in a step, and <span class="math-inline">\(G\)</span> is the group size. As in equation (8), <span class="math-inline">\(c_q\)</span> counts correct answers,
+here among prompt <span class="math-inline">\(q\)</span>’s <span class="math-inline">\(G\)</span> answers. The indicator <span class="math-inline">\(\mathbf{1}[\cdot]\)</span> is the one from equation (12).</p>
 <p>In words: the share of prompts whose answers include at least one right and at least one wrong answer.</p>
-<p>If each answer to a prompt is right independently with probability <span class="math-inline">\(p\)</span>, the chance that the group is mixed is:</p>
-<div class="math-display">\[P(\text{mixed}) = 1 - (1 - p)^{G} - p^{G} \tag{16}\]</div>
-<p>Here <span class="math-inline">\(p\)</span> is the per-answer success rate and <span class="math-inline">\(G\)</span> the group size.
-At <span class="math-inline">\(p = 0.01\)</span> this gives 7.73% for <span class="math-inline">\(G = 8\)</span> and 47.44% for <span class="math-inline">\(G = 64\)</span>.</p>
+<p>Only mixed groups carry a GSPO gradient.
+If each answer to a prompt is right independently with probability <span class="math-inline">\(p\)</span>, the <strong>chance of a mixed group</strong> is:</p>
+<div class="math-display">\[\Pr(\text{mixed}) = 1 - (1 - p)^{G} - p^{G} \tag{16}\]</div>
+<p>Here <span class="math-inline">\(p\)</span> is the per-answer success rate and <span class="math-inline">\(G\)</span> the group size.</p>
 <p>In words: one minus the chance that all <span class="math-inline">\(G\)</span> answers are wrong and minus the chance that all are right.</p>
+<p>At <span class="math-inline">\(p = 0.01\)</span> this gives 7.73% for <span class="math-inline">\(G = 8\)</span> and 47.44% for <span class="math-inline">\(G = 64\)</span>.</p>
 <ul>
 <li><strong>Alarm:</strong> below 30% at the start of RL.</li>
-<li><strong>Seen:</strong> 1.6% on the easy tier with <span class="math-inline">\(G = 8\)</span>, which moved GSPO-A to the medium tier with <span class="math-inline">\(G = 32\)</span> (43.8%). The control run’s base
-model gave 94% with <span class="math-inline">\(G = 8\)</span>.</li>
+<li><strong>Seen:</strong> 1.6% on the easy tier with <span class="math-inline">\(G = 8\)</span>, which moved GSPO-A to the medium tier with <span class="math-inline">\(G = 32\)</span> (43.8%). The control
+run’s base model gave 94% with <span class="math-inline">\(G = 8\)</span>.</li>
 </ul>
 </section><section class="sec"><div class="kicker">// § 07</div><h2 id="moe-metrics-during-rl">MoE metrics during RL<a aria-hidden="true" class="anchor" href="#moe-metrics-during-rl">#</a></h2>
 <div class="table-wrap"><table>
@@ -663,7 +689,7 @@ model gave 94% with <span class="math-inline">\(G = 8\)</span>.</li>
 <tr>
 <td>Router bias change</td>
 <td>Bias difference between checkpoints</td>
-<td>0 by design: the balancing is frozen; any change means the freeze failed</td>
+<td>0 by design, because the balancing is frozen. Any change means the freeze failed</td>
 </tr>
 <tr>
 <td>Routing entropy</td>
@@ -688,7 +714,7 @@ model gave 94% with <span class="math-inline">\(G = 8\)</span>.</li>
 <tr>
 <td>Rollout throughput</td>
 <td>Generated tokens from <code>rollouts.jsonl</code> over the rollout timer</td>
-<td>Megatron’s own tokens/s is nominal: batch × 1,536, padding included</td>
+<td>Megatron’s own tokens/s is nominal, since it counts batch × 1,536 with padding included</td>
 </tr>
 </tbody>
 </table></div>
@@ -706,35 +732,39 @@ model gave 94% with <span class="math-inline">\(G = 8\)</span>.</li>
 </tr>
 <tr>
 <td>Every rollout saved</td>
-<td>Question, response, reward, advantage and step in <code>rollouts.jsonl</code>; per-token log-probs in <code>rollout_logprobs.jsonl</code></td>
+<td>Question, response, reward, advantage and step in <code>rollouts.jsonl</code>, with per-token log-probs in <code>rollout_logprobs.jsonl</code></td>
 </tr>
 </tbody>
 </table></div>
 </section><section class="sec"><div class="kicker">// § 08</div><h2 id="samplerlearner-mismatch">Sampler–learner mismatch<a aria-hidden="true" class="anchor" href="#samplerlearner-mismatch">#</a></h2>
-<p>Generation (decode with a KV cache) and the training forward are different computations, even inside one codebase.</p>
+<p>Generation (decode with a KV cache) and the training forward are different computations, even inside one codebase.
+The <strong>sampler–learner gap</strong> measures how far apart the two are at the same weights:</p>
 <div class="math-display">\[\text{gap} = \frac{1}{N}\sum_{t=1}^{N}\left|\log p_{\text{gen}}\left(y_t\right) - \log p_{\text{train}}\left(y_t\right)\right| \tag{17}\]</div>
-<p>Here <span class="math-inline">\(p_{\text{gen}}\)</span> is the inference engine’s probability, <span class="math-inline">\(p_{\text{train}}\)</span> the training forward’s, and <span class="math-inline">\(N\)</span> the number of sampled tokens.</p>
+<p>Here <span class="math-inline">\(p_{\text{gen}}\)</span> is the inference engine’s probability, <span class="math-inline">\(p_{\text{train}}\)</span> the training forward’s, and <span class="math-inline">\(N\)</span> the number of
+sampled tokens <span class="math-inline">\(y_t\)</span>. Both score each token at the same weights.</p>
 <p>In words: the mean absolute difference between the inference engine’s and the trainer’s log-probability of the same sampled token,
 at the same weights.</p>
 <ul>
 <li><strong>Alarm:</strong> above 2× its early-run level.</li>
 <li><strong>Seen:</strong> 0.0133 nats/token in the one-GPU rehearsal, about 0.035 in the 8×H100 run, and 0.0072 at the control run’s first update.</li>
 </ul>
-<p>With <span class="math-inline">\(d_t = \log \pi_{\text{target}}(y_t) - \log \pi_{\text{behaviour}}(y_t)\)</span> for tokens drawn from the behaviour policy, two KL
-estimators are logged:</p>
-<div class="math-display">\[\hat{k}_1 = \frac{1}{N}\sum_{t=1}^{N} \left(-d_t\right), \qquad \hat{k}_3 = \frac{1}{N}\sum_{t=1}^{N}\left(e^{d_t} - 1 - d_t\right) \tag{18}\]</div>
-<p>Here the behaviour policy is the one that drew the <span class="math-inline">\(N\)</span> tokens, and the target is the one being compared with it.
-K3 is unbiased only when the target puts all its probability inside the behaviour’s support. With top-k or top-p sampling it is
-biased low (0.008 against a true 0.127 at top-p 0.85), so K1 is the one to read for truncated sampling.</p>
-<p>In words: both estimate the KL from the behaviour policy to the target policy; K1 is unbiased, and K3 has lower variance.</p>
-<p>The importance weight <span class="math-inline">\(w_t = p_{\text{train}}(y_t)/p_{\text{gen}}(y_t)\)</span> gives two more diagnostics:</p>
+<p>Two <strong>KL estimators</strong> compare a target policy with the behaviour policy that drew the tokens:</p>
+<div class="math-display">\[\hat{k}_1 = \frac{1}{N}\sum_{t=1}^{N} \left(-\delta_t\right), \qquad \hat{k}_3 = \frac{1}{N}\sum_{t=1}^{N}\left(\exp\left(\delta_t\right) - 1 - \delta_t\right) \tag{18}\]</div>
+<p>Here <span class="math-inline">\(\delta_t = \log \pi_{\text{target}}(y_t) - \log \pi_{\text{behaviour}}(y_t)\)</span> for a token <span class="math-inline">\(y_t\)</span>. The behaviour policy is the
+one that drew the <span class="math-inline">\(N\)</span> tokens, and the target is the one being compared with it. Both <span class="math-inline">\(\hat{k}_1\)</span> (K1) and <span class="math-inline">\(\hat{k}_3\)</span> (K3)
+estimate <span class="math-inline">\(\mathrm{KL}(\pi_{\text{behaviour}} \,\|\, \pi_{\text{target}})\)</span>.</p>
+<p>In words: two estimates of <span class="math-inline">\(\mathrm{KL}(\pi_{\text{behaviour}} \,\|\, \pi_{\text{target}})\)</span>, K1 without bias and K3 with lower variance.</p>
+<p>K3 is unbiased only when the target puts all its probability inside the behaviour’s support. With top-k or top-p sampling
+it is biased low (0.008 against a true 0.127 at top-p 0.85). For truncated sampling, read K1.</p>
+<p>The <strong>importance weight</strong> <span class="math-inline">\(w_t = p_{\text{train}}(y_t)/p_{\text{gen}}(y_t)\)</span> gives two more diagnostics:</p>
 <div class="math-display">\[\mathbb{E}_{p_{\text{gen}}}\left[w^2\right] = \exp\left(D_2\left(p_{\text{train}} \,\|\, p_{\text{gen}}\right)\right), \qquad D_3 = \frac{1}{N}\sum_{t=1}^{N}\left(w_t - 1 - \log w_t\right) \tag{19}\]</div>
-<p>Here <span class="math-inline">\(D_2\)</span> is the Rényi divergence of order 2, and the averages run over the sampled tokens. A high second moment means unstable
-gradients.
+<p>Here <span class="math-inline">\(w\)</span> is the weight of a token drawn from <span class="math-inline">\(p_{\text{gen}}\)</span>, and <span class="math-inline">\(D_2\)</span> is the Rényi divergence of order 2. The two
+diagnostics are averages over the <span class="math-inline">\(N\)</span> sampled tokens <span class="math-inline">\(y_t\)</span>. The second, <span class="math-inline">\(D_3\)</span>, is equation (18)'s K3 with the trainer as
+target and the engine as behaviour, so it estimates <span class="math-inline">\(\mathrm{KL}(p_{\text{gen}} \,\|\, p_{\text{train}})\)</span>.</p>
+<p>In words: the weight’s second moment grows exponentially with the order-2 Rényi divergence, and <span class="math-inline">\(D_3\)</span> is 0 only when every weight is 1.</p>
+<p>A high second moment means unstable gradients.
 <strong>Seen:</strong> <span class="math-inline">\(D_3\)</span> = 0.00024 and <span class="math-inline">\(\mathbb{E}[w^2]\)</span> = 1.0005 at the control run’s first update.</p>
-<p>In words: the second moment of the weight grows exponentially with the order-2 Rényi divergence, and <span class="math-inline">\(D_3\)</span> is 0 only when every
-weight is 1.</p>
-<p>The <strong>routing flip rate</strong>, the share of tokens whose top-8 expert set differs between generation and training, was not measured.</p>
+<p>I did not measure the <strong>routing flip rate</strong>, the share of tokens whose top-8 expert set differs between generation and training.</p>
 </section><section class="sec"><div class="kicker">// § 09</div><h2 id="rl-checkpoints">RL checkpoints<a aria-hidden="true" class="anchor" href="#rl-checkpoints">#</a></h2>
 <div class="table-wrap"><table>
 <thead>
@@ -762,7 +792,7 @@ weight is 1.</p>
 </tr>
 <tr>
 <td>Restart test, once</td>
-<td>Save at step N, resume, compare step N + 1 with the uninterrupted run</td>
+<td>Save at one step, resume, and compare the next step with the uninterrupted run</td>
 </tr>
 </tbody>
 </table></div>
@@ -784,7 +814,7 @@ weight is 1.</p>
 </tr>
 <tr>
 <td>Perplexity gap</td>
-<td>QAT against plain post-training quantization</td>
+<td>Quantization-aware training (QAT) against plain post-training quantization</td>
 <td>QAT should be closer to full precision</td>
 </tr>
 <tr>
@@ -809,15 +839,18 @@ weight is 1.</p>
 </tr>
 </tbody>
 </table></div>
-<p><strong>Seen (rehearsal, shrunk model):</strong> codes symmetric, quantization error 11.7%; the KD student’s KL to the teacher 0.215 against the
-CE student’s 0.293.  Both stages were cut from the main run.</p>
+<p><strong>Seen (rehearsal, shrunk model):</strong> the codes were symmetric, and the quantization error was 11.7%. The distilled (KD)
+student’s KL to the teacher was 0.215, against 0.293 for the student trained on plain cross-entropy.  Both stages were cut from the main run.</p>
 </section><section class="sec"><div class="kicker">// § 11</div><h2 id="serving">Serving<a aria-hidden="true" class="anchor" href="#serving">#</a></h2>
+<p>The <strong>time per output token</strong> (TPOT) comes from each request’s timings:</p>
 <div class="math-display">\[\text{TPOT} = \frac{t_{\text{latency}} - t_{\text{TTFT}}}{n_{\text{tokens}} - 1} \tag{20}\]</div>
-<p>Here <span class="math-inline">\(t_{\text{latency}}\)</span> is a request’s total time, <span class="math-inline">\(t_{\text{TTFT}}\)</span> its time to the first token, and <span class="math-inline">\(n_{\text{tokens}}\)</span> the
-tokens it generated.</p>
+<p>Here <span class="math-inline">\(t_{\text{latency}}\)</span> is a request’s total time, <span class="math-inline">\(t_{\text{TTFT}}\)</span> its time to the first token, and <span class="math-inline">\(n_{\text{tokens}}\)</span>
+the number of tokens it generated.</p>
 <p>In words: the time per output token after the first one.</p>
-<div class="math-display">\[\text{KV bytes per token} = n_{\text{layers}} \times 2 \times n_{\text{kv}} \times d_{\text{head}} \times b = 16 \times 2 \times 4 \times 64 \times 2 = 16{,}384 \tag{21}\]</div>
-<p>Here <span class="math-inline">\(n_{\text{layers}} = 16\)</span>, the 2 counts K and V, <span class="math-inline">\(n_{\text{kv}} = 4\)</span> key-value heads, <span class="math-inline">\(d_{\text{head}} = 64\)</span>, and <span class="math-inline">\(b = 2\)</span>
+<p>The <strong>KV cache</strong> needs a fixed number of bytes per token:</p>
+<div class="math-display">\[\begin{aligned} \text{KV bytes per token} &amp;= n_{\text{layers}} \times 2 \times n_{\text{kv}} \times d_{\text{head}} \times n_{\text{bytes}} \\ &amp;= 16 \times 2 \times 4 \times 64 \times 2 = 16{,}384 \end{aligned} \tag{21}\]</div>
+<p>Here <span class="math-inline">\(n_{\text{layers}} = 16\)</span> is the layer count, the factor 2 counts the key and the value, and <span class="math-inline">\(n_{\text{kv}} = 4\)</span> is the
+number of key-value heads. Each head has <span class="math-inline">\(d_{\text{head}} = 64\)</span> dimensions, and each number takes <span class="math-inline">\(n_{\text{bytes}} = 2\)</span>
 bytes in bf16.</p>
 <p>In words: every token stores one key and one value vector per key-value head per layer.</p>
 <div class="table-wrap"><table>
@@ -830,7 +863,7 @@ bytes in bf16.</p>
 <tbody>
 <tr>
 <td>TTFT</td>
-<td>Time to the first token: the prefill</td>
+<td>Time to the first token, which covers the prefill</td>
 </tr>
 <tr>
 <td>Tokens/s and tokens/s per GPU</td>
@@ -853,11 +886,11 @@ bytes in bf16.</p>
 <tbody>
 <tr>
 <td>GPU health</td>
-<td>Every GPU passes; ECC on with no errors</td>
+<td>Every GPU passes, with ECC on and no errors</td>
 </tr>
 <tr>
 <td>NCCL all-to-all bandwidth</td>
-<td>Bus bandwidth recorded, <code>#wrong</code> = 0; again with NVLink off</td>
+<td>Bus bandwidth recorded with <code>#wrong</code> = 0, then again with NVLink off</td>
 </tr>
 <tr>
 <td>GPU count</td>
@@ -889,7 +922,7 @@ bytes in bf16.</p>
 </tr>
 </tbody>
 </table></div>
-<p><strong>Seen:</strong> the first health check failed on one one-second power reading of 706.3 W; the re-run passed.</p>
+<p><strong>Seen:</strong> the first health check failed on a single one-second power reading of 706.3 W. The re-run passed.</p>
 </section><section class="sec"><div class="kicker">// § 13</div><h2 id="failure-modes-and-their-symptoms">Failure modes and their symptoms<a aria-hidden="true" class="anchor" href="#failure-modes-and-their-symptoms">#</a></h2>
 <div class="table-wrap"><table>
 <thead>
@@ -902,13 +935,13 @@ bytes in bf16.</p>
 <tbody>
 <tr>
 <td>Expert collapse</td>
-<td>MaxVio spikes; one expert gets all the tokens</td>
-<td>Raise the bias rate <span class="math-inline">\(\gamma\)</span>; check for dead experts</td>
+<td>MaxVio spikes and one expert gets all the tokens</td>
+<td>Raise the bias rate <span class="math-inline">\(\gamma\)</span> and check for dead experts</td>
 </tr>
 <tr>
 <td>Catastrophic forgetting (SFT)</td>
 <td>Follows instructions but loses general knowledge</td>
-<td>Lower the SFT rate, fewer epochs</td>
+<td>Lower the SFT learning rate and train fewer epochs</td>
 </tr>
 <tr>
 <td>Format not learned</td>
@@ -918,7 +951,7 @@ bytes in bf16.</p>
 <tr>
 <td>Loss does not decrease</td>
 <td>Flat from step 1</td>
-<td>Check the rate, the data loading and the gradient flow</td>
+<td>Check the learning rate, the data loading and the gradient flow</td>
 </tr>
 <tr>
 <td>Reward hacking (RL)</td>
@@ -933,12 +966,12 @@ bytes in bf16.</p>
 <tr>
 <td>Length explosion (RL)</td>
 <td>Answers grow without bound</td>
-<td>Add a length penalty, check the KL</td>
+<td>Add a length penalty and check the KL</td>
 </tr>
 <tr>
 <td>Router destabilizing (RL)</td>
 <td>MaxVio above 2× its baseline</td>
-<td>Raise β to 0.05, then halve the rate</td>
+<td>Raise β to 0.05, then halve the learning rate</td>
 </tr>
 <tr>
 <td>All-wrong or all-right groups (RL)</td>

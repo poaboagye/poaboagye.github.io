@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Troubleshooting · Prince Osei Aboagye</title>
-<meta name="description" content="One table of every defect recorded in this project&#39;s code, data, configuration, measurements and infrastructure, with its cause, its fix, and the stage that caught it.">
+<meta name="description" content="One table of nearly every defect recorded in this project&#39;s code, data, configuration, measurements and infrastructure. Each row gives the symptom, cause and fix, and the stage that caught it.">
 <meta name="author" content="Prince Osei Aboagye">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Troubleshooting">
-<meta property="og:description" content="One table of every defect recorded in this project&#39;s code, data, configuration, measurements and infrastructure, with its cause, its fix, and the stage that caught it.">
+<meta property="og:description" content="One table of nearly every defect recorded in this project&#39;s code, data, configuration, measurements and infrastructure. Each row gives the symptom, cause and fix, and the stage that caught it.">
 <meta property="og:url" content="https://poaboagye.github.io/guide/troubleshooting/">
 <meta name="twitter:card" content="summary">
 <link rel="alternate" type="application/rss+xml" title="Prince Osei Aboagye" href="/feed.xml">
@@ -50,26 +50,29 @@ document.documentElement.setAttribute('data-theme',t)})();
     <article class="article doc-article">
       <div class="post-kicker"><span class="sq" aria-hidden="true"></span>Guide</div>
       <h1 class="doc-title">Troubleshooting</h1>
-      <p class="doc-sum">One table of every defect recorded in this project&#39;s code, data, configuration, measurements and infrastructure, with its cause, its fix, and the stage that caught it.</p>
+      <p class="doc-sum">One table of nearly every defect recorded in this project&#39;s code, data, configuration, measurements and infrastructure. Each row gives the symptom, cause and fix, and the stage that caught it.</p>
       
       <section class="sec"><div class="kicker">// § 01</div><h2 id="how-to-use-this-page">How to use this page<a aria-hidden="true" class="anchor" href="#how-to-use-this-page">#</a></h2>
 <ul>
-<li>Search the page for the error message or the symptom you see.</li>
+<li><strong>Finding your bug.</strong> Search the page for the error message or the symptom you see.</li>
 <li><strong>Caught</strong> says where the bug showed up:
 <ul>
-<li><em>laptop</em>: the RTX 3060 and the CPU-only work before any H100;</li>
-<li><em>data</em>: building the datasets;</li>
-<li><em>rehearsal</em>: one H100 with shrunk models;</li>
-<li><em>main run</em>: 8×H100, the full model;</li>
-<li><em>control run</em>: one H100, Qwen2.5-Math-1.5B.</li>
+<li><strong>Laptop:</strong> my laptop’s RTX 3060, a 6 GB GPU, and the CPU-only work done before any H100, NVIDIA’s 80 GB data-centre GPU.</li>
+<li><strong>Data:</strong> building the datasets.</li>
+<li><strong>Rehearsal:</strong> one H100 running shrunk models, with 2 layers of hidden size 512, to check that every stage runs and records its metrics.</li>
+<li><strong>Main run:</strong> 8×H100 and the full model.</li>
+<li><strong>Control run:</strong> one H100 training Qwen2.5-Math-1.5B, an open math model, to test my reinforcement learning (RL) pipeline against a published curve.</li>
+<li><strong>One H100:</strong> a later test of the public code from a fresh clone, following this Guide.</li>
 </ul>
 </li>
-<li>The table lists every defect in code, data, configuration, measurement or infrastructure that my lab notebook
-records, with its fix. Corrections of wording and of plan documents are left out.</li>
-<li>Within each stage, rows follow the order in which I met them.</li>
+<li><strong>What the table covers.</strong> It lists nearly every defect in code, data, configuration, measurement or infrastructure
+that my lab notebook records, with its fix. Corrections of wording and of plan documents are left out.</li>
+<li><strong>Row order.</strong> Within each stage, rows roughly follow the order in which I met them.</li>
 </ul>
-<p>Three patterns run through the table. The most damaging bugs were silent: they exited 0 or gave plausible numbers. A
-one-GPU rehearsal cannot reach anything that needs several GPUs. And network storage changes what is slow.</p>
+<p>Three patterns run through the table. The most damaging bugs were silent. They exited with code 0, which signals
+success, or gave plausible numbers.</p>
+<p>A one-GPU rehearsal cannot reach anything that needs several GPUs. Network storage, a file system that lives on other
+machines, also changes what is slow.</p>
 </section><section class="sec"><div class="kicker">// § 02</div><h2 id="the-table">The table<a aria-hidden="true" class="anchor" href="#the-table">#</a></h2>
 <div class="table-wrap"><table>
 <thead>
@@ -82,962 +85,962 @@ one-GPU rehearsal cannot reach anything that needs several GPUs. And network sto
 </thead>
 <tbody>
 <tr>
-<td>every new shell takes about 1.4 s in NVIDIA’s container, and tests that time short commands fail</td>
-<td>the image’s <code>BASH_ENV</code> makes each non-interactive bash run <code>nvidia-smi</code> first; <code>env.sh</code> carries it into your shell</td>
-<td>expected and harmless for real runs; our timing tests unset <code>BASH_ENV</code> themselves</td>
-<td>one H100</td>
+<td>Every new shell takes about 1.4 s in NVIDIA’s container, and tests that time short commands fail</td>
+<td>The image sets <code>BASH_ENV</code>, the variable naming a file that every non-interactive bash runs first. That file calls <code>nvidia-smi</code>, NVIDIA’s GPU status tool, and <code>env.sh</code> carries the variable into your shell</td>
+<td>Expected, and harmless for real runs. My timing tests unset <code>BASH_ENV</code> themselves</td>
+<td>One H100</td>
 </tr>
 <tr>
-<td>pip refuses to install; the newest torch is far newer than MiniMind’s pinned libraries</td>
-<td>the OS manages the system Python, and MiniMind pins older packages</td>
-<td>a Python 3.12 venv with torch 2.11.0 for CUDA 13.0, later a full lock file</td>
-<td>laptop</td>
+<td>The system’s pip refuses to install packages, and the newest torch release is far newer than MiniMind’s pinned libraries</td>
+<td>The OS marks the system Python as externally managed, so pip refuses to change it. MiniMind, a small open language model with its training code, pins older packages</td>
+<td>A Python 3.12 venv, an isolated Python environment, with torch 2.11.0 built for CUDA 13.0. Later, a full lock file of exact package versions</td>
+<td>Laptop</td>
 </tr>
 <tr>
-<td>a run’s log appears only when the run ends</td>
-<td>Python buffers output written to a file</td>
-<td>run with <code>python -u</code></td>
-<td>laptop</td>
+<td>A run’s log appears only when the run ends</td>
+<td>Python buffers output written to a file, holding it until a block fills or the program ends</td>
+<td>Run with <code>python -u</code>, which turns that buffering off</td>
+<td>Laptop</td>
 </tr>
 <tr>
-<td>held-out tests exist only at the hardest tier</td>
-<td>the first curriculum held out GSM8K and MATH only</td>
-<td>train on train splits only; hold out six test sets, ASDiv 20% by question hash</td>
-<td>laptop</td>
+<td>Held-out tests, kept out of training, exist only at the hardest tier</td>
+<td>The first curriculum, my RL problem set in easy, medium and hard tiers, held out only GSM8K and MATH, two math benchmarks</td>
+<td>Train on train splits only, and hold out six test sets. ASDiv, which ships as one split, has 20% held out by a hash of each question</td>
+<td>Laptop</td>
 </tr>
 <tr>
-<td>later mini-batches look stable when they are not</td>
-<td>step values averaged in the first mini-batch, whose ratio is exactly 1</td>
-<td>report every mini-batch separately</td>
-<td>laptop</td>
+<td>Later mini-batches look stable when they are not. A mini-batch is the slice of a step’s answers used for one update</td>
+<td>Each step’s values were averaged together with the first mini-batch, whose ratio of new to old probability is exactly 1 before any update</td>
+<td>Report every mini-batch separately</td>
+<td>Laptop</td>
 </tr>
 <tr>
-<td>KL 0.94 between a policy and a reference with identical weights; 44–56% of tokens clipped</td>
-<td>old and reference log-probs were scored on the full batch and new ones on mini-batches, so the same rows went through different kernels, MiniMind’s padded and unpadded attention paths among them (the share of each was not isolated); about half the KL was bf16 rounding, the next row</td>
-<td>score old, new and reference log-probs in identical mini-batches: KL 0.94 → 0.51</td>
-<td>laptop</td>
+<td>A KL divergence of 0.94 between the policy being trained and a reference with identical weights. KL measures how far two distributions differ. With identical weights it should be 0. Clipping also took 44–56% of tokens out of the policy gradient</td>
+<td>Old and reference log-probs, the log-probabilities of the sampled tokens, were scored on the full batch, and new ones on mini-batches. So the same rows went through different GPU kernels, MiniMind’s padded and unpadded attention paths among them. The share of each was not isolated. About half the KL was rounding in bf16, a 16-bit floating-point format, as the next row shows</td>
+<td>Score old, new and reference log-probs in identical mini-batches. That cut the KL from 0.94 to 0.51</td>
+<td>Laptop</td>
 </tr>
 <tr>
-<td>one update moves the policy as much at 1e-7 as at 1e-6</td>
-<td>13% of the fp16 checkpoint’s weights sat on bf16 rounding ties, so any update flipped them</td>
-<td>compute every log-prob in fp32</td>
-<td>laptop</td>
+<td>One update moves the policy as much at a learning rate of 1e-7 as at 1e-6</td>
+<td>The checkpoint was stored in fp16, another 16-bit format, and 13% of its weights sat exactly halfway between two bf16 values. Any update broke those ties, and about half then jumped a full bf16 step, whatever the rate</td>
+<td>Compute every log-prob in fp32, the standard 32-bit format</td>
+<td>Laptop</td>
 </tr>
 <tr>
-<td>the KL mean jumps around</td>
-<td>the k3 estimator is a tail statistic: on the trained tokens the top 1% held 77–100% of the mean (35–66% on the untrained ones)</td>
-<td>report the KL’s median and p99 beside the mean</td>
-<td>laptop</td>
+<td>The KL’s mean jumps around</td>
+<td>The k3 estimator, the per-token KL estimate in use, is a tail statistic, so a few large values set its mean. On the trained tokens the top 1% held 77–100% of the mean, and 35–66% on the untrained ones</td>
+<td>Report the KL’s median and p99, its 99th percentile, beside the mean</td>
+<td>Laptop</td>
 </tr>
 <tr>
-<td>a “sampler gap” of 0.06–0.19 nats per token</td>
-<td>it compared two full forward passes in different precisions and batch layouts, not the sampler</td>
-<td>our own engine records the sampler’s log-probs; the old metric was renamed</td>
-<td>laptop</td>
+<td>A “sampler gap” of 0.06–0.19 nats per token, where a nat is the unit of information in natural logarithms</td>
+<td>It compared two full forward passes over the finished answers, in different precisions and batch layouts. The sampler, the code that draws each token, never had its own log-probs measured</td>
+<td>My own rollout engine, the code that generates training answers, records the sampler’s log-probs. The old metric has a new name</td>
+<td>Laptop</td>
 </tr>
 <tr>
-<td>an RL update could vanish when saved</td>
-<td>the trainer saved fp16 weights, whose step near 0.02 exceeds a typical RL weight change</td>
-<td>save fp32</td>
-<td>laptop</td>
+<td>An RL update could vanish when saved</td>
+<td>The trainer saved fp16 weights. Near a weight of 0.02, the gap between neighbouring fp16 values exceeds a typical RL weight change</td>
+<td>Save in fp32</td>
+<td>Laptop</td>
 </tr>
 <tr>
-<td>a replay matched for 40 steps, then differed in the 7th digit</td>
-<td>a GPU kernel sums in a varying order; PyTorch’s deterministic mode was off</td>
-<td><code>--deterministic on</code>, at 1.20× the time per step</td>
-<td>laptop</td>
+<td>A replay of an earlier run matched for 40 steps, then differed from the 4th to the 7th digit</td>
+<td>A GPU kernel sums in an order that varies from run to run, and floating-point sums depend on that order. PyTorch’s deterministic mode was off</td>
+<td><code>--deterministic on</code>, which makes PyTorch use deterministic kernels, at 1.20× the time per step</td>
+<td>Laptop</td>
 </tr>
 <tr>
-<td>evaluation logged only a total, and moved training’s random numbers</td>
-<td>evaluation shared training’s random stream</td>
-<td>a fixed evaluation seed, training’s state restored, per-problem results</td>
-<td>laptop</td>
+<td>Evaluation logged only a total, and it changed training’s random numbers</td>
+<td>Evaluation drew from training’s random-number stream</td>
+<td>A fixed evaluation seed, training’s random state restored afterwards, and a result for every problem</td>
+<td>Laptop</td>
 </tr>
 <tr>
-<td>logs point to “commit plus uncommitted changes”</td>
-<td>runs started from a dirty tree</td>
-<td>commit before every run; a run guard refuses uncommitted code</td>
-<td>laptop</td>
+<td>Logs point to “commit plus uncommitted changes”</td>
+<td>Runs started from a dirty tree, a working copy with uncommitted edits</td>
+<td>Commit before every run. A run guard, sourced by every run script, refuses uncommitted code</td>
+<td>Laptop</td>
 </tr>
 <tr>
-<td>a check passes that could never fail</td>
-<td>an assert compared a restored value with itself</td>
-<td>never assert a value against itself; make every check able to fail</td>
-<td>laptop</td>
+<td>A check passes that could never fail</td>
+<td>An assert compared a restored value with itself</td>
+<td>Never assert a value against itself, and make every check able to fail</td>
+<td>Laptop</td>
 </tr>
 <tr>
-<td>the deterministic-mode warning list is empty</td>
-<td>the parser matched one wording and missed “defaults to a non-deterministic algorithm”</td>
-<td>parse warnings broadly, and read them</td>
-<td>laptop</td>
+<td>The deterministic-mode warning list is empty</td>
+<td>The parser matched one wording and missed “defaults to a non-deterministic algorithm”</td>
+<td>Parse warnings with a broad pattern, and read them</td>
+<td>Laptop</td>
 </tr>
 <tr>
-<td>every update was off-policy</td>
-<td>rollouts used MiniMind’s hidden defaults: temperature 0.8, top-k 50, top-p 0.85</td>
-<td>our own rollout engine: temperature 1, no truncation, fp32, the sampler’s log-probs recorded</td>
-<td>laptop</td>
+<td>Every update was off-policy, trained on answers from a different distribution than the one the loss assumed</td>
+<td>Rollouts used MiniMind’s hidden defaults of temperature 0.8, top-k 50 and top-p 0.85. So answers came from a sharpened distribution, cut to the 50 likeliest tokens, then to the smallest set holding 85% of the probability</td>
+<td>My own rollout engine, sampling at temperature 1 with no truncation in fp32, and recording the sampler’s log-probs</td>
+<td>Laptop</td>
 </tr>
 <tr>
-<td>“accuracy rose” overstated what improved</td>
-<td>the grader reads only the final number</td>
-<td>the claim renamed to final-answer accuracy</td>
-<td>laptop</td>
+<td>The claim “accuracy rose” overstated what improved</td>
+<td>The grader, the code that scores answers, reads only the final number</td>
+<td>The claim was renamed to final-answer accuracy</td>
+<td>Laptop</td>
 </tr>
 <tr>
-<td>dense and MoE runs weighted tokens differently</td>
-<td>different micro-batching, and MiniMind averages the loss within each micro-batch</td>
-<td>the same micro-batching for both</td>
-<td>laptop</td>
+<td>Dense and MoE runs weighted tokens differently. An MoE, or mixture of experts, sends each token to a few of many expert sub-networks, where a dense model uses all its weights</td>
+<td>Different micro-batching, the split of each batch into slices that fit in memory. MiniMind averages the loss within each micro-batch</td>
+<td>The same micro-batching for both</td>
+<td>Laptop</td>
 </tr>
 <tr>
-<td>held-out SFT conversations share first prompts with training</td>
-<td>1,230 of 2,000 open with a training conversation’s first prompt</td>
-<td>resample by first prompt; report a novel subset</td>
-<td>laptop</td>
+<td>Held-out SFT conversations share first prompts with training. SFT, supervised fine-tuning, trains a model on example conversations</td>
+<td>1,230 of 2,000 open with the first prompt of a training conversation</td>
+<td>Resample by first prompt for the confidence intervals, and report a novel subset</td>
+<td>Laptop</td>
 </tr>
 <tr>
-<td>a model loads with mismatched keys and no error</td>
-<td>MiniMind’s loader skips them silently</td>
-<td>strict loading</td>
-<td>laptop</td>
+<td>A model loads with mismatched keys, the names of its weights, and raises no error</td>
+<td>MiniMind’s loader skips mismatched keys silently</td>
+<td>Strict loading, which fails on any mismatch</td>
+<td>Laptop</td>
 </tr>
 <tr>
-<td>cut-off conversations score a loss of 0</td>
-<td>a truncated assistant turn has no scored tokens</td>
-<td>leave them out and count them (fix specified)</td>
-<td>laptop</td>
+<td>Cut-off conversations score a loss of 0</td>
+<td>A truncated assistant turn has no scored tokens</td>
+<td>Leave them out, and report how many there were (fix specified)</td>
+<td>Laptop</td>
 </tr>
 <tr>
-<td>a run looks 1.63× slower than its twin</td>
-<td>a 23-minute laptop suspend inside one step</td>
-<td>block sleep during runs; record any suspend</td>
-<td>laptop</td>
+<td>A run looks 1.63× slower than its twin</td>
+<td>A 23-minute laptop suspend inside one step</td>
+<td>Block sleep during runs, and record any suspend</td>
+<td>Laptop</td>
 </tr>
 <tr>
-<td>a claim rule used a chance of 1/20</td>
-<td>the arms were paired by seed, so 3 of 3 by chance is 1/8</td>
-<td>the result reported as descriptive</td>
-<td>laptop</td>
+<td>A claim rule used a chance of 1/20</td>
+<td>The arms, the variants under comparison, shared each seed’s initialization and data order. So the runs were paired, and the chance that all 3 pairs favour the predicted arm by luck is 1/8</td>
+<td>The result was reported as descriptive, with no claim</td>
+<td>Laptop</td>
 </tr>
 <tr>
-<td>distillation runs out of memory in its first step</td>
-<td>micro-batch 32 × 4 with the teacher’s softened probabilities</td>
-<td>16 × 8, the same effective batch</td>
-<td>laptop</td>
+<td>Distillation, training a student model to match a teacher’s outputs, runs out of memory in its first step</td>
+<td>Micro-batch 32 × 4 with the teacher’s softened probabilities, spread out by a temperature above 1</td>
+<td>16 × 8, the same effective batch of 128 sequences per update</td>
+<td>Laptop</td>
 </tr>
 <tr>
-<td>the memory check passes runs that ran out of memory</td>
-<td>it compared only the reserved peak with a limit</td>
-<td>a run must also exit 0 and log its last step</td>
-<td>laptop</td>
+<td>The memory check passes runs that ran out of memory</td>
+<td>It compared only the reserved peak with a limit. That peak is the most memory held at once by PyTorch’s caching allocator, which keeps freed memory for reuse</td>
+<td>A run must also exit 0 and log its last step</td>
+<td>Laptop</td>
 </tr>
 <tr>
-<td>distilled students look no closer to their teacher</td>
-<td>measured at temperature 1 for a quantity trained at 1.5</td>
-<td>measure at the training temperature too (<code>--kl_temperature</code>)</td>
-<td>laptop</td>
+<td>Distilled students look no closer to their teacher</td>
+<td>Closeness was measured at temperature 1, for a quantity trained at 1.5</td>
+<td>Measure at the training temperature too (<code>--kl_temperature</code>)</td>
+<td>Laptop</td>
 </tr>
 <tr>
-<td>the setup cannot be reproduced from a fresh clone</td>
-<td>unpinned clones, data and packages</td>
-<td><code>day1_setup.sh</code>: pinned commits and revisions, a lock file, 22 input checksums</td>
-<td>laptop</td>
+<td>The setup cannot be reproduced from a fresh clone</td>
+<td>Unpinned clones, data and packages</td>
+<td>The script <code>day1_setup.sh</code>, with pinned commits and revisions, a lock file and 22 input checksums. A checksum is a fingerprint of a file’s contents</td>
+<td>Laptop</td>
 </tr>
 <tr>
-<td>a commit went in with failing tests; tests ran only from one folder</td>
-<td>the commit command ignored a test failure; relative paths</td>
-<td>commits stop on any failure; tests run from any directory</td>
-<td>laptop</td>
+<td>A commit went in with failing tests, and the tests ran only from one folder</td>
+<td>The commit command ignored a test failure, and the tests used relative paths</td>
+<td>Commits stop on any failure, and tests run from any directory</td>
+<td>Laptop</td>
 </tr>
 <tr>
-<td>a neutrality check compared the GPU with the CPU</td>
-<td>one of two trainers still saw the GPU</td>
-<td>redone with both on the CPU</td>
-<td>laptop</td>
+<td>A neutrality check, which must show that a change leaves training identical, compared the GPU with the CPU</td>
+<td>One of the two trainers still saw the GPU</td>
+<td>Redone with both on the CPU</td>
+<td>Laptop</td>
 </tr>
 <tr>
-<td>the k3 KL estimate is far too low</td>
-<td>k3 needs the policy to have no mass outside the sampler’s support, which truncation breaks</td>
-<td>the k1 estimator added</td>
-<td>laptop</td>
+<td>The k3 estimate of the KL between sampler and policy is far too low</td>
+<td>The k3 estimate needs the policy to put no mass outside the sampler’s support, the tokens it can draw. Truncation breaks that</td>
+<td>A k1 estimate, the mean of the sampler’s log-prob minus the policy’s over the sampled tokens. Truncation does not bias it</td>
+<td>Laptop</td>
 </tr>
 <tr>
-<td>the new engine evaluated at the training temperature, or silently used the old off-policy settings</td>
-<td>its defaults</td>
-<td>evaluation keeps its own protocol; missing sampling settings are refused</td>
-<td>laptop</td>
+<td>The new engine evaluated at the training temperature, or silently used the old off-policy settings</td>
+<td>The engine’s defaults</td>
+<td>Evaluation keeps its own protocol, and a run with missing sampling settings is refused</td>
+<td>Laptop</td>
 </tr>
 <tr>
-<td>the drift alert could never fire</td>
-<td>it read only the old re-scoring gap</td>
-<td>it reads the sampler–learner gap</td>
-<td>laptop</td>
+<td>The alert for drift between sampler and trainer could never fire</td>
+<td>It read only the old re-scoring gap</td>
+<td>It reads the sampler–learner gap, between the sampler’s log-probs and the trainer’s</td>
+<td>Laptop</td>
 </tr>
 <tr>
-<td>planted bugs passed all 17 engine tests</td>
-<td>early stops, random state and the clip window were untested</td>
-<td>28 tests, with a toy model of known logits and a chi-square test</td>
-<td>laptop</td>
+<td>Planted bugs, deliberate errors a test should catch, passed all 17 engine tests</td>
+<td>Early stops, the random state and the clip window had no tests</td>
+<td>28 tests, with a toy model of known logits and a chi-square test that its draws match them. Logits are the raw scores behind a model’s probabilities</td>
+<td>Laptop</td>
 </tr>
 <tr>
 <td><code>torch.quantile</code> fails on a large tensor</td>
-<td>it refuses inputs above 2^24 values</td>
-<td>percentiles by sorting</td>
-<td>laptop</td>
+<td>It refuses inputs above 2^24 values</td>
+<td>Percentiles computed by sorting</td>
+<td>Laptop</td>
 </tr>
 <tr>
-<td>the Wilson interval returns 0.9999999999999999 at k = n</td>
-<td>floating-point rounding</td>
-<td>exact bounds at k = 0 and k = n</td>
-<td>laptop</td>
+<td>The Wilson interval, a confidence interval for a success rate, returns 0.9999999999999999 at k = n, when all n trials succeed</td>
+<td>Floating-point rounding</td>
+<td>Exact bounds at k = 0 and k = n</td>
+<td>Laptop</td>
 </tr>
 <tr>
-<td>a learning rate chosen after seeing the results</td>
-<td>no rule written before the sweep</td>
-<td>an on-policy sweep with a rule fixed first; it chose 1e-7</td>
-<td>laptop</td>
+<td>A learning rate chosen after seeing the results</td>
+<td>No rule was written before the sweep, a set of runs at different rates</td>
+<td>An on-policy sweep, sampling from the policy being trained, with a rule fixed first. The rule chose 1e-7</td>
+<td>Laptop</td>
 </tr>
 <tr>
-<td>an analysis crash looks like “condition not met”; one failed run ends a whole batch</td>
-<td>both used exit code 1; no per-run stop rule</td>
-<td>exit code 3 for “not met”; a failed run stops only its own arm</td>
-<td>laptop</td>
+<td>An analysis crash looks like “condition not met”, and one failed run ends a whole batch</td>
+<td>Both used exit code 1, and there was no stop rule per run</td>
+<td>Exit code 3 for “not met”, and a failed run stops only its own arm</td>
+<td>Laptop</td>
 </tr>
 <tr>
-<td>the memory probe crashed with no rollout measured</td>
-<td><code>max</code> of an empty list</td>
-<td>fixed, with a test</td>
-<td>laptop</td>
+<td>The memory probe, my script that measures the peak memory of a rollout and an update, crashed with no rollout measured</td>
+<td>It took the <code>max</code> of an empty list</td>
+<td>Fixed, with a test</td>
+<td>Laptop</td>
 </tr>
 <tr>
-<td>a failing test would not have stopped a commit</td>
-<td>the test gate was piped into <code>tail</code>, so it saw <code>tail</code>’s exit status</td>
-<td>check the test command’s own status</td>
-<td>laptop</td>
+<td>A failing test would not have stopped a commit</td>
+<td>The commit’s test gate piped the tests into <code>tail</code>, so it saw <code>tail</code>’s exit status</td>
+<td>Check the test command’s own status</td>
+<td>Laptop</td>
 </tr>
 <tr>
-<td>a configuration “does not fit” although it never used the memory</td>
-<td>the fit rule used reserved memory, the allocator’s cache history</td>
-<td>cap the allocator, and count a fit as no out-of-memory under the cap</td>
-<td>laptop</td>
+<td>A configuration “does not fit” although it never used the memory</td>
+<td>The fit rule used reserved memory, which reflects the allocator’s cache history</td>
+<td>Cap the allocator, and count a fit as no out-of-memory error under the cap</td>
+<td>Laptop</td>
 </tr>
 <tr>
-<td>memory-probe review findings: unchecked headers, a leaking allocator variable, checkpointing not shown to run, results lost on a driver out-of-memory</td>
-<td>gaps in the probe and its tests</td>
-<td>each fixed, with a test</td>
-<td>laptop</td>
+<td>A review of the memory probe finds unchecked headers, a leaking allocator variable, and results that a driver out-of-memory error would lose. Activation checkpointing, which recomputes activations instead of storing them, was not shown to run</td>
+<td>Gaps in the probe and its tests</td>
+<td>Each fixed, with a test</td>
+<td>Laptop</td>
 </tr>
 <tr>
-<td>the MoE’s update runs out of memory with 1.2 GB idle in the allocator</td>
-<td>fragmentation</td>
-<td><code>PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True</code></td>
-<td>laptop</td>
+<td>The MoE’s update runs out of memory with 1.2 GB idle in the allocator</td>
+<td>Fragmentation, where free memory is split into pieces too small to use</td>
+<td><code>PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True</code>, which lets the allocator grow a memory segment instead of adding new ones</td>
+<td>Laptop</td>
 </tr>
 <tr>
-<td>MoE GSPO runs out of memory on the 6 GB card</td>
-<td>the rollout’s fp32 KV cache and attention scores, not the update</td>
-<td>not fixed: the MoE’s RL moved to the H100</td>
-<td>laptop</td>
+<td>MoE GSPO runs out of memory on the 6 GB card. GSPO is the RL method I used, which measures and clips the policy’s change per whole answer</td>
+<td>The rollout’s fp32 KV cache, the stored keys and values of earlier tokens, and its attention scores. The update itself fit</td>
+<td>Not fixed. The MoE’s RL moved to the H100</td>
+<td>Laptop</td>
 </tr>
 <tr>
-<td>FineWeb-Edu’s token count does not match ours</td>
-<td>it counts GPT-2 tokens</td>
-<td>measured 0.9804 Llama 3.2 tokens per GPT-2 token</td>
-<td>data</td>
+<td>FineWeb-Edu’s token count does not match mine. FineWeb-Edu is the educational web text I pretrained on</td>
+<td>It counts tokens from GPT-2’s tokenizer, a different way of splitting text into tokens</td>
+<td>Measured 0.9804 tokens per GPT-2 token with the Llama 3.2 tokenizer, which my model uses</td>
+<td>Data</td>
 </tr>
 <tr>
-<td>the answer checker accepts 35 wrong answers on 28 LaTeX problems</td>
-<td>math-verify tolerates loosely written gold answers</td>
-<td>9 dropped from training, 19 left out of the MATH score</td>
-<td>data</td>
+<td>The answer checker accepts 35 wrong answers on 28 LaTeX problems. LaTeX is a markup language widely used for writing math</td>
+<td>The math-verify library tolerates loosely written gold answers, the reference answers</td>
+<td>9 dropped from training, and 19 left out of the MATH score</td>
+<td>Data</td>
 </tr>
 <tr>
-<td>always answering “1” scores 8.33% on SVAMP</td>
-<td>small test sets with common answers</td>
-<td>report every gain beside the free-score floor</td>
-<td>data</td>
+<td>Always answering “1” scores 8.33% on SVAMP, a word-problem test set</td>
+<td>Small test sets with common answers</td>
+<td>Report every gain beside the free-score floor, the best score of a constant answer</td>
+<td>Data</td>
 </tr>
 <tr>
-<td>the data script’s workers cannot pickle their function, and could deadlock</td>
-<td>the test loaded the script without its module name; <code>fork</code> from a threaded process</td>
-<td>import by name; <code>spawn</code></td>
-<td>data</td>
+<td>The data script’s workers cannot pickle their function, and could deadlock. Pickling is Python’s object serialization, which multiprocessing uses to send objects to worker processes</td>
+<td>The test loaded the script without its module name. The pool also used <code>fork</code> from a process already running threads, which Python warns against</td>
+<td>Import by name, and start workers with <code>spawn</code></td>
+<td>Data</td>
 </tr>
 <tr>
-<td>decontamination drops some real documents</td>
-<td>stock phrases in MATH questions match 10-word runs</td>
-<td>accepted: 0.044% of documents</td>
-<td>data</td>
+<td>Decontamination, which removes text that overlaps a test set, drops some real documents</td>
+<td>Stock phrases in MATH questions match runs of 10 words</td>
+<td>Accepted, at 0.044% of documents</td>
+<td>Data</td>
 </tr>
 <tr>
 <td>SFT labels that round, or that few teacher samples agree on</td>
-<td>the upstream label is a majority vote with no minimum</td>
-<td>keep a question only with at least 16 of 32 votes</td>
-<td>data</td>
+<td>The label as published upstream is a majority vote over the teacher model’s samples, with no minimum</td>
+<td>Keep a question only if at least 16 of its 32 votes agree</td>
+<td>Data</td>
 </tr>
 <tr>
-<td>test questions with changed numbers survive decontamination</td>
-<td>a 10-word overlap misses a copy with new numbers</td>
-<td>10-word overlaps with numbers masked, and embedding near-duplicates</td>
-<td>data</td>
+<td>Test questions with changed numbers survive decontamination</td>
+<td>A 10-word overlap misses a copy with new numbers</td>
+<td>10-word overlaps with numbers masked, and near-duplicates found by embeddings, vectors that encode a sentence’s meaning</td>
+<td>Data</td>
 </tr>
 <tr>
-<td>the download script fails at once; a counter would crash; the rounding detector misses a known phrase</td>
-<td>a quoting error; a wrong argument type; a missing wording</td>
-<td>fixed before any run, by reading the script back</td>
-<td>data</td>
+<td>The download script fails at once, a counter would crash, and the rounding detector misses a known phrase</td>
+<td>A quoting error, a wrong argument type and a missing wording</td>
+<td>The first was fixed after its failed run. Reading the script back found the other two before any run</td>
+<td>Data</td>
 </tr>
 <tr>
-<td>the LaTeX filter rejects 16.0% of solutions while its unit tests pass</td>
-<td>every <code>$</code> was read as a math delimiter, so currency amounts broke whole solutions</td>
-<td>a currency-aware <code>$</code>; read real rejects</td>
-<td>data</td>
+<td>The LaTeX filter rejects 16.0% of solutions while its unit tests pass</td>
+<td>Every <code>$</code> was read as a math delimiter, so currency amounts broke whole solutions</td>
+<td>A currency-aware <code>$</code>, and reading real rejects</td>
+<td>Data</td>
 </tr>
 <tr>
-<td>the “equation false” filter flags correct solutions</td>
-<td>machine floats such as 0.6666666666666666, and labels read as numbers</td>
-<td>a separate float-artifact rule</td>
-<td>data</td>
+<td>The “equation false” filter flags correct solutions</td>
+<td>Machine floats such as 0.6666666666666666, which exact arithmetic cannot match, and labels read as numbers</td>
+<td>A separate rule for float artifacts</td>
+<td>Data</td>
 </tr>
 <tr>
-<td>a rounded label (11/3 as 3.67) passes with 32 of 32 votes</td>
-<td>the solution never wrote the rounding</td>
-<td>a rounded-label rule</td>
-<td>data</td>
+<td>A rounded label (11/3 as 3.67) passes with 32 of 32 votes</td>
+<td>The solution never wrote the rounding</td>
+<td>A rounded-label rule. It rejects a solution when an exact value in its text differs from the label but rounds to it</td>
+<td>Data</td>
 </tr>
 <tr>
-<td>“9 * 15 = 3x” read as “= 3”</td>
-<td>a number glued to a letter was not treated as a term</td>
-<td>a number followed by a letter ends the run</td>
-<td>data</td>
+<td>The equation check reads “9 * 15 = 3x” as “= 3”</td>
+<td>A number glued to a letter was not treated as a term</td>
+<td>A number followed by a letter ends the equation run</td>
+<td>Data</td>
 </tr>
 <tr>
-<td>two of the dataset authors’ own cleaning steps are missing</td>
-<td>found only by reading their recipe</td>
-<td>a 200-character minimum and a trim after the final box</td>
-<td>data</td>
+<td>Two of the dataset authors’ own cleaning steps are missing</td>
+<td>Found only by reading their recipe</td>
+<td>A 200-character minimum, and a trim after the final <code>\boxed{}</code> answer</td>
+<td>Data</td>
 </tr>
 <tr>
-<td>a blind check finds 4 of 50 labels wrong</td>
-<td>units split the rounded expressions</td>
-<td>read the arithmetic as a person would</td>
-<td>data</td>
+<td>A blind check, solving 50 kept questions without their labels, finds 4 of 50 labels wrong</td>
+<td>Two labels were rounded where units split the expression, and two questions were ill-posed</td>
+<td>Read the arithmetic as a person would</td>
+<td>Data</td>
 </tr>
 <tr>
-<td>an SFT answer ends <code>Thus, Rachel is \boxed{6} years ol</code></td>
-<td>the upstream generation was cut off, and copied faithfully</td>
-<td>reject solutions that end in a letter or a comma</td>
-<td>data</td>
+<td>An SFT answer ends <code>Thus, Rachel is \boxed{6} years ol</code></td>
+<td>The upstream generation was cut off, and my pipeline copied it faithfully</td>
+<td>Reject solutions that end in a letter or a comma</td>
+<td>Data</td>
 </tr>
 <tr>
-<td>a mixed number became a product</td>
-<td><code>9\frac{1}{3}</code> was converted to “9(1/3)”</td>
-<td>reject LaTeX mixed numbers</td>
-<td>data</td>
+<td>A mixed number became a product</td>
+<td><code>9\frac{1}{3}</code>, meaning 9⅓, was converted to “9(1/3)”, which reads as 9 × 1/3</td>
+<td>Reject LaTeX mixed numbers</td>
+<td>Data</td>
 </tr>
 <tr>
-<td>questions with one or two passing solutions are mostly bad</td>
-<td>ill-posed questions whose steps round</td>
-<td>drop a question when at least half its solutions round</td>
-<td>data</td>
+<td>Questions with one passing solution are mostly bad, and those with two are about half bad</td>
+<td>Ill-posed questions, with no exact answer, whose steps round</td>
+<td>Drop a question when at least half its solutions round</td>
+<td>Data</td>
 </tr>
 <tr>
-<td>“cannot discard a fraction of a nickel” passes the rounding filter</td>
-<td>the phrase list missed other verbs</td>
-<td>match “can’t … a fraction” with any short verb</td>
-<td>data</td>
+<td>The phrase “cannot discard a fraction of a nickel” passes the rounding filter</td>
+<td>The phrase list missed other verbs</td>
+<td>Match “can’t … a fraction” with any verb of one to three words</td>
+<td>Data</td>
 </tr>
 <tr>
-<td>unit stripping invents false equations</td>
-<td>an algebra variable was eaten as a unit word</td>
-<td>the unit-stripped view may only flag rounding</td>
-<td>data</td>
+<td>Unit stripping, which removes unit words before checking arithmetic, invents false equations</td>
+<td>An algebra variable was removed as a unit word</td>
+<td>The unit-stripped view may only flag rounding</td>
+<td>Data</td>
 </tr>
 <tr>
 <td>1,159 questions have more than 32 solutions</td>
-<td>repeated question texts whose solutions merged</td>
-<td>open</td>
-<td>data</td>
+<td>Repeated question texts, whose solutions merged</td>
+<td>Open</td>
+<td>Data</td>
 </tr>
 <tr>
-<td>Megatron’s <code>--help</code> crashes</td>
-<td>a stray <code>%</code> in one help string</td>
-<td>build the parser in code to check flags</td>
-<td>laptop</td>
+<td>Megatron’s <code>--help</code> crashes. Megatron-LM is NVIDIA’s training library</td>
+<td>A stray <code>%</code> in one help string</td>
+<td>Build the parser in code to check flags</td>
+<td>Laptop</td>
 </tr>
 <tr>
-<td>Megatron has no sequence-level ratio, and long answers weigh more</td>
-<td>its RL loss is token-level and divides by the token count</td>
-<td>our patch: one ratio and one clip per answer, each answer weighted once</td>
-<td>laptop</td>
+<td>Megatron has no sequence-level ratio, one per whole answer, and long answers weigh more</td>
+<td>Its RL loss works per token and divides by the token count</td>
+<td>My patch, with one ratio and one clip per answer, and each answer weighted once</td>
+<td>Laptop</td>
 </tr>
 <tr>
-<td>a flag block would have trained a different model</td>
-<td>Megatron’s defaults are LayerNorm, dropout 0.1, no SwiGLU, learned positions; one flag did not exist; <code>--split</code> re-split the training file</td>
-<td>the tested arrays in <code>common.sh</code>; separate training and validation paths</td>
-<td>laptop</td>
+<td>A flag block would have trained a different model</td>
+<td>Megatron defaults to LayerNorm, dropout 0.1, no SwiGLU activation and learned position embeddings. My model uses RMSNorm, no dropout, SwiGLU and rotary positions (RoPE). One flag did not exist, and <code>--split</code> re-split the training file</td>
+<td>The tested arrays in <code>common.sh</code>, and separate training and validation paths</td>
+<td>Laptop</td>
 </tr>
 <tr>
-<td>each 40-step study arm would write ~110 GB and start from the previous arm</td>
-<td>Megatron saves at the exit interval, and the arms shared <code>--save</code> and <code>--load</code></td>
-<td>weights-only saves, each arm in its own folder</td>
-<td>laptop</td>
+<td>Each 40-step study arm would write ~110 GB and start from the previous arm’s weights</td>
+<td>Megatron saves a checkpoint at the exit interval, and the arms shared <code>--save</code> and <code>--load</code></td>
+<td>Weights-only saves, each arm in its own folder</td>
+<td>Laptop</td>
 </tr>
 <tr>
-<td>no training curves in W&amp;B</td>
-<td>Megatron logs scalars to W&amp;B only inside its TensorBoard branch; <code>--wandb-save-dir</code> defaults from <code>--save</code></td>
+<td>No training curves in W&amp;B, the Weights &amp; Biases dashboard</td>
+<td>Megatron sends scalars to W&amp;B only from its TensorBoard code path, so TensorBoard, a second logging tool, must be on. Also, <code>--wandb-save-dir</code> takes its default from <code>--save</code></td>
 <td><code>--tensorboard-dir</code> and <code>--wandb-save-dir</code> on every run</td>
-<td>laptop</td>
+<td>Laptop</td>
 </tr>
 <tr>
-<td>a fix would have lost MaxVio</td>
-<td>Megatron writes the expert counts only under <code>--save</code></td>
-<td>a separate save array for the study arms</td>
-<td>laptop</td>
+<td>Removing <code>--save</code> from the study arms, an earlier fix, would have lost MaxVio</td>
+<td>Megatron writes the expert counts only under <code>--save</code>. MaxVio, computed from those counts, is the busiest expert’s load divided by the mean load, minus 1</td>
+<td>A separate save array for the study arms</td>
+<td>Laptop</td>
 </tr>
 <tr>
-<td>Megatron’s router metrics cannot be switched on</td>
-<td>nothing in the training loop calls them, and no flag exists</td>
-<td>the MoE handbook’s <code>router_watch.py</code> and <code>expert_watch.py</code></td>
-<td>laptop</td>
+<td>Megatron’s router metrics cannot be switched on. The router is the layer that picks each token’s experts</td>
+<td>Nothing in the training loop calls them, and no flag exists</td>
+<td>The Hugging Face MoE handbook’s <code>router_watch.py</code> and <code>expert_watch.py</code></td>
+<td>Laptop</td>
 </tr>
 <tr>
-<td>the solve rate can be negative</td>
-<td>it was defined as the mean reward</td>
-<td>the share of correct answers</td>
-<td>laptop</td>
+<td>The solve rate can be negative</td>
+<td>It was defined as the mean reward, which can be negative</td>
+<td>The share of correct answers</td>
+<td>Laptop</td>
 </tr>
 <tr>
-<td>every launch stops in <code>validate_args</code></td>
-<td><code>--log-max-attention-logit</code> needs Transformer Engine 2.9 or newer</td>
-<td>a setup check for the version</td>
-<td>laptop</td>
+<td>Every launch stops in <code>validate_args</code>, Megatron’s argument check</td>
+<td><code>--log-max-attention-logit</code> needs Transformer Engine 2.9 or newer. Transformer Engine is NVIDIA’s library of fast transformer kernels</td>
+<td>A setup check for the version</td>
+<td>Laptop</td>
 </tr>
 <tr>
-<td>the patch’s equivalence test is too strict, then never tests the clip</td>
-<td>a float32 cast; random batches never clipped</td>
-<td>tolerance 1e-7 with the reason; every batch forces a clip each way</td>
-<td>laptop</td>
+<td>The patch’s equivalence test, against my reference GSPO code, is first too strict, then never tests the clip</td>
+<td>A float32 cast in the reference code, and random batches that never clipped</td>
+<td>A tolerance of 1e-7, with the reason written in the test. Every batch now forces a clip in each direction</td>
+<td>Laptop</td>
 </tr>
 <tr>
-<td>Megatron’s SFT formats write unknown markers, and never append the end token</td>
-<td>formats built for other tokenizers</td>
-<td>the identity format, with the end token in the assistant turn</td>
-<td>laptop</td>
+<td>Megatron’s SFT formats write unknown markers, and the SFT dataset never appends the end token</td>
+<td>Formats built for other tokenizers</td>
+<td>The identity format, which joins the messages unchanged, with the end token in the assistant turn</td>
+<td>Laptop</td>
 </tr>
 <tr>
 <td>SFT would crash at the first padding, or silently drop a token from the loss</td>
-<td>Megatron’s pad is <code>&lt;unk&gt;</code>, which Llama 3.2 lacks</td>
-<td>our patch: the tokenizer’s own pad, refused if equal to the end token</td>
-<td>laptop</td>
+<td>Megatron’s pad token is <code>&lt;unk&gt;</code>, which Llama 3.2 lacks</td>
+<td>My patch uses the tokenizer’s own pad token, and refuses one equal to the end token</td>
+<td>Laptop</td>
 </tr>
 <tr>
 <td>SFT rows would be ~96% padding</td>
-<td>one example per JSONL line</td>
-<td>pack about 24 examples per line</td>
-<td>laptop</td>
+<td>One example per line of the JSONL file, in which every line is a JSON record. Megatron turns each line into one 4,096-token row</td>
+<td>Pack about 24 examples per line</td>
+<td>Laptop</td>
 </tr>
 <tr>
-<td>the SFT dataset asserts that reset flags are off</td>
-<td>pretraining’s data array sets them</td>
-<td><code>sft.sh</code> leaves them out</td>
-<td>laptop</td>
+<td>The SFT dataset asserts that the reset flags for attention masks and position ids are off</td>
+<td>Pretraining’s data array sets them</td>
+<td>The script <code>sft.sh</code> leaves them out</td>
+<td>Laptop</td>
 </tr>
 <tr>
-<td>Megatron will not load our agent</td>
-<td>it loads only allowlisted agents</td>
-<td>our patch registers it</td>
-<td>laptop</td>
+<td>Megatron will not load my agent, the class that supplies problems and scores answers</td>
+<td>It loads only allowlisted agents</td>
+<td>My patch registers it</td>
+<td>Laptop</td>
 </tr>
 <tr>
 <td><code>validate_args</code> refuses <code>--save-interval 50</code></td>
 <td>RL intervals count updates, 4 per GSPO step</td>
-<td>200</td>
-<td>laptop</td>
+<td>200, which is 50 GSPO steps</td>
+<td>Laptop</td>
 </tr>
 <tr>
 <td><code>--seq-length</code> given twice</td>
-<td>the model array and the RL value</td>
-<td>one value; the duplicate check caught it</td>
-<td>laptop</td>
+<td>Once by the model array and once as the RL value, and Megatron silently keeps the last</td>
+<td>One value. The duplicate check caught it</td>
+<td>Laptop</td>
 </tr>
 <tr>
-<td>pass@k near 0 although answers are right</td>
-<td>Megatron counts a pass only at reward exactly 1.0; a right answer of ours scores 1.1</td>
-<td>evaluation agents that judge correctness</td>
-<td>laptop</td>
+<td>The pass@k score, the chance that at least one of k sampled answers is right, stays near 0 although answers are right</td>
+<td>Megatron counts a pass only at a reward of exactly 1.0, and a right, well-formed answer of mine scores 1.1</td>
+<td>Evaluation agents that judge correctness directly</td>
+<td>Laptop</td>
 </tr>
 <tr>
-<td>the first in-run evaluation would crash; an evaluation-only config is refused</td>
-<td>our reward needs the token count; a config with no training weight</td>
-<td>score with the token count; keep one training agent</td>
-<td>laptop</td>
+<td>The first in-run evaluation would crash, and an evaluation-only config is refused</td>
+<td>My reward needs the token count, and Megatron refuses a config with no training weight</td>
+<td>Score with the token count, and keep one training agent</td>
+<td>Laptop</td>
 </tr>
 <tr>
-<td>evaluation-only runs log nothing</td>
-<td>that mode writes no TensorBoard scalars</td>
-<td>log the means, and one JSON line per problem</td>
-<td>laptop</td>
+<td>Evaluation-only runs log nothing</td>
+<td>That mode writes no TensorBoard scalars</td>
+<td>Log the means, and one JSON line per problem</td>
+<td>Laptop</td>
 </tr>
 <tr>
-<td>calibration runs would write full checkpoints</td>
+<td>Calibration runs, the short runs that choose the learning rate, would write full checkpoints</td>
 <td>Megatron saves at the exit when <code>--save</code> is set</td>
-<td>calibration mode sets no <code>--save</code></td>
-<td>laptop</td>
+<td>Calibration mode sets no <code>--save</code></td>
+<td>Laptop</td>
 </tr>
 <tr>
-<td>the profiler would capture nothing</td>
-<td><code>--profile</code> alone marks a range for an external nsys</td>
+<td>The profiler would capture nothing</td>
+<td><code>--profile</code> alone marks a range for an external nsys, NVIDIA’s Nsight Systems profiler</td>
 <td><code>--profile --use-pytorch-profiler</code></td>
-<td>laptop</td>
+<td>Laptop</td>
 </tr>
 <tr>
-<td>about 20 lines of our command file became a single space</td>
-<td>uncertain; consistent with typing over a selection</td>
-<td>restored from git</td>
-<td>laptop</td>
+<td>About 20 lines of my command file became a single space</td>
+<td>Uncertain, though consistent with typing over a selection</td>
+<td>Restored from git</td>
+<td>Laptop</td>
 </tr>
 <tr>
-<td>Megatron’s distillation config fails with ModelOpt 0.48; distillation refuses <code>--manual-gc</code></td>
-<td>two keys were removed; ModelOpt’s own rule</td>
-<td>our <code>distill_alpha05.yaml</code>; a logging array without manual GC</td>
-<td>laptop</td>
+<td>Megatron’s distillation config fails with ModelOpt 0.48, NVIDIA’s model-optimization library. Distillation also refuses <code>--manual-gc</code></td>
+<td>ModelOpt removed two keys that the config uses, and the refusal is ModelOpt’s own rule</td>
+<td>My own <code>distill_alpha05.yaml</code>, and a logging array without manual garbage collection (GC)</td>
+<td>Laptop</td>
 </tr>
 <tr>
-<td>the PTQ stage and the teacher config fail Megatron’s checks</td>
-<td>a missing <code>--save-interval</code>; lists where single values belong</td>
-<td>both fixed, found by <code>validate_args</code> and a new test</td>
-<td>laptop</td>
+<td>The PTQ stage and the teacher config fail Megatron’s checks. PTQ, post-training quantization, converts trained weights to 4 bits without more training</td>
+<td>A missing <code>--save-interval</code>, and lists where single values belong</td>
+<td>Both fixed, found by <code>validate_args</code> and a new test</td>
+<td>Laptop</td>
 </tr>
 <tr>
-<td>the image ships an older ModelOpt, which every entry point imports</td>
-<td>its mere presence switches code paths</td>
-<td>install ModelOpt 0.48.0 at setup, for every run</td>
-<td>laptop</td>
+<td>The image ships an older ModelOpt, which every Megatron entry point imports</td>
+<td>Its mere presence switches code paths</td>
+<td>Install ModelOpt 0.48.0 at setup, for every run</td>
+<td>Laptop</td>
 </tr>
 <tr>
-<td>the inference engine requires flash-attn 2.7.3 or newer, which Megatron does not install</td>
-<td>a hard assertion with no fallback</td>
-<td>the setup script stops without it</td>
-<td>laptop</td>
+<td>Megatron’s inference engine, which generates GSPO’s rollouts, requires flash-attn 2.7.3 or newer. Megatron does not install this library of fast attention kernels</td>
+<td>A hard assertion with no fallback</td>
+<td>The setup script stops without it</td>
+<td>Laptop</td>
 </tr>
 <tr>
 <td>GSPO fails to launch with the rehearsal’s settings</td>
-<td>the shrunk batch gave 32 updates per step, which the intervals did not divide</td>
-<td>separate RL shrink settings, <code>PROMPTS_PER_STEP=8</code>, and a rehearsal mode in the flag check</td>
-<td>laptop</td>
+<td>The shrunk batch gave 32 updates per step, and the intervals, 200 and 4, are not multiples of 32</td>
+<td>Separate RL shrink settings with <code>PROMPTS_PER_STEP=8</code>, and a rehearsal mode in the flag check. That check runs every launch script through Megatron’s own argument checks</td>
+<td>Laptop</td>
 </tr>
 <tr>
-<td>the curriculum’s step size could drift from <code>gspo.sh</code></td>
-<td>512 rollouts were hard-coded in the config</td>
+<td>The curriculum’s step size could drift from <code>gspo.sh</code></td>
+<td>512 rollouts per step were hard-coded in the config</td>
 <td><code>gspo.sh</code> exports the rollouts per step, with a test</td>
-<td>laptop</td>
+<td>Laptop</td>
 </tr>
 <tr>
-<td>personal paths in 44 committed files; a cleanup altered evidence logs</td>
-<td>tools print absolute paths; reading <code>.out</code> files as text turned carriage returns into new lines</td>
-<td>byte-for-byte replacement; changes to evidence checked one for one</td>
-<td>laptop</td>
+<td>Personal paths in 44 committed files, and a cleanup that altered evidence logs</td>
+<td>Tools print absolute paths. Reading <code>.out</code> files as text turned their carriage returns into new lines</td>
+<td>A byte-for-byte replacement, with changes to evidence checked one for one</td>
+<td>Laptop</td>
 </tr>
 <tr>
 <td><code>finish_reason</code> reads “stop” even at the sequence cap</td>
-<td>Megatron says “length” only when a token limit was requested</td>
-<td>the reward reads “stopped short of the cap” instead</td>
-<td>laptop</td>
+<td>Megatron says “length” only when a token limit was requested, and the RL engine requests none</td>
+<td>The reward counts an answer as finished only if it stopped short of the cap</td>
+<td>Laptop</td>
 </tr>
 <tr>
-<td>full recomputation came back for the Qwen model; a test could not override a placeholder</td>
-<td>the model-family block sat above the recompute array; a <code>dict()</code> with a shared key</td>
-<td>the block moved to the end of <code>common.sh</code>; test values last</td>
-<td>laptop</td>
+<td>Full recomputation came back for the Qwen model, and a test could not override a placeholder. Full recomputation reruns each layer’s forward pass during the backward pass to save memory</td>
+<td>The model-family block sat above the recompute array, so the array’s setting still applied. The test used a <code>dict()</code> with a shared key</td>
+<td>The block moved to the end of <code>common.sh</code>, and the test’s values now come last</td>
+<td>Laptop</td>
 </tr>
 <tr>
-<td>pip refuses to install on the image</td>
-<td>it marks its system Python as externally managed</td>
-<td><code>PIP_BREAK_SYSTEM_PACKAGES=1</code> in the setup script</td>
-<td>rehearsal</td>
+<td>The image’s pip refuses to install packages</td>
+<td>The image marks its system Python as externally managed</td>
+<td><code>PIP_BREAK_SYSTEM_PACKAGES=1</code> in the setup script, acceptable in a disposable container</td>
+<td>Rehearsal</td>
 </tr>
 <tr>
-<td>rsync exits with code 23</td>
-<td>the network volume refuses <code>chown</code></td>
+<td>An rsync copy exits with code 23, rsync’s code for a partial transfer</td>
+<td>The network volume refuses <code>chown</code>, which sets a file’s owner</td>
 <td><code>--no-owner --no-group</code></td>
-<td>rehearsal</td>
+<td>Rehearsal</td>
 </tr>
 <tr>
-<td><code>df</code> shows 547 TB free on a 100 GB volume</td>
-<td>on network storage it reports the whole cluster</td>
-<td>size the volume when you create the machine</td>
-<td>rehearsal</td>
+<td>The disk-space command <code>df</code> shows 547 TB free on a 100 GB volume</td>
+<td>On network storage it reports the whole storage cluster</td>
+<td>Size the volume when you create the machine</td>
+<td>Rehearsal</td>
 </tr>
 <tr>
-<td>no tokenizer library on the image</td>
-<td>it lacks transformers</td>
-<td>transformers 5.14.1, Megatron’s CI version</td>
-<td>rehearsal</td>
+<td>No tokenizer library on the image</td>
+<td>The image lacks transformers, Hugging Face’s model library</td>
+<td>Install transformers 5.14.1, the version Megatron’s continuous-integration (CI) tests use</td>
+<td>Rehearsal</td>
 </tr>
 <tr>
-<td><code>torch.compile</code> fails: Triton cannot find <code>cuda.h</code></td>
-<td>an SSH shell had 12 environment variables against the container’s 114</td>
-<td>copy the container’s environment from <code>/proc/1/environ</code></td>
-<td>rehearsal</td>
+<td><code>torch.compile</code> fails because Triton, the compiler it uses for GPU kernels, cannot find <code>cuda.h</code></td>
+<td>An SSH shell had 12 environment variables against the container’s 114</td>
+<td>Copy the container’s environment from <code>/proc/1/environ</code>, the variables of its first process</td>
+<td>Rehearsal</td>
 </tr>
 <tr>
-<td>the 40-step arms write no expert counts</td>
-<td>counts are written only on multiples of the interval, 100</td>
-<td>every 10 steps for the arms</td>
-<td>rehearsal</td>
+<td>The 40-step arms write no expert counts</td>
+<td>Counts are written only at multiples of the interval, which was 100</td>
+<td>Every 10 steps for the arms</td>
+<td>Rehearsal</td>
 </tr>
 <tr>
-<td>no TFLOP/s or step time in W&amp;B</td>
+<td>No TFLOP/s and no step time in W&amp;B. TFLOP/s means trillions of floating-point operations per second</td>
 <td>Megatron sends them only with <code>--log-timers-to-tensorboard</code></td>
-<td>the flag in the shared logging array</td>
-<td>rehearsal</td>
+<td>The flag in the shared logging array</td>
+<td>Rehearsal</td>
 </tr>
 <tr>
-<td>the overlap arm stops after 29 s, though the flag check passed</td>
-<td>its check lives in the <code>TransformerConfig</code>, which the flag check did not build</td>
-<td>the flag check builds the config</td>
-<td>rehearsal</td>
+<td>The overlap arm, which overlaps expert communication with computation, stops after 29 s, though the flag check passed</td>
+<td>Its check lives in the <code>TransformerConfig</code>, which the flag check did not build</td>
+<td>The flag check now builds the config</td>
+<td>Rehearsal</td>
 </tr>
 <tr>
-<td><code>ModuleNotFoundError: openai</code>; “please install the messagepack library”; “Web backend framework (Quart) not available”</td>
-<td>the image lacks the RL loop’s optional packages</td>
-<td>install them at Megatron’s lock versions; setup checks every optional-import flag</td>
-<td>rehearsal</td>
+<td><code>ModuleNotFoundError: openai</code>, then “please install the messagepack library”, then “Web backend framework (Quart) not available”</td>
+<td>The image lacks the RL loop’s optional packages</td>
+<td>Install them at the versions in Megatron’s lock file. Setup now checks every optional-import flag</td>
+<td>Rehearsal</td>
 </tr>
 <tr>
 <td><code>float(None)</code> in the learning-rate scheduler of an evaluation</td>
 <td>Megatron builds the scheduler even with <code>--skip-train</code></td>
 <td><code>--lr 0</code></td>
-<td>rehearsal</td>
+<td>Rehearsal</td>
 </tr>
 <tr>
-<td>an <code>AttributeError</code> at the first RL update</td>
+<td>The first RL update would raise an <code>AttributeError</code>, found by an audit before any update</td>
 <td><code>--check-for-spiky-loss</code> calls a method Megatron lacks</td>
-<td>off for RL runs</td>
-<td>rehearsal</td>
+<td>Off for RL runs</td>
+<td>Rehearsal</td>
 </tr>
 <tr>
 <td><code>max_tokens (16384) must be &gt;= max_requests (81916)</code> at engine start</td>
-<td>the engine admits as many requests as KV blocks unless told otherwise</td>
-<td>the dynamic-batching limits: 128 requests, 8,192 tokens</td>
-<td>rehearsal</td>
+<td>The dynamic engine, which batches requests as they arrive and finish, admits as many requests as KV-cache blocks unless told otherwise</td>
+<td>The dynamic-batching limits, 128 requests and 8,192 tokens</td>
+<td>Rehearsal</td>
 </tr>
 <tr>
 <td><code>add_scalar('max_attention_logit', None)</code> in an evaluation</td>
-<td>inference-only mode has no training forward</td>
-<td>the flag left out of <code>eval.sh</code></td>
-<td>rehearsal</td>
+<td>Inference-only mode runs no training forward pass</td>
+<td>The flag left out of <code>eval.sh</code></td>
+<td>Rehearsal</td>
 </tr>
 <tr>
 <td><code>KeyError: 'optimizer'</code> in the weights-only copy</td>
 <td>Megatron restores the optimizer unless told not to</td>
 <td><code>--no-load-optim --no-load-rng</code></td>
-<td>rehearsal</td>
+<td>Rehearsal</td>
 </tr>
 <tr>
-<td>the sampler–learner “gap” equals the answers’ −log p</td>
-<td>with importance correction off, Megatron puts zeros in the batch</td>
-<td>keep the engine’s log-probs; treat an all-zero tensor as missing</td>
-<td>rehearsal</td>
+<td>The sampler–learner “gap” equals the answers’ −log p</td>
+<td>With importance correction off, Megatron puts zeros in the batch where the engine’s log-probs belong. That correction reweights answers for the sampler–learner mismatch</td>
+<td>Keep the engine’s log-probs, and treat an all-zero tensor as missing</td>
+<td>Rehearsal</td>
 </tr>
 <tr>
-<td>an evaluation reports loss 11.85 and exits 0</td>
-<td>the checkpoint was missing, so Megatron started from random weights</td>
+<td>An evaluation reports loss 11.85 and exits 0</td>
+<td>The checkpoint was missing, so Megatron started from random weights. A loss of 11.85 is about ln of the vocabulary size, the loss of a uniform guess</td>
 <td><code>--exit-on-missing-checkpoint</code> on every load</td>
-<td>rehearsal</td>
+<td>Rehearsal</td>
 </tr>
 <tr>
-<td>the RL restart starts over, and the tracker drops from 61 to 13</td>
-<td><code>--finetune</code> on the restart</td>
-<td>no <code>--finetune</code>; the flag check refuses it</td>
-<td>rehearsal</td>
+<td>The RL restart starts over, and the checkpoint tracker drops from 61 to 13</td>
+<td><code>--finetune</code> on the restart, which loads a checkpoint as a new run at iteration 0</td>
+<td>No <code>--finetune</code>, and the flag check refuses it</td>
+<td>Rehearsal</td>
 </tr>
 <tr>
-<td>the policy moves with every advantage 0: KL 4.6e-4 after one update</td>
-<td>the V4 expert-bias rule kept updating</td>
-<td>the bias frozen in GSPO and the 4-bit stages</td>
-<td>rehearsal</td>
+<td>The policy moves with every advantage 0, reaching a KL of 4.6e-4 after one update. An advantage is how many group standard deviations an answer scored above its group’s mean</td>
+<td>The V4 expert-bias rule kept updating. DeepSeek-V4 inherited this rule from DeepSeek-V3. It moves each expert’s routing bias by up to 1e-3 per update</td>
+<td>The bias frozen in GSPO and the 4-bit stages</td>
+<td>Rehearsal</td>
 </tr>
 <tr>
-<td>PTQ stops building its calibration loader</td>
-<td>its default dataset is gated</td>
-<td>a local file of 64 curriculum questions</td>
-<td>rehearsal</td>
+<td>PTQ stops while building its calibration loader, which feeds sample text through the model</td>
+<td>Its default dataset is gated, so it needs approved access</td>
+<td>A local file of 64 curriculum questions</td>
+<td>Rehearsal</td>
 </tr>
 <tr>
-<td>QAD stops in the scheduler</td>
-<td>the warm-up was longer than the decay</td>
-<td>a shorter warm-up</td>
-<td>rehearsal</td>
+<td>QAD stops in the scheduler. QAD, quantization-aware distillation, trains the 4-bit model to match the bf16 one</td>
+<td>The warm-up, the learning rate’s starting ramp, was longer than the decay</td>
+<td>A shorter warm-up</td>
+<td>Rehearsal</td>
 </tr>
 <tr>
-<td><code>RuntimeError: expected 3D tensor</code> in Transformer Engine’s fused RoPE</td>
-<td>micro-batch 2: Megatron’s RL forward holds one packed row</td>
-<td>micro-batch 1; the flag check refuses more</td>
-<td>rehearsal</td>
+<td><code>RuntimeError: expected 3D tensor</code> in Transformer Engine’s fused RoPE kernel</td>
+<td>Micro-batch 2, while Megatron’s RL forward pass holds exactly one packed row, with all its tokens laid end to end</td>
+<td>Micro-batch 1, and the flag check refuses more</td>
+<td>Rehearsal</td>
 </tr>
 <tr>
-<td>a crashed run holds 25.9 GB at 0% GPU for 24 minutes</td>
-<td>the inference coordinator was not a daemon process</td>
-<td>a daemon in our patch, and the stall guard</td>
-<td>rehearsal</td>
+<td>A crashed run holds 25.9 GB at 0% GPU for 24 minutes</td>
+<td>The inference coordinator, a helper process of the engine, was not a daemon. Python ends daemon child processes at exit but waits for the others. So Python waited for the coordinator, which waited for a shutdown message that never came</td>
+<td>A daemon coordinator in my patch, plus the stall guard. The guard stops a run whose logs go quiet for a set time, 15 minutes by default</td>
+<td>Rehearsal</td>
 </tr>
 <tr>
-<td>every run finished up to 30 s late</td>
-<td>the stall guard slept a full poll interval</td>
-<td>it waits on the process with a timeout</td>
-<td>rehearsal</td>
+<td>Every run would have finished up to 30 s late</td>
+<td>The stall guard slept a full poll interval before noticing that a run had ended</td>
+<td>It waits on the process with a timeout</td>
+<td>Rehearsal</td>
 </tr>
 <tr>
-<td>“Missing key … decoder.final_layernorm._extra_state” loading a 4-bit checkpoint</td>
+<td>“Missing key … decoder.final_layernorm._extra_state” when loading a 4-bit checkpoint</td>
 <td><code>train_rl.py</code> built the plain model config</td>
-<td>our patch detects ModelOpt first</td>
-<td>rehearsal</td>
+<td>My patch detects ModelOpt first, as <code>pretrain_gpt.py</code> does</td>
+<td>Rehearsal</td>
 </tr>
 <tr>
-<td>a 4-bit evaluation hangs after “flash_decode_and_prefill is not compatible”</td>
-<td>ModelOpt’s attention cannot run in the engine, and the error was raised inside an asynchronous task</td>
-<td>not fixable here: <code>eval.sh</code> refuses 4-bit models; the stall guard ends the hang</td>
-<td>rehearsal</td>
+<td>A 4-bit evaluation hangs after “flash_decode_and_prefill is not compatible”</td>
+<td>ModelOpt’s attention cannot run in the engine. The error was raised inside an asynchronous task, so the main loop kept waiting</td>
+<td>Not fixable here. So <code>eval.sh</code> refuses 4-bit models, and the stall guard ends the hang</td>
+<td>Rehearsal</td>
 </tr>
 <tr>
-<td>the GPU health check fails healthy H100s</td>
-<td>701.27 W at the 700 W cap; ECC turned off by the host</td>
-<td>a 5 W tolerance; ECC off warns</td>
-<td>rehearsal</td>
+<td>The GPU health check fails healthy H100s</td>
+<td>A reading of 701.27 W at the 700 W cap, and ECC, the memory’s error correction, turned off by the host</td>
+<td>A 5 W tolerance, and ECC off now only warns</td>
+<td>Rehearsal</td>
 </tr>
 <tr>
-<td>the router-bias reader crashes, then pools the layers</td>
-<td>the loader returns state with the tensors; the biases are stacked by layer</td>
-<td>fixed: one row per layer</td>
-<td>rehearsal</td>
+<td>The router-bias reader crashes, then pools the layers</td>
+<td>The loader returns the checkpoint’s common state with the tensors. The biases are also stacked by layer</td>
+<td>Fixed, with one row per layer</td>
+<td>Rehearsal</td>
 </tr>
 <tr>
-<td>the rollout log shows advantages 0 while Megatron’s are not</td>
-<td>the agent recomputed them with the filter always on</td>
-<td>it reads Megatron’s own setting</td>
-<td>rehearsal</td>
+<td>The rollout log shows advantages of 0 while Megatron’s are nonzero</td>
+<td>The agent recomputed them with the correctness filter always on. That filter zeroes the advantages of groups whose answers are all right or all wrong</td>
+<td>It reads Megatron’s own setting</td>
+<td>Rehearsal</td>
 </tr>
 <tr>
 <td>JSONL rows read as broken lines</td>
-<td>U+0085 inside answers, and <code>str.splitlines()</code> splits there</td>
-<td>ASCII escapes when writing; split on “\n” when reading</td>
-<td>rehearsal</td>
+<td>U+0085, a Unicode next-line character, appeared inside answers, and <code>str.splitlines()</code> splits there</td>
+<td>ASCII escapes when writing, and a split on “\n” when reading</td>
+<td>Rehearsal</td>
 </tr>
 <tr>
-<td>with nothing to learn and the bias frozen, the policy still drifts to KL 0.079</td>
-<td>the router’s balance loss gave each update a gradient norm near 1</td>
-<td>no balance loss in GSPO</td>
-<td>rehearsal</td>
+<td>With nothing to learn and the bias frozen, the policy still drifts to a KL of 0.079</td>
+<td>The router’s balance loss, a penalty on uneven expert load, gave each update a gradient norm near 1. The gradient norm is the gradient’s overall size</td>
+<td>No balance loss in GSPO</td>
+<td>Rehearsal</td>
 </tr>
 <tr>
-<td>every real evaluation would fail in <code>json.dumps</code></td>
-<td>the record’s greedy answer was a message object</td>
-<td>found by a new test, and fixed</td>
-<td>rehearsal</td>
+<td>Every real evaluation would fail in <code>json.dumps</code></td>
+<td>The record’s greedy answer, built from the likeliest token at each step, was a message object that JSON cannot encode</td>
+<td>Found by a new test, and fixed</td>
+<td>Rehearsal</td>
 </tr>
 <tr>
-<td>a renamed metric loses its producer</td>
-<td>the tracker still used the old name</td>
-<td>a test fails on any reference row without one</td>
-<td>rehearsal</td>
+<td>A renamed metric loses its producer, the code that logs it</td>
+<td>The metrics tracker still used the old name</td>
+<td>A test fails on any row of the metrics reference without a producer</td>
+<td>Rehearsal</td>
 </tr>
 <tr>
-<td>a resumed run profiles the wrong steps</td>
-<td>the profiler counts steps from each launch</td>
-<td>set the window per launch</td>
-<td>rehearsal</td>
+<td>A resumed run profiles the wrong steps</td>
+<td>The profiler counts steps from each launch</td>
+<td>Set the profiling window per launch</td>
+<td>Rehearsal</td>
 </tr>
 <tr>
-<td>a planned 4-bit math evaluation would hang on 8 GPUs</td>
-<td>the same ModelOpt attention limit</td>
-<td>removed from the plan</td>
-<td>rehearsal</td>
+<td>A planned 4-bit math evaluation would hang on 8 GPUs</td>
+<td>The same ModelOpt attention limit</td>
+<td>Removed from the plan</td>
+<td>Rehearsal</td>
 </tr>
 <tr>
-<td>the before-SFT evaluation overruns its time limit</td>
-<td>the subset pass is never cut short, and the base model answers to the length stop</td>
-<td>accepted</td>
-<td>rehearsal</td>
+<td>The before-SFT evaluation overruns its time limit</td>
+<td>The subset pass is never cut short, and the base model writes until the length limit stops it</td>
+<td>Accepted</td>
+<td>Rehearsal</td>
 </tr>
 <tr>
-<td>setup fails “no NVLink between the GPUs” on a node with NVLink</td>
-<td><code>nvidia-smi topo -m</code> piped into <code>grep -q</code> under <code>pipefail</code>: grep exits early, nvidia-smi gets SIGPIPE</td>
-<td>grep a captured output; a test bans early-exiting readers under <code>pipefail</code></td>
-<td>main run</td>
+<td>Setup fails with “no NVLink between the GPUs” on a node with NVLink, NVIDIA’s direct GPU-to-GPU link</td>
+<td><code>nvidia-smi topo -m</code> piped into <code>grep -q</code> under <code>pipefail</code>, which fails a pipeline if any command in it fails. The grep exits at its first match, and nvidia-smi gets SIGPIPE, the signal for writing to a closed pipe</td>
+<td>Run grep on a captured output. A test bans early-exiting readers in scripts that set <code>pipefail</code></td>
+<td>Main run</td>
 </tr>
 <tr>
-<td>the health check fails on one 706.3 W reading</td>
-<td>one one-second reading as the burn started</td>
-<td>the re-run passed; the check’s power rule is open</td>
-<td>main run</td>
+<td>The health check fails on one 706.3 W reading</td>
+<td>A single one-second reading as the burn test, a full-load stress run, started</td>
+<td>The re-run passed. The check’s power rule is still open</td>
+<td>Main run</td>
 </tr>
 <tr>
-<td>step time 3× too long, GPUs at 0%, processes in state D</td>
-<td><code>--no-mmap-bin-files</code> on network storage: about 150 ms per file close</td>
-<td>the data staged in <code>/dev/shm</code></td>
-<td>main run</td>
+<td>Step time 3× too long, GPUs at 0%, and processes in state D, blocked on I/O</td>
+<td><code>--no-mmap-bin-files</code> on network storage. Without memory-mapping, the reader opens and closes the data file on every read, about once per document. Each close took about 150 ms</td>
+<td>The data staged in <code>/dev/shm</code>, a file system in RAM</td>
+<td>Main run</td>
 </tr>
 <tr>
-<td>about 11 s per GSPO step lost writing rollouts</td>
-<td>an open, append and close per record on network storage</td>
-<td>one held file handle per file</td>
-<td>main run</td>
+<td>About 11 s per GSPO step lost writing rollouts</td>
+<td>An open, append and close per record on network storage</td>
+<td>One file handle per file, held open for the whole run</td>
+<td>Main run</td>
 </tr>
 <tr>
 <td><code>ValueError: Path is not a file: .../latest_checkpointed_iteration.txt</code> after a save</td>
-<td>Megatron’s W&amp;B hook raced the tracker file across ranks</td>
-<td>our patch waits for it and never stops training</td>
-<td>main run</td>
+<td>Megatron’s W&amp;B hook raced the tracker file across ranks, the per-GPU processes. Rank 0 writes the file while the last rank logs it, with no synchronization between them</td>
+<td>My patch waits for the file and never stops training</td>
+<td>Main run</td>
 </tr>
 <tr>
 <td><code>mkdir: cannot create directory '/workspace/runs/aux': Invalid argument</code></td>
-<td>the volume refuses a Windows reserved name</td>
-<td>the folder <code>aux_loss</code></td>
-<td>main run</td>
+<td>The volume refuses “aux”, a reserved Windows device name</td>
+<td>The folder <code>aux_loss</code></td>
+<td>Main run</td>
 </tr>
 <tr>
-<td>an nsys run sits for minutes with no step</td>
+<td>An nsys run sits for minutes with no step</td>
 <td><code>BASH_ENV</code> makes every shell under nsys slow to start</td>
 <td><code>env -u BASH_ENV</code> in the nsys prefix</td>
-<td>main run</td>
+<td>Main run</td>
 </tr>
 <tr>
-<td>a new run’s ranks killed by a clean-up command</td>
-<td><code>pkill -f</code> by name while a driver could start the next run</td>
-<td>stop processes by ID</td>
-<td>main run</td>
+<td>A new run’s ranks killed by a clean-up command</td>
+<td><code>pkill -f</code> by name, while a driver script could start the next run</td>
+<td>Stop processes by their IDs</td>
+<td>Main run</td>
 </tr>
 <tr>
-<td>the overlap arm runs out of memory at step 1 (78.8 of 79.2 GiB)</td>
-<td>overlap needs selective recomputation, about 19 GB more here</td>
-<td>full recomputation without overlap</td>
-<td>main run</td>
+<td>The overlap arm runs out of memory at step 1 (78.8 of 79.2 GiB)</td>
+<td>Overlap needs selective recomputation, which stores more activations, about 19 GB or more here</td>
+<td>Full recomputation, without overlap</td>
+<td>Main run</td>
 </tr>
 <tr>
-<td>MaxVio 7.0 in all 16 layers by step 10, for the V4 and aux-loss routers</td>
-<td>the sign-rule bias moves at most 1e-3 per step, while balance needed ±4–6 logits</td>
-<td>V4’s scores with quantile balancing</td>
-<td>main run</td>
+<td>MaxVio 7.0 in all 16 layers by step 10, for the V4 router and the aux-loss router, which balances with an extra loss. At 7.0, every token goes to the same 8 of 64 experts</td>
+<td>The sign rule moves the bias at most 1e-3 per step, by the sign of each expert’s load error. Balance needed ±4–6 logits</td>
+<td>V4’s scores with quantile balancing, which solves for each expert’s bias every step</td>
+<td>Main run</td>
 </tr>
 <tr>
-<td>a progress wait never fires</td>
-<td>it looked for <code>"step": 100</code>; the files write <code>"iter"</code></td>
-<td>test a wait’s pattern on a real file</td>
-<td>main run</td>
+<td>A progress wait never fires</td>
+<td>It looked for <code>"step": 100</code>, and the files write <code>"iter"</code></td>
+<td>Test a wait’s pattern on a real file</td>
+<td>Main run</td>
 </tr>
 <tr>
-<td>MaxVio alarms on falling values</td>
-<td>the monitor compared one GPU’s MaxVio with another GPU’s first value</td>
-<td>the pooled rows, each against its own baseline</td>
-<td>main run</td>
+<td>MaxVio alarms fire on falling values</td>
+<td>The monitor compared one GPU’s MaxVio with another GPU’s first value</td>
+<td>The pooled rows, counted over all GPUs, each against its own baseline</td>
+<td>Main run</td>
 </tr>
 <tr>
 <td>“–moe-pad-experts-for-cuda-graph-inference must be set when using CUDA graphs with expert parallelism”</td>
-<td>Megatron’s RL inference switches to CUDA graphs itself</td>
-<td>the flag on every RL launch; the flag check refuses it missing</td>
-<td>main run</td>
+<td>Megatron’s RL inference turns on CUDA graphs by itself. These replay recorded GPU work in one launch, and with expert parallelism, which splits experts across GPUs, they need this flag</td>
+<td>The flag on every RL launch, and the flag check refuses a launch without it</td>
+<td>Main run</td>
 </tr>
 <tr>
-<td>the SFT → RL gate fails: 6.3%, then 1.6% of groups mixed</td>
-<td>the model writes the format but rarely the right number</td>
-<td>the medium tier, with 32 answers per problem</td>
-<td>main run</td>
+<td>The SFT → RL gate, a pass-or-fail check in the plan, fails. Only 6.3%, then 1.6%, of answer groups are mixed, with both right and wrong answers</td>
+<td>The model writes the format but rarely the right number</td>
+<td>The medium tier, with 32 answers per problem</td>
+<td>Main run</td>
 </tr>
 <tr>
-<td>the first update’s ratio is not exactly 1: median |log s| 4.9e-3</td>
-<td>numerical differences between Megatron’s two passes at expert parallelism 8</td>
-<td>the clip set above the noise, 2e-2 and 2.7e-2; batch-invariant kernels left open</td>
-<td>main run</td>
+<td>The first update’s ratio is not exactly 1, with a median |log s| of 4.9e-3, where s is an answer’s sequence ratio</td>
+<td>Numerical differences between Megatron’s two passes, the log-prob pass and the training pass, at expert parallelism 8</td>
+<td>The clip window set above the noise, at 2e-2 and 2.7e-2. Megatron’s batch-invariant mode is left open. Besides batch-invariant kernels, it adds up each token’s expert outputs in a fixed order</td>
+<td>Main run</td>
 </tr>
 <tr>
 <td>MaxVio flat at 6.3–6.4 throughout GSPO</td>
-<td>the RL forward routes padding, about 90% of the tokens</td>
-<td>read MaxVio against step 1; a padding mask left open</td>
-<td>main run</td>
+<td>The RL forward pass routes padding too, and padding is about 90% of the tokens</td>
+<td>Read MaxVio against step 1. A padding mask is left open</td>
+<td>Main run</td>
 </tr>
 <tr>
-<td>all 8 GPUs idle between stages</td>
+<td>All 8 GPUs idle between stages</td>
 <td>CPU-only analyses ran in sequence with the GPU stages</td>
-<td>run CPU analyses beside the GPU stages</td>
-<td>main run</td>
+<td>Run CPU analyses beside the GPU stages</td>
+<td>Main run</td>
 </tr>
 <tr>
 <td><code>OSError: [Errno 9] Bad file descriptor</code> as an evaluation ends</td>
-<td>the text server closes a socket twice at shutdown</td>
-<td>harmless: the exit code is 0</td>
-<td>main run</td>
+<td>The text server closes a socket twice at shutdown</td>
+<td>Harmless, since the exit code is 0</td>
+<td>Main run</td>
 </tr>
 <tr>
-<td>the grader’s parser library is older than the reference’s</td>
-<td>the image’s other packages require it</td>
-<td>kept: the grader’s tests pass with it</td>
-<td>control run</td>
+<td>The grader’s parser library is older than the published recipe’s</td>
+<td>The image’s other packages require that version</td>
+<td>Kept, since the grader’s tests pass with it</td>
+<td>Control run</td>
 </tr>
 <tr>
-<td>the skeleton stops after 44 s</td>
+<td>The skeleton stops after 44 s. The skeleton is a short Megatron run that writes a checkpoint in Qwen’s shape, which the conversion then fills with Qwen’s weights</td>
 <td>Megatron divides by <code>--eval-interval</code> even with no evaluation</td>
 <td><code>--eval-interval 1000</code></td>
-<td>control run</td>
+<td>Control run</td>
 </tr>
 <tr>
 <td>1.44 distinct texts per group of 8</td>
-<td>Qwen’s <code>generation_config.json</code> turned sampling into greedy decoding; first blamed on CUDA graphs, which a rerun ruled out</td>
-<td>the tokenizer copy leaves that file out; check “Sampling defaults”</td>
-<td>control run</td>
+<td>Qwen’s <code>generation_config.json</code> turned sampling into greedy decoding. I first blamed CUDA graphs, which a rerun ruled out</td>
+<td>The tokenizer copy leaves that file out. Check the “Sampling defaults” line in the log</td>
+<td>Control run</td>
 </tr>
 <tr>
-<td>an ssh session ends mid-command</td>
-<td><code>pkill -f</code> matched its own shell</td>
-<td>stop processes by ID</td>
-<td>control run</td>
+<td>An SSH session ends mid-command</td>
+<td><code>pkill -f</code> matched the session’s own shell</td>
+<td>Stop processes by their IDs</td>
+<td>Control run</td>
 </tr>
 <tr>
-<td>the greedy-text conversion check fails: 11 of 20 openings</td>
-<td>a base model’s greedy openings are near-ties that bf16 flips</td>
-<td>a log-probability gate</td>
-<td>control run</td>
+<td>The greedy-text check of my conversion of Qwen’s weights into Megatron fails, with 11 of 20 openings agreeing where 16 were needed</td>
+<td>A base model’s greedy openings are near-ties, which bf16 rounding can flip</td>
+<td>A log-probability gate, comparing both models’ log-probs of the same tokens</td>
+<td>Control run</td>
 </tr>
 <tr>
-<td>the parity check skips 9 answers</td>
-<td>their re-tokenized text did not line up with the engine’s ids</td>
-<td>fixed: the agent saves the engine’s own ids and the check uses them; a re-test skipped none</td>
-<td>control run</td>
+<td>The log-prob parity check skips 9 answers</td>
+<td>Their re-tokenized text did not line up with the engine’s token ids</td>
+<td>Fixed. The agent now saves the engine’s own ids, and the check uses them. A re-test skipped none</td>
+<td>Control run</td>
 </tr>
 <tr>
-<td>training hangs after update 16, its main thread at 100% CPU</td>
-<td>the grader’s sympy path spun on one answer, on the thread that drives generation</td>
-<td>no grading of cut-off answers; a 10 s CPU-time limit per grading</td>
-<td>control run</td>
+<td>Training hangs after update 16, its main thread at 100% CPU</td>
+<td>The grader’s call into sympy, a symbolic-math library, spun on one answer. It ran on the thread that drives generation</td>
+<td>No grading of cut-off answers, and a 10 s CPU-time limit per grading</td>
+<td>Control run</td>
 </tr>
 <tr>
-<td>one update’s gradient norm is 5.77 against 0.18–1.04</td>
-<td>one batch: Megatron’s re-run reproduced the value, so not the GPU</td>
-<td>the clip at 1.0 scaled it down; nothing else</td>
-<td>control run</td>
+<td>One update’s gradient norm is 5.77, against 0.18–1.04 around it</td>
+<td>One batch caused it. Megatron’s re-run reproduced the value, which rules out a transient GPU fault</td>
+<td>The gradient clip, which caps the gradient norm at 1.0, scaled it down. Nothing else was needed</td>
+<td>Control run</td>
 </tr>
 <tr>
-<td>first-reported medians and block values were slightly off</td>
-<td>a one-off script took the upper middle value, and truncated decimals</td>
-<td>every number from <code>analyze_control.py</code></td>
-<td>control run</td>
+<td>The first-reported medians and block values were slightly off</td>
+<td>A one-off script took the upper of the two middle values, and truncated decimals</td>
+<td>Every number now comes from <code>analyze_control.py</code></td>
+<td>Control run</td>
 </tr>
 <tr>
-<td>an ssh session stays open until a background job ends</td>
-<td><code>nohup</code> at the end of an <code>&amp;&amp;</code> chain sent the whole chain to the background</td>
-<td>put <code>nohup</code> on its own line</td>
-<td>control run</td>
+<td>An SSH session stays open until a background job ends</td>
+<td>The command ran <code>nohup</code>, which keeps a job running after logout, at the end of an <code>&amp;&amp;</code> chain with a trailing <code>&amp;</code>. That <code>&amp;</code> sent the whole chain to the background. The chain’s subshell held the SSH session open until the job ended</td>
+<td>Put <code>nohup</code> on its own line</td>
+<td>Control run</td>
 </tr>
 </tbody>
 </table></div>
 </section><section class="sec"><div class="kicker">// § 03</div><h2 id="read-more">Read more<a aria-hidden="true" class="anchor" href="#read-more">#</a></h2>
 <ul>
-<li><a href="/blog/15-lessons/">Part 15: lessons</a> draws the lessons from this table.</li>
-<li>Each stage’s guide lists its own common problems: <a href="/guide/setup/">setup</a>, <a href="/guide/data/">data</a>,
+<li><strong>Lessons.</strong> <a href="/blog/15-lessons/">Part 15: lessons</a> draws the lessons from this table.</li>
+<li><strong>Each stage’s problems.</strong> Each stage’s guide lists its own common problems: <a href="/guide/setup/">setup</a>, <a href="/guide/data/">data</a>,
 <a href="/guide/pretraining/">pretraining</a>, <a href="/guide/sft/">SFT</a>, <a href="/guide/rl/">RL</a>, <a href="/guide/evaluation/">evaluation</a>,
 <a href="/guide/serving/">serving</a>, <a href="/guide/control-run/">control run</a>.</li>
-<li>The checks that now refuse many of these at start-up: <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/megatron/check_flags.py" rel="noopener" target="_blank">code/scripts/megatron/check_flags.py</a>
+<li><strong>Start-up checks.</strong> The checks that now refuse many of these at start-up are in <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/megatron/check_flags.py" rel="noopener" target="_blank">code/scripts/megatron/check_flags.py</a>
 and <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/pod_setup.sh" rel="noopener" target="_blank">code/scripts/pod_setup.sh</a>.</li>
 </ul>
 </section>

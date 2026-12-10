@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Related work · Prince Osei Aboagye</title>
-<meta name="description" content="Every paper, post and dataset card cited across the project, from DeepSeek V4 and GSPO to sampler–learner mismatch, asynchronous RL and PocketRL, each with what I used from it and the caveats worth knowing.">
+<meta name="description" content="The main papers, posts and dataset cards behind the project, from DeepSeek V4 and GSPO to sampler–learner mismatch, asynchronous RL and PocketRL. Each entry says what I used from it and the caveats worth knowing.">
 <meta name="author" content="Prince Osei Aboagye">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Related work">
-<meta property="og:description" content="Every paper, post and dataset card cited across the project, from DeepSeek V4 and GSPO to sampler–learner mismatch, asynchronous RL and PocketRL, each with what I used from it and the caveats worth knowing.">
+<meta property="og:description" content="The main papers, posts and dataset cards behind the project, from DeepSeek V4 and GSPO to sampler–learner mismatch, asynchronous RL and PocketRL. Each entry says what I used from it and the caveats worth knowing.">
 <meta property="og:url" content="https://poaboagye.github.io/reference/related-work/">
 <meta name="twitter:card" content="summary">
 <link rel="alternate" type="application/rss+xml" title="Prince Osei Aboagye" href="/feed.xml">
@@ -50,141 +50,153 @@ document.documentElement.setAttribute('data-theme',t)})();
     <article class="article doc-article">
       <div class="post-kicker"><span class="sq" aria-hidden="true"></span>Reference</div>
       <h1 class="doc-title">Related work</h1>
-      <p class="doc-sum">Every paper, post and dataset card cited across the project, from DeepSeek V4 and GSPO to sampler–learner mismatch, asynchronous RL and PocketRL, each with what I used from it and the caveats worth knowing.</p>
+      <p class="doc-sum">The main papers, posts and dataset cards behind the project, from DeepSeek V4 and GSPO to sampler–learner mismatch, asynchronous RL and PocketRL. Each entry says what I used from it and the caveats worth knowing.</p>
       <nav class="onpage" aria-label="On this page"><span class="toc-label">On this page</span>
         <a href="#the-model-and-the-training-system">The model and the training system</a><a href="#rl-algorithms">RL algorithms</a><a href="#samplerlearner-mismatch-and-numerics">Sampler–learner mismatch and numerics</a><a href="#asynchronous-rl-and-the-rl-system">Asynchronous RL and the RL system</a><a href="#rewards-graders-and-rl-tasks">Rewards, graders and RL tasks</a><a href="#data">Data</a><a href="#the-comparison-point">The comparison point</a><a href="#how-i-present-the-work">How I present the work</a></nav>
-      <section class="sec intro"><p>Every source cited across the project, grouped by topic. Each entry gives the original link, one line on how it relates to my
-work, and, where it matters, a caveat I found when reading it. Quotes are exact and short.</p>
+      <section class="sec intro"><p>This page lists the main sources the project builds on or tests against, grouped by topic. Most entries give the original link and one line on how it
+relates to my work. Where it matters, it adds a caveat I found when reading it. Quotes are exact and short.</p>
 </section><section class="sec"><div class="kicker">// § 01</div><h2 id="the-model-and-the-training-system">The model and the training system<a aria-hidden="true" class="anchor" href="#the-model-and-the-training-system">#</a></h2>
 <ol>
 <li><strong>DeepSeek-V4: Towards Highly Efficient Million-Token Context Intelligence.</strong> <a href="https://arxiv.org/abs/2606.19348" rel="noopener" target="_blank">arXiv 2606.19348</a>.
 My router’s sqrt-softplus scores, routed scaling of 2.5 and SwiGLU clamp at 10 come from V4. Its §3.3 describes batch-invariant,
-deterministic kernels for bitwise alignment between pre-training, post-training and inference: the property my first GSPO update
-lacked at expert parallelism 8.</li>
+deterministic kernels for bitwise alignment between pre-training, post-training and inference. My first GSPO update lacked that
+property at expert parallelism 8.</li>
 <li><strong>Hugging Face, The Ultimate MoE Training Handbook</strong>, with its
 <a href="https://gist.github.com/nmntz/5de952d686f66d7bce5bce8cba9d7139" rel="noopener" target="_blank">companion gist</a>.
 <a href="https://huggingface.co/spaces/huggingface/moe-blogpost" rel="noopener" target="_blank">huggingface.co/spaces/huggingface/moe-blogpost</a>.
-My launch recipe is the handbook’s tested script. Its comparison of routers from initialization (four of its five are named),
-with quantile balancing the fastest named router and the bias-only rule flat (on an older Megatron commit with a bf16
-token-count bug), shaped my router decision.</li>
-<li><strong>NVIDIA, Megatron-LM.</strong> <a href="https://github.com/NVIDIA/Megatron-LM" rel="noopener" target="_blank">github.com/NVIDIA/Megatron-LM</a>. The framework for every GPU
-stage, pinned at commit d6316eb45, with my patch for GSPO’s sequence-level ratio.</li>
+My launch recipe is the handbook’s tested script. Its comparison of five routers from initialization, of which it names four,
+shaped my router decision. Quantile balancing was the fastest named router, while the bias-only rule’s throughput stayed flat on an older
+Megatron commit with a bf16 token-count bug.</li>
+<li><strong>NVIDIA, Megatron-LM.</strong> <a href="https://github.com/NVIDIA/Megatron-LM" rel="noopener" target="_blank">github.com/NVIDIA/Megatron-LM</a>. Every GPU stage ran on it,
+pinned at commit d6316eb45, with my patch for GSPO’s sequence-level ratio.</li>
 </ol>
 </section><section class="sec"><div class="kicker">// § 02</div><h2 id="rl-algorithms">RL algorithms<a aria-hidden="true" class="anchor" href="#rl-algorithms">#</a></h2>
 <ol start="4">
 <li><strong>Zheng et al., Group Sequence Policy Optimization (GSPO).</strong> <a href="https://arxiv.org/abs/2507.18071" rel="noopener" target="_blank">arXiv 2507.18071</a>, and the
-<a href="https://qwenlm.github.io/blog/gspo/" rel="noopener" target="_blank">Qwen blog post</a>. My RL algorithm. The paper’s settings are a clip of 3e-4 / 4e-4, 4
-mini-batches and about 15% of tokens clipped; the blog gives no hyperparameters.</li>
-<li><strong>DAPO.</strong> <a href="https://arxiv.org/abs/2503.14476" rel="noopener" target="_blank">arXiv 2503.14476</a>. Clip-Higher, dynamic sampling, a token-level loss, Overlong
-Filtering and the soft overlong penalty that my reward uses. Its Table 1 is cumulative (naive GRPO 30 → 50 on AIME, with dynamic
-sampling the largest step at +8); caveat: one run per row.</li>
+<a href="https://qwenlm.github.io/blog/gspo/" rel="noopener" target="_blank">Qwen blog post</a>. It is my RL algorithm. The paper’s settings are a clip of 3e-4 / 4e-4,
+4 mini-batches and about 15% of tokens clipped. The blog gives no hyperparameters.</li>
+<li><strong>DAPO.</strong> <a href="https://arxiv.org/abs/2503.14476" rel="noopener" target="_blank">arXiv 2503.14476</a>. It adds Clip-Higher, dynamic sampling, a token-level loss,
+Overlong Filtering and the soft overlong penalty that my reward uses. Its Table 1 is cumulative (naive GRPO 30 → 50 on AIME, with
+dynamic sampling the largest step at +8). The caveat is one run per row.</li>
 <li><strong>Understanding R1-Zero-Like Training: A Critical Perspective (Dr. GRPO).</strong> <a href="https://arxiv.org/abs/2503.20783" rel="noopener" target="_blank">arXiv 2503.20783</a>,
 COLM 2025. It argues that GRPO’s <span class="math-inline">\(1/|o|\)</span> and <span class="math-inline">\(1/\text{std}\)</span> terms bias answer length and how much each question counts. Its
-<code>\boxed{}</code> grader, through PocketRL, was the control run’s reward.</li>
+<code>\boxed{}</code> grader, used through PocketRL, gave the control run’s reward.</li>
 <li><strong>MiniMax-M1 technical report (CISPO).</strong> <a href="https://arxiv.org/abs/2506.13585" rel="noopener" target="_blank">arXiv 2506.13585</a>. CISPO clips a detached importance
-weight instead of masking, so no token loses its gradient. Caveat: the “2× speedup” over DAPO is one run per method, and the clip
-value is never given.</li>
-<li><strong>Geometric-Mean Policy Optimization (GMPO).</strong> <a href="https://arxiv.org/abs/2507.20673" rel="noopener" target="_blank">arXiv 2507.20673</a>. Without clipping it is exactly
-GSPO’s objective; it differs only in clipping per token, in log space, at ±0.4. It is never compared with GSPO, with single runs.</li>
+weight instead of masking, so no token loses its gradient. Two caveats apply. The “2× speedup” over DAPO is one run per method,
+and the clip value is never given.</li>
+<li><strong>Geometric-Mean Policy Optimization (GMPO).</strong> <a href="https://arxiv.org/abs/2507.20673" rel="noopener" target="_blank">arXiv 2507.20673</a>. Without clipping it is
+exactly GSPO’s objective. It differs only in clipping per token, in log space, at ±0.4. The paper never compares it with GSPO,
+and its results are single runs.</li>
 <li><strong>Group reward-Decoupled Normalization Policy Optimization (GDPO).</strong> <a href="https://arxiv.org/abs/2601.05242" rel="noopener" target="_blank">arXiv 2601.05242</a>.
-It normalises each reward within its group before adding them, then over the batch. Caveat: its text says a 6.7-point AIME gain
-where its table gives 6.3.</li>
+It normalizes each reward within its group before adding them, then normalizes over the batch. One caveat is that its text says
+a 6.7-point AIME gain where its table gives 6.3.</li>
 </ol>
 </section><section class="sec"><div class="kicker">// § 03</div><h2 id="samplerlearner-mismatch-and-numerics">Sampler–learner mismatch and numerics<a aria-hidden="true" class="anchor" href="#samplerlearner-mismatch-and-numerics">#</a></h2>
 <ol start="10">
 <li><strong>The Microsoft AI Team, RL infrastructure at Microsoft AI</strong> (Nov 2026).
 <a href="https://microsoft.ai/news/rl-infrastructure-at-microsoft-ai/" rel="noopener" target="_blank">microsoft.ai/news/rl-infrastructure-at-microsoft-ai</a>.
-Its list of mismatch sources (“differences in kernels, parallelism, operation ordering, and intermediate rounding”) covers my two
-laptop bugs, a kernel difference and intermediate rounding; the mapping is my interpretation, since both bugs were inside the
-learner. They reached bitwise sampler–learner parity. My drift-by-staleness readings compare with the shape of their Figure 3.
-Caveat: Figure 6 is one run per arm, launched a month apart.</li>
+They reached bitwise sampler–learner parity.
+<ul>
+<li><strong>Mismatch sources.</strong> Their list (“differences in kernels, parallelism, operation ordering, and intermediate rounding”)
+covers my two laptop bugs, a kernel difference and intermediate rounding. Both bugs were inside the learner, so the mapping
+is my interpretation.</li>
+<li><strong>Drift.</strong> My drift-by-staleness readings compare with the shape of their Figure 3.</li>
+<li><strong>Caveat.</strong> Figure 6 is one run per arm, launched a month apart.</li>
+</ul>
+</li>
 <li><strong>Sha (Zoey) Li, Off-Policy Corrections in LLM RL Training</strong> (blog, 2026-03-01).
-<a href="https://zoeyli.com/blog/Off-Policy-Corrections-LLM-RL/" rel="noopener" target="_blank">zoeyli.com/blog/Off-Policy-Corrections-LLM-RL</a>. Five sources of
-mismatch and their corrections. “Backend mismatch is eliminated only when both phases use the same engine” was the basis of my own
-rollout engine. It calls GSPO’s geometric mean “a heuristic”; my MoE measurements bear on that.</li>
+<a href="https://zoeyli.com/blog/Off-Policy-Corrections-LLM-RL/" rel="noopener" target="_blank">zoeyli.com/blog/Off-Policy-Corrections-LLM-RL</a>. It covers five
+sources of mismatch and their corrections. “Backend mismatch is eliminated only when both phases use the same engine” was the
+basis of my own rollout engine. It calls GSPO’s geometric mean “a heuristic”, and my MoE measurements bear on that.</li>
 <li><strong>Sha (Zoey) Li, A Field Guide to Training–Inference Corrections.</strong>
 <a href="https://zoeyli.com/blog/Field-Guide-Training-Inference-Corrections/" rel="noopener" target="_blank">zoeyli.com/blog/Field-Guide-Training-Inference-Corrections</a>.
-“The same sequence scored in a batch of 8 and in a batch of 512 accumulates in a different order”: the mechanism of my
-batch-composition bug.</li>
+It notes that “The same sequence scored in a batch of 8 and in a batch of 512 accumulates in a different order”. That is the
+mechanism of my batch-composition bug.</li>
 <li><strong>Feng Yao, Liyuan Liu, Dinghuai Zhang, Chengyu Dong, Jingbo Shang and Jianfeng Gao, On the Rollout-Training Mismatch in Modern
-RL Systems</strong> (NeurIPS 2025 Workshop: Efficient Reasoning). A mean probability gap of about 3e-3 to 5e-3 hid a maximum of 1.0 at
-every step, and putting the sampler’s probability inside the PPO clip collapsed training. Caveats: single runs, no cap reported,
-large models only.</li>
+RL Systems</strong>. This paper, from the NeurIPS 2025 Workshop: Efficient Reasoning, found a maximum probability gap of 1.0 at every
+step. A mean gap of about 3e-3 to 5e-3 hid it, and putting the sampler’s probability inside the PPO clip collapsed training.
+The caveats are single runs, no reported truncation cap and large models only.</li>
 <li><strong>Thinking Machines (Horace He in collaboration with others), Defeating Nondeterminism in LLM Inference.</strong>
 <a href="https://thinkingmachines.ai/blog/defeating-nondeterminism-in-llm-inference/" rel="noopener" target="_blank">thinkingmachines.ai/blog/defeating-nondeterminism-in-llm-inference</a>.
 It shows that “the forward pass in an LLM is in fact ‘run-to-run deterministic.’” Yet 1,000 temperature-0 completions of
-Qwen3-235B gave “80 unique completions”. It explains why only 40% of my greedy texts repeated: the kernels are not
-batch-invariant.</li>
+Qwen3-235B gave “80 unique completions”. The mechanism it describes, kernels that are not batch-invariant, explains why only
+40% of my greedy texts repeated.</li>
 <li><strong>Zhoutong Fu, Rollout–Training Mismatch in LLM RL.</strong>
 <a href="https://zhoutongfu.github.io/zhoutong-ai-blog/posts/rl-mismatch-mitigation/" rel="noopener" target="_blank">zhoutongfu.github.io/zhoutong-ai-blog/posts/rl-mismatch-mitigation</a>.
 It warns that “using BF16 in both engines does not fix differences in kernel arithmetic or reduction order”. Its fix for
-batch-dependent GEMMs is batch-invariant accumulation.</li>
+batch-dependent GEMMs (general matrix multiplies) is batch-invariant accumulation.</li>
 <li><strong>Zhoutong Fu, Entropy in LLM RL: Dynamics and Control.</strong>
 <a href="https://zhoutongfu.github.io/zhoutong-ai-blog/posts/entropy-in-llm-rl/" rel="noopener" target="_blank">zhoutongfu.github.io/zhoutong-ai-blog/posts/entropy-in-llm-rl</a>.
-At a per-answer success rate of 0.01, the chance of a mixed group “rises from 7.73% for 8 responses to 47.44% for 64”. The same
-effect drove my switch from groups of 8 to groups of 32.</li>
+A mixed group has both right and wrong answers. At a per-answer success rate of 0.01, the chance of a mixed group “rises from
+7.73% for 8 responses to 47.44% for 64”. The same effect drove my switch from groups of 8 to groups of 32.</li>
 <li><strong>Martin Marek and Max Ryabinin, Score Centering Stabilizes Off-policy Reinforcement Learning.</strong>
-<a href="https://arxiv.org/abs/2609.20807" rel="noopener" target="_blank">arXiv 2609.20807</a>. Their GSPO baseline, at the GSPO paper’s clip that my laptop runs
-used (0.9997–1.0004), falls to about 0% with an FP4 KV cache (read by eye), because every ratio uses the sampler’s logged probabilities. “With an FP8 sampler, even uncorrected policy gradient
-trains stably.” Caveats: the mismatch is deliberately severe, training uses SGD, and results are training reward only.</li>
+<a href="https://arxiv.org/abs/2609.20807" rel="noopener" target="_blank">arXiv 2609.20807</a>. It tests RL losses under a deliberately severe sampler–learner mismatch.
+<ul>
+<li><strong>GSPO under mismatch.</strong> Their GSPO baseline uses the GSPO paper’s clip that my laptop runs used (0.9997–1.0004). Because
+every ratio uses the sampler’s logged probabilities, its training reward falls to about 0% with an FP4 KV cache (read by eye).</li>
+<li><strong>FP8.</strong> “With an FP8 sampler, even uncorrected policy gradient trains stably.”</li>
+<li><strong>Caveats.</strong> The mismatch is deliberately severe, training uses SGD, and results are training reward only.</li>
+</ul>
+</li>
 </ol>
 </section><section class="sec"><div class="kicker">// § 04</div><h2 id="asynchronous-rl-and-the-rl-system">Asynchronous RL and the RL system<a aria-hidden="true" class="anchor" href="#asynchronous-rl-and-the-rl-system">#</a></h2>
 <ol start="18">
 <li><strong>Guangming Sheng et al., Laminar: A Scalable Asynchronous RL Post-Training Framework</strong> (EuroSys '26).
-<a href="https://doi.org/10.1145/3767295.3803580" rel="noopener" target="_blank">doi.org/10.1145/3767295.3803580</a>; code at
-<a href="https://github.com/verl-project/laminar" rel="noopener" target="_blank">github.com/verl-project/laminar</a>. 2.56× over synchronous verl on average, and 1.41×
-averaged over all its baselines at 64 GPUs or fewer. Its SWE recipe uses GSPO’s loss with a 4e-4 clip and refuses any KL term.
-Caveats: one run per system, no MoE in the paper.</li>
+<a href="https://doi.org/10.1145/3767295.3803580" rel="noopener" target="_blank">doi.org/10.1145/3767295.3803580</a>, with code at
+<a href="https://github.com/verl-project/laminar" rel="noopener" target="_blank">github.com/verl-project/laminar</a>. It reports a 2.56× speedup over synchronous verl on
+average, and 1.41× averaged over all its baselines at 64 GPUs or fewer. Its SWE recipe uses GSPO’s loss with a 4e-4 clip and
+refuses any KL term. The caveats are one run per system and no MoE in the paper.</li>
 <li><strong>Hugging Face TRL, AsyncGRPOTrainer</strong> (main branch, read 2026-11-25).
 <a href="https://huggingface.co/docs/trl/main/en/async_grpo_trainer" rel="noopener" target="_blank">huggingface.co/docs/trl/main/en/async_grpo_trainer</a>. Its
 <code>score_centering</code> option trains “instead of the clipped objective”, and it has no reference model.</li>
 <li><strong>NVIDIA NeMo RL, Inkling 2 Mini GRPO guide</strong> (branch inkling2-small).
 <a href="https://github.com/NVIDIA-NeMo/RL/blob/inkling2-small/docs/guides/models/inkling/inkling2-mini.md" rel="noopener" target="_blank">github.com/NVIDIA-NeMo/RL</a>.
-A median generation KL of 0.0009 (BF16, synchronous), and the router bias kept in FP32 through weight refit.</li>
+It reports a median generation KL of 0.0009 (BF16, synchronous) and keeps the router bias in FP32 through weight refit.</li>
 <li><strong>Zhenrui Yue et al., Replay, Don’t Resample: Off-Policy Consolidation of Long-Horizon RL Experts.</strong>
-<a href="https://arxiv.org/abs/2611.24059" rel="noopener" target="_blank">arXiv 2611.24059</a>. Table 1 Overall: MRPD 58.6 against MOPD 58.1, in 9 h against 29 h on 8
-H100s.</li>
+<a href="https://arxiv.org/abs/2611.24059" rel="noopener" target="_blank">arXiv 2611.24059</a>. In Table 1, MRPD scores 58.6 Overall against MOPD’s 58.1, in 9 h against
+29 h on 8 H100s.</li>
 <li><strong>Rollout routing replay (R3).</strong> <a href="https://arxiv.org/abs/2510.11370" rel="noopener" target="_blank">arXiv 2510.11370</a>, ICML 2026. It replays the inference
-engine’s expert choices in the training forward. Between Megatron and SGLang, “about 10%” of router decisions differ; with R3, GSPO
-on Qwen3-30B-A3B went from 66.76 to 69.00. The fix for MoE routing differences if I move rollouts to another engine.</li>
-<li><strong>Miles.</strong> <a href="https://arxiv.org/abs/2609.08368" rel="noopener" target="_blank">arXiv 2609.08368</a>. A Megatron or FSDP trainer with SGLang rollout engines, in
-synchronous and fully asynchronous modes, with R3. It builds on slime, which pairs Megatron with SGLang, the stack closest to
-mine. LMSYS’s <a href="https://www.lmsys.org/blog/2026-04-25-deepseek-v4/" rel="noopener" target="_blank">DeepSeek-V4 day-0 post</a> describes its DeepSeek-V4 RL.</li>
-<li><strong>NVIDIA, Megatron-Bridge.</strong> <a href="https://github.com/NVIDIA-NeMo/Megatron-Bridge" rel="noopener" target="_blank">github.com/NVIDIA-NeMo/Megatron-Bridge</a>. Converts
-Megatron ↔ Hugging Face checkpoints, DeepSeek V4 included; my model would need its own bridge subclass for its router.</li>
+engine’s expert choices in the training forward pass. Between Megatron and SGLang, “about 10%” of router decisions differ, and
+with R3, GSPO on Qwen3-30B-A3B went from 66.76 to 69.00. It is the fix for MoE routing differences if I move rollouts to another
+engine.</li>
+<li><strong>Miles.</strong> <a href="https://arxiv.org/abs/2609.08368" rel="noopener" target="_blank">arXiv 2609.08368</a>. It combines a Megatron or FSDP trainer with SGLang rollout
+engines, in synchronous and fully asynchronous modes, with R3. It builds on slime, which pairs Megatron with SGLang, the stack
+closest to mine. LMSYS’s <a href="https://www.lmsys.org/blog/2026-04-25-deepseek-v4/" rel="noopener" target="_blank">DeepSeek-V4 day-0 post</a> describes its DeepSeek-V4 RL.</li>
+<li><strong>NVIDIA, Megatron-Bridge.</strong> <a href="https://github.com/NVIDIA-NeMo/Megatron-Bridge" rel="noopener" target="_blank">github.com/NVIDIA-NeMo/Megatron-Bridge</a>. It
+converts Megatron ↔ Hugging Face checkpoints, DeepSeek V4 included. My model would need its own bridge subclass for its router.</li>
 </ol>
 </section><section class="sec"><div class="kicker">// § 05</div><h2 id="rewards-graders-and-rl-tasks">Rewards, graders and RL tasks<a aria-hidden="true" class="anchor" href="#rewards-graders-and-rl-tasks">#</a></h2>
 <ol start="25">
 <li><strong>Shreshth Rajan, Auditing Reward Hackability in Code RL Training Environments.</strong> <a href="https://arxiv.org/abs/2606.16062" rel="noopener" target="_blank">arXiv 2606.16062</a>.
-Grader mutation (scaling, noise, NaN or infinite values, constants) as an audit that needs no model. Also: “61.9% of LLM-written
-repair tests fail on the gold patch”.</li>
-<li><strong>Yash Gupta, three articles on building RL tasks</strong> (Nov 2026):
-<a href="https://x.com/ygupta1618/article/2122917393790042147" rel="noopener" target="_blank">Why pass@k is the most important curve to grok</a>,
-<a href="https://x.com/ygupta1618/article/2123997761251270784" rel="noopener" target="_blank">Why your RL tasks land at 0/8 or 8/8</a> and
+Its <strong>grader mutation</strong> (scaling, noise, NaN or infinite values, constants) is an audit that needs no model. It also reports
+that “61.9% of LLM-written repair tests fail on the gold patch”.</li>
+<li><strong>Yash Gupta, three articles on building RL tasks</strong> (Nov 2026), starting with
+<a href="https://x.com/ygupta1618/article/2122917393790042147" rel="noopener" target="_blank">Why pass@k is the most important curve to grok</a>.
+The other two are <a href="https://x.com/ygupta1618/article/2123997761251270784" rel="noopener" target="_blank">Why your RL tasks land at 0/8 or 8/8</a> and
 <a href="https://x.com/ygupta1618/article/2124944024226443652" rel="noopener" target="_blank">One generic answer passed 82% of our RL tasks</a>. The first gives the
-mixed-group probability <span class="math-inline">\(1 - (1-p)^G - p^G\)</span>; the third reports “It passed 82% of them. The best frontier model we had tested
-passed 48%.”</li>
+mixed-group probability <span class="math-inline">\(1 - (1-p)^G - p^G\)</span> for success rate <span class="math-inline">\(p\)</span> and group size <span class="math-inline">\(G\)</span>. The third reports that a generic answer
+“passed 82% of them”, against 48% for the best frontier model the author had tested.</li>
 <li><strong>harness-hub, automation-adapter-envs dataset card.</strong>
 <a href="https://huggingface.co/datasets/harness-hub/automation-adapter-envs" rel="noopener" target="_blank">huggingface.co/datasets/harness-hub/automation-adapter-envs</a>.
-“qualified minus control was +1.9 points [−0.6, +4.5]”: a controlled comparison reported with its interval.</li>
+Its line “qualified minus control was +1.9 points [−0.6, +4.5]” reports a controlled comparison with its interval.</li>
 <li><strong>Hangzhan Jin, Mohammad Hamdaqa and Doina Precup, Exploration-Preserving Policy Optimization.</strong>
-<a href="https://arxiv.org/abs/2610.04011" rel="noopener" target="_blank">arXiv 2610.04011</a>. Advantage shaping (its Eqs 6–9) with λ = 0.2; 150.12 against 151.70
-GPU-hours (Table 7). Caveat: single training runs.</li>
-<li><strong>Kian Kyars, Reinforcement Learning from Verifiable Rewards</strong> (rlvrbook.com, version 1 of 2026-09-26; read 2026-12-03).
-<a href="https://rlvrbook.com/chapters/05-turning-checks-into-training-signal.html" rel="noopener" target="_blank">Chapter 5</a>: “RLVR needs a capable starting policy in
-the sparse-reward regime”. My control run is a measured case of it.</li>
+<a href="https://arxiv.org/abs/2610.04011" rel="noopener" target="_blank">arXiv 2610.04011</a>. The paper shapes the advantage (its Eqs 6–9) with λ = 0.2. Table 7 gives
+150.12 GPU-hours for it against 151.70 for GRPO. The caveat is that its results come from single training runs.</li>
+<li><strong>Kian Kyars, Reinforcement Learning from Verifiable Rewards</strong> (rlvrbook.com, version 1 of 2026-09-26, read 2026-12-03).
+<a href="https://rlvrbook.com/chapters/05-turning-checks-into-training-signal.html" rel="noopener" target="_blank">Chapter 5</a> says “RLVR needs a capable starting policy
+in the sparse-reward regime”. My control run is a measured case of it.</li>
 </ol>
 </section><section class="sec"><div class="kicker">// § 06</div><h2 id="data">Data<a aria-hidden="true" class="anchor" href="#data">#</a></h2>
 <ol start="30">
 <li><strong>Shubham Toshniwal et al., OpenMathInstruct-2: Accelerating AI for Math with Massive Open-Source Instruction Data</strong> (NVIDIA).
-<a href="https://arxiv.org/abs/2410.01560" rel="noopener" target="_blank">arXiv 2410.01560</a>; dataset
-<a href="https://huggingface.co/datasets/nvidia/OpenMathInstruct-2" rel="noopener" target="_blank">nvidia/OpenMathInstruct-2</a> (CC BY 4.0). My SFT data. New questions
-are labelled by majority voting among 32 generations, and “models are indeed robust to the presence of up-to 20% of low-quality
-solutions during SFT”. Caveat: its vote-threshold result is for an 8B student on MATH, not a weak student on grade-school
-problems.</li>
+<a href="https://arxiv.org/abs/2410.01560" rel="noopener" target="_blank">arXiv 2410.01560</a>, with the dataset
+<a href="https://huggingface.co/datasets/nvidia/OpenMathInstruct-2" rel="noopener" target="_blank">nvidia/OpenMathInstruct-2</a> (CC BY 4.0). It is my SFT data, and its
+new questions are labelled by majority voting among 32 generations. The paper reports that “models are indeed robust to the
+presence of up-to 20% of low-quality solutions during SFT”. Its vote-threshold result comes from an 8B student on MATH, so it
+does not cover a weak student on grade-school problems.</li>
 <li><strong>sentence-transformers/multi-qa-MiniLM-L6-cos-v1.</strong>
 <a href="https://huggingface.co/sentence-transformers/multi-qa-MiniLM-L6-cos-v1" rel="noopener" target="_blank">huggingface.co/sentence-transformers/multi-qa-MiniLM-L6-cos-v1</a>.
-The retriever the OpenMathInstruct-2 paper names; my near-duplicate check uses it.</li>
+It is the retriever the OpenMathInstruct-2 paper names, and my near-duplicate check uses it.</li>
 <li><strong>Meta, Llama 3.1 and Llama 3.2 Community License Agreements, §1.b.i</strong> (identical text in both). It sets naming and attribution
 terms for any distributed model built with Llama materials or their outputs. My tokenizer is Llama 3.2’s, and my SFT solutions
 are Llama 3.1 outputs.</li>
@@ -192,21 +204,28 @@ are Llama 3.1 outputs.</li>
 </section><section class="sec"><div class="kicker">// § 07</div><h2 id="the-comparison-point">The comparison point<a aria-hidden="true" class="anchor" href="#the-comparison-point">#</a></h2>
 <ol start="33">
 <li><strong>Stephen Chung and Wenyu Du (DualverseAI), PocketRL: Training a 7B Language Model with Reinforcement Learning on One RTX 5090</strong>
-(27 Nov 2026). <a href="https://arxiv.org/abs/2611.37942" rel="noopener" target="_blank">arXiv 2611.37942</a>; code at
-<a href="https://github.com/dualverse-ai/pocketrl" rel="noopener" target="_blank">github.com/dualverse-ai/pocketrl</a>. My control run matched its Dense arm on
-Qwen2.5-Math-1.5B at update 100 of Dense’s 700 (MATH-500 avg@8 53.95% against about 53.5%). Its metric: “We report avg@8, the fraction of correct answers across eight sampled answers per question at
-temperature 1, on six mathematics test sets”. Caveats: one model family and math only; LoRA at its best rate matched its method
-(68.8% vs 68.8%); and “Dense performs worse than ActGRA” compares a Dense arm run at one learning rate with a swept
-ActGRA; the paper’s explanation for it is a stated hypothesis.</li>
-<li><strong>Thinking Machines, LoRA Without Regret.</strong> <a href="https://thinkingmachines.ai/blog/lora/" rel="noopener" target="_blank">thinkingmachines.ai/blog/lora</a>. LoRA
-matches full fine-tuning for RL “even with ranks as low as 1”. Its authors avoided Qwen2.5 and Qwen3 for RL measurement, because
-those models were “pretrained on data that improves their math performance”: a caveat on my control run’s base model.</li>
+(27 Nov 2026). The paper is <a href="https://arxiv.org/abs/2611.37942" rel="noopener" target="_blank">arXiv 2611.37942</a>, with code at
+<a href="https://github.com/dualverse-ai/pocketrl" rel="noopener" target="_blank">github.com/dualverse-ai/pocketrl</a>.
+<ul>
+<li><strong>The match.</strong> My control run matched its Dense arm on Qwen2.5-Math-1.5B at update 100 of Dense’s 700 (MATH-500 avg@8 53.95%
+against about 53.5%).</li>
+<li><strong>Its metric.</strong> “We report avg@8, the fraction of correct answers across eight sampled answers per question at temperature 1,
+on six mathematics test sets”.</li>
+<li><strong>Caveats.</strong> It covers one model family and math only, and LoRA at its best rate matched PocketRL’s ActGRA method (68.8% vs 68.8%). Its
+claim that “Dense performs worse than ActGRA” compares a Dense arm run at one learning rate with a swept ActGRA. The paper’s
+explanation for it is a stated hypothesis.</li>
+</ul>
+</li>
+<li><strong>Thinking Machines, LoRA Without Regret.</strong> <a href="https://thinkingmachines.ai/blog/lora/" rel="noopener" target="_blank">thinkingmachines.ai/blog/lora</a>. It finds
+that LoRA matches full fine-tuning for RL “even with ranks as low as 1”. Its authors avoided Qwen2.5 and Qwen3 for RL
+measurement, because those models were “pretrained on data that improves their math performance”. That is a caveat on my
+control run’s base model.</li>
 </ol>
 </section><section class="sec"><div class="kicker">// § 08</div><h2 id="how-i-present-the-work">How I present the work<a aria-hidden="true" class="anchor" href="#how-i-present-the-work">#</a></h2>
 <ol start="35">
 <li><strong>Shinibali B., GPT-2 (124M) to Gemma 3-Style (113M) language models, Part 1.</strong>
-<a href="https://shinibali.github.io/gpt2-to-gemma-part-1/" rel="noopener" target="_blank">shinibali.github.io/gpt2-to-gemma-part-1</a>. The model for how I present this
-work: findings first, one change per run, a seed-noise band on its charts. Not a source of claims.</li>
+<a href="https://shinibali.github.io/gpt2-to-gemma-part-1/" rel="noopener" target="_blank">shinibali.github.io/gpt2-to-gemma-part-1</a>. It is the model for how I
+present this work, with findings first, one change per run and a seed-noise band on its charts. I take no claims from it.</li>
 </ol>
 </section>
     </article>

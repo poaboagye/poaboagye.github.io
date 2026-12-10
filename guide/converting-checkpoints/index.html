@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Converting checkpoints · Prince Osei Aboagye</title>
-<meta name="description" content="How we converted Qwen2.5-Math-1.5B from Hugging Face into Megatron&#39;s format for the control run, how we checked the conversion, and what exists, and does not, for converting our own model the other way.">
+<meta name="description" content="How I converted Qwen2.5-Math-1.5B from Hugging Face into Megatron&#39;s format for the control run, and how I checked the conversion. It also covers what exists, and what does not, for converting my own model the other way.">
 <meta name="author" content="Prince Osei Aboagye">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Converting checkpoints">
-<meta property="og:description" content="How we converted Qwen2.5-Math-1.5B from Hugging Face into Megatron&#39;s format for the control run, how we checked the conversion, and what exists, and does not, for converting our own model the other way.">
+<meta property="og:description" content="How I converted Qwen2.5-Math-1.5B from Hugging Face into Megatron&#39;s format for the control run, and how I checked the conversion. It also covers what exists, and what does not, for converting my own model the other way.">
 <meta property="og:url" content="https://poaboagye.github.io/guide/converting-checkpoints/">
 <meta name="twitter:card" content="summary">
 <link rel="alternate" type="application/rss+xml" title="Prince Osei Aboagye" href="/feed.xml">
@@ -50,61 +50,73 @@ document.documentElement.setAttribute('data-theme',t)})();
     <article class="article doc-article">
       <div class="post-kicker"><span class="sq" aria-hidden="true"></span>Guide</div>
       <h1 class="doc-title">Converting checkpoints</h1>
-      <p class="doc-sum">How we converted Qwen2.5-Math-1.5B from Hugging Face into Megatron&#39;s format for the control run, how we checked the conversion, and what exists, and does not, for converting our own model the other way.</p>
+      <p class="doc-sum">How I converted Qwen2.5-Math-1.5B from Hugging Face into Megatron&#39;s format for the control run, and how I checked the conversion. It also covers what exists, and what does not, for converting my own model the other way.</p>
       <nav class="onpage" aria-label="On this page"><span class="toc-label">On this page</span>
         <a href="#what-you-will-do">What you will do</a><a href="#hardware-and-time">Hardware and time</a><a href="#why-a-skeleton">Why a skeleton</a><a href="#steps">Steps</a><a href="#what-to-expect">What to expect</a><a href="#check-that-it-worked">Check that it worked</a><a href="#the-other-direction-megatron-to-hugging-face">The other direction: Megatron to Hugging Face</a><a href="#common-problems">Common problems</a><a href="#the-tests">The tests</a><a href="#read-more">Read more</a></nav>
       <section class="sec"><div class="kicker">// § 01</div><h2 id="what-you-will-do">What you will do<a aria-hidden="true" class="anchor" href="#what-you-will-do">#</a></h2>
 <ul>
-<li>Make a tokenizer copy that Megatron can use safely.</li>
-<li>Build a “skeleton”: a Megatron checkpoint of the target model’s shape, with random weights.</li>
-<li>Fill the skeleton with the Hugging Face weights, tensor by tensor, refusing anything that does not map.</li>
-<li>Check the converted model against Hugging Face’s: a log-probability gate, and a greedy-text report.</li>
+<li><strong>Tokenizer.</strong> Make a tokenizer copy that Megatron-LM, NVIDIA’s training library, can use safely.</li>
+<li><strong>Skeleton.</strong> Build a skeleton, a Megatron checkpoint (saved model) of the target model’s shape, with random weights.</li>
+<li><strong>Weights.</strong> Fill the skeleton with the Hugging Face weights tensor by tensor, refusing anything that does not map. A
+tensor is a multi-dimensional array of weights, stored in the checkpoint under a name.</li>
+<li><strong>Check.</strong> Compare the converted model with Hugging Face’s in two ways. A log-probability gate, which must pass before
+training, compares the log of the probability each model gives each token. A greedy-text report, whose failure stops
+nothing, compares greedy text, where each model always picks its most likely next token.</li>
 </ul>
-<p>This is the path we built and used, for the control run’s dense Qwen2.5-Math-1.5B. The other direction, from our own
-mixture of experts to Hugging Face, is not built; <a href="#the-other-direction-megatron-to-hugging-face">the last section</a> says
-what exists.</p>
+<p>I built and used this path in the control run, which tested my reinforcement-learning (RL) pipeline on
+Qwen2.5-Math-1.5B. That model is dense, so every token uses all of its weights. The other direction, from my own mixture
+of experts (MoE) to Hugging Face, is not built, and <a href="#the-other-direction-megatron-to-hugging-face">the last section</a>
+says what exists. In an MoE, each token uses only a few of many expert sub-networks.</p>
 </section><section class="sec"><div class="kicker">// § 02</div><h2 id="hardware-and-time">Hardware and time<a aria-hidden="true" class="anchor" href="#hardware-and-time">#</a></h2>
-<p>The skeleton and the checks need one GPU; the conversion itself runs on the CPU in about a minute.</p>
-<p>On our H100 the skeleton saved in 46 s, and the conversion took 23 s.
+<p>The skeleton and the checks need one GPU. The conversion itself runs on the CPU in about a minute.</p>
+<p>On my H100 the skeleton saved in 46 s, and the conversion took 23 s.
 The converter’s unit tests need no GPU.</p>
 </section><section class="sec"><div class="kicker">// § 03</div><h2 id="why-a-skeleton">Why a skeleton<a aria-hidden="true" class="anchor" href="#why-a-skeleton">#</a></h2>
-<p>Megatron-LM at d6316eb45 has no Hugging Face loader for Qwen; its checkpoint tools hold Mixtral’s only.</p>
-<p>Building Megatron’s model outside its own entry points would mean its new run-config start-up, which I could not test
-on the laptop.
+<p>Megatron-LM at commit d6316eb45 has no Hugging Face loader for Qwen. Its checkpoint tools hold one for Mixtral only.</p>
+<p>Building the model outside Megatron’s own entry points would go through its new run-config builder. That builder’s
+start-up needs Transformer Engine, NVIDIA’s library of optimized transformer layers, so I could not test it on my
+laptop.
 So the work splits in two:</p>
 <ul>
-<li>one iteration of Megatron’s own <code>pretrain_gpt.py</code> at the Qwen shape saves a checkpoint with exactly the keys, shapes,
-dtypes and metadata that <code>gspo.sh</code> and <code>eval.sh</code> load;</li>
-<li>a plain-PyTorch script then replaces every tensor with the mapped Hugging Face weight.</li>
+<li>
+<p><strong>A skeleton.</strong> One iteration of Megatron’s own <code>pretrain_gpt.py</code> at the Qwen shape saves a checkpoint. It has
+exactly the keys (tensor names), shapes, dtypes (number formats) and metadata that <code>gspo.sh</code> and <code>eval.sh</code> load.</p>
+</li>
+<li>
+<p><strong>A weight swap.</strong> A plain-PyTorch script then replaces every tensor with the mapped Hugging Face weight.</p>
+</li>
 </ul>
-<p>I chose this over NVIDIA’s Megatron-Bridge, a separate install that ships its own Megatron and might clash with our
+<p>I chose this over NVIDIA’s Megatron-Bridge, a separate install that ships its own Megatron and might clash with my
 pinned commit.</p>
 </section><section class="sec"><div class="kicker">// § 04</div><h2 id="steps">Steps<a aria-hidden="true" class="anchor" href="#steps">#</a></h2>
 <h3 id="1-the-tokenizer-copy">1. The tokenizer copy<a aria-hidden="true" class="anchor" href="#1-the-tokenizer-copy">#</a></h3>
 <pre class="code" data-lang="bash"><code>hf<span class="w"> </span>download<span class="w"> </span>Qwen/Qwen2.5-Math-1.5B<span class="w"> </span>--revision<span class="w"> </span>4a83ca6e4526a4f2da3aa259ec36c259f66b2ab2<span class="w"> </span>--local-dir<span class="w"> </span><span class="s2">"</span><span class="nv">$QWEN_HF_DIR</span><span class="s2">"</span>
 python<span class="w"> </span>-I<span class="w"> </span>code/scripts/make_qwen_tokenizer.py<span class="w"> </span><span class="s2">"</span><span class="nv">$QWEN_HF_DIR</span><span class="s2">"</span><span class="w"> </span><span class="s2">"</span><span class="nv">$TOKENIZER_DIR</span><span class="s2">"</span>
 </code></pre>
-<p><a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/make_qwen_tokenizer.py" rel="noopener" target="_blank">code/scripts/make_qwen_tokenizer.py</a> changes two things and nothing
-else:</p>
+<p>The script <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/make_qwen_tokenizer.py" rel="noopener" target="_blank">code/scripts/make_qwen_tokenizer.py</a> changes two things and
+nothing else:</p>
 <ul>
-<li><strong>The pad token.</strong> Qwen’s pad token is its end token, <code>&lt;|endoftext|&gt;</code> (151643). Megatron’s SFT dataset masks every
-label equal to the pad, so the end-of-text label would never be learned. Our patch refuses that, and the copy uses
-<code>&lt;|vision_pad|&gt;</code> (151654), a special token that text never contains.</li>
-<li><strong>No <code>generation_config.json</code>.</strong> Megatron’s chat endpoint fills any sampling setting a request leaves out from that
-file, and Qwen’s says <code>do_sample: false</code>. Megatron read that as greedy decoding.</li>
+<li><strong>The pad token.</strong> Qwen’s pad token, which fills unused positions, is its end token, <code>&lt;|endoftext|&gt;</code> (151643).
+Megatron’s dataset for supervised fine-tuning (SFT) masks every label equal to the pad, so the end-of-text label
+would never be learned. My Megatron patch refuses that, and the copy uses <code>&lt;|vision_pad|&gt;</code> (151654), a special token
+that text never contains.</li>
+<li><strong>No <code>generation_config.json</code>.</strong> Megatron’s chat endpoint, which serves RL and evaluation requests, fills any sampling
+setting a request leaves out from that file. Qwen’s file says <code>do_sample: false</code>, which Megatron read as greedy
+decoding.</li>
 </ul>
 <p>Every text still tokenizes to the same ids as with the original.</p>
 <h3 id="2-the-skeleton">2. The skeleton<a aria-hidden="true" class="anchor" href="#2-the-skeleton">#</a></h3>
 <pre class="code" data-lang="bash"><code><span class="nv">RUN_DIR</span><span class="o">=</span>/workspace/runs/qwen_skeleton<span class="w"> </span>bash<span class="w"> </span>code/scripts/megatron/qwen_skeleton.sh<span class="w"> </span>&gt;<span class="w"> </span>/workspace/runs/qwen_skeleton.log<span class="w"> </span><span class="m">2</span>&gt;<span class="p">&amp;</span><span class="m">1</span>
 </code></pre>
-<p>It runs one step on mock data at learning rate 0, and saves the weights in Megatron’s single-file <code>torch</code> format,
-without optimizer state.
-The step itself does not matter: every weight is replaced next.</p>
+<p>The script runs one step on mock data, generated placeholder tokens, at learning rate 0. It saves the weights in
+Megatron’s single-file <code>torch</code> format, without optimizer state such as Adam’s running averages.
+The step itself does not matter, because the next stage replaces every weight.</p>
 <h3 id="3-the-conversion">3. The conversion<a aria-hidden="true" class="anchor" href="#3-the-conversion">#</a></h3>
 <pre class="code" data-lang="bash"><code><span class="nv">PYTHONPATH</span><span class="o">=</span><span class="s2">"</span><span class="nv">$MEGATRON_PATH</span><span class="s2">"</span><span class="w"> </span>python<span class="w"> </span>code/scripts/megatron/convert_qwen2_hf.py<span class="w"> </span>/workspace/runs/qwen_skeleton/skeleton<span class="w"> </span><span class="se">\</span>
 <span class="w">    </span><span class="s2">"</span><span class="nv">$QWEN_HF_DIR</span><span class="s2">"</span><span class="w"> </span>/workspace/qwen/megatron
 </code></pre>
-<p>The mapping, from Megatron’s Transformer Engine names to Hugging Face’s <code>Qwen2ForCausalLM</code>:</p>
+<p>The converter maps each Megatron weight name to its counterpart in Hugging Face’s <code>Qwen2ForCausalLM</code>. The Megatron
+names are those of its Transformer Engine layers.</p>
 <div class="table-wrap"><table>
 <thead>
 <tr>
@@ -147,96 +159,123 @@ The step itself does not matter: every weight is replaced next.</p>
 </tr>
 </tbody>
 </table></div>
-<p><strong>The fused QKV layout</strong> is the one place a conversion goes quietly wrong. Megatron stores each key-value group’s
-query heads, then its key head, then its value head, as “q1 q2 k1 v1 | q3 q4 k2 v2”.</p>
-<div class="math-display">\[R_{\text{qkv}} = n_{\text{KV}} \times \left( \frac{n_{\text{heads}}}{n_{\text{KV}}} + 2 \right) \times d_{\text{head}}\]</div>
-<p>where <span class="math-inline">\(R_{\text{qkv}}\)</span> is the rows of the fused weight, <span class="math-inline">\(n_{\text{KV}}\)</span> the key-value heads, <span class="math-inline">\(n_{\text{heads}}\)</span> the
-query heads, and <span class="math-inline">\(d_{\text{head}}\)</span> the head dimension.</p>
+<p><strong>The fused QKV layout</strong> is one place where a conversion can go quietly wrong. Qwen uses grouped-query attention,
+where each group of query heads shares one key head and one value head. Megatron fuses the query, key and value (QKV)
+projections into one weight.</p>
+<p>Per key-value group, Megatron stores the group’s query heads, then its key head, then its value head. With two query
+heads per group, that reads “q1 q2 k1 v1 | q3 q4 k2 v2”.</p>
+<div class="math-display">\[R_{\text{qkv}} = n_{\text{KV}} \times \left( \frac{n_{\text{heads}}}{n_{\text{KV}}} + 2 \right) \times d_{\text{head}} \tag{1}\]</div>
+<p>Here <span class="math-inline">\(R_{\text{qkv}}\)</span> is the number of rows in the fused weight, and <span class="math-inline">\(d_{\text{head}}\)</span> is the head dimension. Each of
+the <span class="math-inline">\(n_{\text{KV}}\)</span> key-value groups has one key head and one value head, and <span class="math-inline">\(n_{\text{heads}}\)</span> counts the query heads.</p>
 <p>In words: each key-value group carries its share of query heads plus one key head and one value head.</p>
-<p>For Qwen2.5-Math-1.5B, with 12 query heads in 2 groups of 128 dimensions: <span class="math-inline">\(2 \times (6 + 2) \times 128 = 2{,}048\)</span> rows.</p>
+<p>Qwen2.5-Math-1.5B has 12 query heads in 2 key-value groups, with 128 dimensions per head. That gives
+<span class="math-inline">\(2 \times (6 + 2) \times 128 = 2{,}048\)</span> rows.</p>
 <p><strong>The other rules:</strong></p>
 <ul>
-<li>SwiGLU: Megatron’s <code>linear_fc1</code> output is split in two; the first half (the gate) goes through the activation, the
-second (up) multiplies it. So the gate’s rows come first.</li>
-<li>Tied embeddings: the output layer is the embedding. If the file has <code>lm_head.weight</code>, it must equal the embedding.</li>
-<li>The vocabulary: Megatron pads the tokenizer’s vocabulary up to a multiple of 128.</li>
+<li>
+<p><strong>SwiGLU.</strong> In this gated feed-forward block (MLP), the gate projection passes through SiLU, also called Swish, and
+multiplies the up projection element by element. Megatron splits the <code>linear_fc1</code> output in two, passes the first
+half (the gate) through the activation, and multiplies it by the second (up). So the gate’s rows come first.</p>
+</li>
+<li>
+<p><strong>Tied embeddings.</strong> The output layer reuses the embedding matrix. If the file has <code>lm_head.weight</code>, it must equal
+the embedding.</p>
+</li>
+<li>
+<p><strong>The vocabulary.</strong> Megatron pads the tokenizer’s vocabulary up to a multiple of 128.</p>
+</li>
 </ul>
-<div class="math-display">\[V_{\text{Megatron}} = 128 \times \left\lceil \frac{V_{\text{tokenizer}}}{128} \right\rceil\]</div>
-<p>where <span class="math-inline">\(V_{\text{tokenizer}}\)</span> is the tokenizer’s vocabulary and <span class="math-inline">\(V_{\text{Megatron}}\)</span> the embedding rows Megatron
-builds.</p>
+<div class="math-display">\[V_{\text{Megatron}} = 128 \times \left\lceil \frac{V_{\text{tokenizer}}}{128} \right\rceil \tag{2}\]</div>
+<p>Here <span class="math-inline">\(V_{\text{tokenizer}}\)</span> is the tokenizer’s vocabulary size, <span class="math-inline">\(V_{\text{Megatron}}\)</span> the number of embedding rows
+Megatron builds, and <span class="math-inline">\(\lceil \cdot \rceil\)</span> rounds up to a whole number.</p>
 <p>In words: round the vocabulary up to the next multiple of 128.</p>
 <p>Qwen’s tokenizer has 151,665 tokens, so Megatron builds 151,680 rows. The model’s embedding has 151,936 rows, and the
 converter keeps the first 151,680.</p>
 <p><strong>What it refuses:</strong> a key missing on either side, or a shape that differs. It also refuses model dimensions that
 differ from the skeleton’s own arguments, untied embeddings, and an output folder that already exists.</p>
-<p>Loading the skeleton unpickles Megatron’s arguments, so Megatron must be on <code>PYTHONPATH</code>, and the file must be one you
-made.</p>
-<p>It writes the converted checkpoint and <code>conversion.json</code>: the model’s config, the SHA-256 of each weights file, and
-the counts.
-Ours: 198 tensors replaced, which is 2 plus 7 per layer over 28 layers. It kept 142 Transformer Engine
-<code>_extra_state</code> entries, and the embedding’s first 151,680 of 151,936 rows.
+<p>Loading the skeleton unpickles Megatron’s arguments, so Megatron must be on <code>PYTHONPATH</code>. Unpickling a file can run
+code from it, so the file must be one you made.</p>
+<p>The converter writes the converted checkpoint and <code>conversion.json</code>. That record holds the model’s config, the counts
+and each weights file’s SHA-256 checksum, a fingerprint of its contents.</p>
+<p>My conversion replaced 198 tensors, which is 2 plus 7 per layer over 28 layers. It kept 142 Transformer Engine
+<code>_extra_state</code> entries, which hold metadata and no weights, and the embedding’s first 151,680 of 151,936 rows.
 The strict key and shape check passed on the first try.</p>
 <h3 id="4-check-the-converted-model">4. Check the converted model<a aria-hidden="true" class="anchor" href="#4-check-the-converted-model">#</a></h3>
-<p>First evaluate the converted base model, as stage C6 of <a href="/guide/control-run/">the control run</a> does. That gives a
-score to compare with the published one, and the sampled tokens with Megatron’s log-probabilities. Then the gate:</p>
+<p>First evaluate the converted base model, the starting point for RL, as stage C6 of
+<a href="/guide/control-run/">the control run</a> does. That gives its MATH-500 avg@8 score, to compare with the one PocketRL
+published. MATH-500 is a test set of 500 competition math problems, and avg@8 is the share of right answers among 8
+samples per problem. PocketRL is the published RL study whose data, prompt and grader the control run uses.</p>
+<p>The evaluation also saves the sampled tokens with Megatron’s log-probabilities. Then run the gate:</p>
 <pre class="code" data-lang="bash"><code>python<span class="w"> </span>code/scripts/qwen_logprob_parity.py<span class="w"> </span><span class="s2">"</span><span class="nv">$QWEN_HF_DIR</span><span class="s2">"</span><span class="w"> </span><span class="s2">"</span><span class="nv">$TOKENIZER_DIR</span><span class="s2">"</span><span class="w"> </span>/workspace/runs/control_base/rollouts.jsonl<span class="w"> </span><span class="se">\</span>
 <span class="w">    </span>/workspace/runs/control_base/rollout_logprobs.jsonl<span class="w"> </span>--n<span class="w"> </span><span class="m">64</span><span class="w"> </span>--out<span class="w"> </span>/workspace/runs/control_base/logprob_parity.json
 </code></pre>
-<p>It scores the same tokens in the same context with Hugging Face (teacher forcing) and compares:</p>
+<p>The script scores the same tokens in the same context with Hugging Face. It uses <strong>teacher forcing</strong>, which feeds the
+model the recorded tokens so that every prediction sees exactly the context Megatron saw. It then compares the two
+log-probabilities token by token:</p>
 <div class="math-display">\[\overline{|\Delta|} = \frac{1}{T} \sum_{t=1}^{T}
-\left| \log p_{\text{Megatron}}(x_t \mid x_{&lt;t}) - \log p_{\text{HF}}(x_t \mid x_{&lt;t}) \right|\]</div>
-<p>where <span class="math-inline">\(T\)</span> is the number of tokens compared, <span class="math-inline">\(x_t\)</span> a sampled token, <span class="math-inline">\(x_{&lt;t}\)</span> everything before it, and <span class="math-inline">\(p\)</span> each
-implementation’s probability.</p>
+\left| \log p_{\text{Megatron}}(x_t \mid x_{&lt;t}) - \log p_{\text{HF}}(x_t \mid x_{&lt;t}) \right| \tag{3}\]</div>
+<p>Here <span class="math-inline">\(|\Delta|\)</span> is one token’s absolute difference in log-probability, and <span class="math-inline">\(\overline{|\Delta|}\)</span> is its mean over the
+<span class="math-inline">\(T\)</span> tokens compared. Token <span class="math-inline">\(x_t\)</span> sits at position <span class="math-inline">\(t\)</span>, and <span class="math-inline">\(x_{\lt t}\)</span> is everything before it. The probabilities
+<span class="math-inline">\(p_{\text{Megatron}}\)</span> and <span class="math-inline">\(p_{\text{HF}}\)</span> come from the two implementations, and <span class="math-inline">\(\log\)</span> is the natural logarithm, so
+differences are in nats.</p>
 <p>In words: the average disagreement, in nats, between the two implementations about the same token in the same
 context.</p>
-<p>The thresholds were fixed before the first run. PASS needs <span class="math-inline">\(\overline{|\Delta|}\)</span> of at most 0.05 nats per token, and
-at most 1% of tokens differing by more than 0.5.
-Rounding in bf16 gives differences of hundredths of a nat. A wrong mapping of heads, of gate and up, or of the
-vocabulary gives whole nats.</p>
-<p><strong>The greedy-text comparison</strong> is a report, not a gate. Its usage, with our files:</p>
+<p>The thresholds were fixed before the first run. PASS needs <span class="math-inline">\(\overline{|\Delta|}\)</span> of at most 0.05 nats per token, and at
+most 1% of tokens differing by more than 0.5 nats.
+Rounding in bf16, a 16-bit floating-point format, gives differences of hundredths of a nat. A wrong mapping of heads,
+of gate and up, or of the vocabulary gives whole nats.</p>
+<p><strong>The greedy-text comparison</strong> is only a report, so a failure stops nothing. To run it on the control run’s files:</p>
 <pre class="code" data-lang="bash"><code>python<span class="w"> </span>code/scripts/qwen_greedy_parity.py<span class="w"> </span><span class="s2">"</span><span class="nv">$QWEN_HF_DIR</span><span class="s2">"</span><span class="w"> </span><span class="s2">"</span><span class="nv">$TOKENIZER_DIR</span><span class="s2">"</span><span class="w"> </span>/workspace/runs/control_base/eval_results.jsonl<span class="w"> </span><span class="se">\</span>
 <span class="w">    </span><span class="s2">"</span><span class="nv">$CURRICULUM_DIR</span><span class="s2">"</span><span class="w"> </span>--n<span class="w"> </span><span class="m">20</span>
 </code></pre>
-<p>A base model’s greedy answers often start at a near-tie, which bf16 rounding flips, so two correct implementations can
-part early.</p>
+<p>A base model’s greedy answers often start at a near-tie, two tokens of almost equal probability. Rounding in bf16 flips
+such ties, so two correct implementations can part early.</p>
 </section><section class="sec"><div class="kicker">// § 05</div><h2 id="what-to-expect">What to expect<a aria-hidden="true" class="anchor" href="#what-to-expect">#</a></h2>
 <ul>
-<li><strong>The base reading:</strong> MATH-500 avg@8 21.8% through our converted model, against PocketRL’s published 21.9% for the
+<li><strong>The base reading:</strong> MATH-500 avg@8 was 21.8% through my converted model, against PocketRL’s published 21.9% for the
 same base model.</li>
-<li><strong>The log-prob gate: PASS.</strong> It compared 63,278 tokens of 64 answers. The mean <span class="math-inline">\(|\Delta|\)</span> was 0.034 nats per token,
-and 0.92% of tokens were over 0.5. The p99 was 0.42, and the Pearson correlation 0.96.</li>
+<li><strong>The log-prob gate:</strong> it compared 63,278 tokens of 64 answers and passed. The mean absolute difference,
+<span class="math-inline">\(\overline{|\Delta|}\)</span>, was 0.034 nats per token, and 0.92% of tokens were over 0.5 nats. The 99th percentile (p99)
+of <span class="math-inline">\(|\Delta|\)</span> was 0.42, and the Pearson correlation between the two sets of log-probabilities was 0.96.</li>
 <li><strong>The greedy-text report:</strong> 11 of 20 MATH-500 openings agreed on their first 200 characters, where the check as first
 written wanted 16.
 Nine of the pairs agreed for 300–1,363 characters, odd repetitions included, which no wrong mapping would produce.</li>
 </ul>
 <p>The same weights evaluated twice gave identical greedy texts for only 198 of 500 problems, so the greedy-text failure
-fits ordinary bf16 noise.
-Nine answers were skipped because their re-tokenized text did not line up with the engine’s token ids. The agent now
-saves the engine’s own prompt and answer ids next to its log-probs, and the check uses them. A re-test from a fresh
+fits ordinary bf16 noise.</p>
+<p>In the gate, nine answers were skipped, because re-tokenizing their text did not reproduce the token ids Megatron’s
+inference engine had produced. The agent, my code that feeds Megatron prompts and grades answers, now saves the
+engine’s own prompt and answer ids. They sit next to its log-probs, and the check uses them. A re-test from a fresh
 clone skipped no answer and gave 0.009 nats per token, with 0.007% of tokens over 0.5.</p>
 </section><section class="sec"><div class="kicker">// § 06</div><h2 id="check-that-it-worked">Check that it worked<a aria-hidden="true" class="anchor" href="#check-that-it-worked">#</a></h2>
 <ul>
-<li><code>conversion.json</code> shows every tensor replaced, and the embedding rows kept.</li>
-<li>The log-prob gate passes before any training.</li>
-<li>The converted base model’s score lands near the published base score.</li>
-<li>The evaluation log’s <code>Sampling defaults</code> line shows <code>top_k=0</code>: the tokenizer copy left <code>generation_config.json</code> out.</li>
+<li><strong>Conversion record.</strong> The file <code>conversion.json</code> shows every tensor replaced, and the embedding rows kept.</li>
+<li><strong>Gate.</strong> The log-prob gate passes before any training.</li>
+<li><strong>Base score.</strong> The converted base model’s score lands near the published base score.</li>
+<li><strong>Sampling.</strong> The evaluation log’s <code>Sampling defaults</code> line shows <code>top_k=0</code>, which confirms that the tokenizer
+copy left <code>generation_config.json</code> out. Top-k sampling draws each token from the k most likely ones, and 0 turns
+that filter off.</li>
 </ul>
 </section><section class="sec"><div class="kicker">// § 07</div><h2 id="the-other-direction-megatron-to-hugging-face">The other direction: Megatron to Hugging Face<a aria-hidden="true" class="anchor" href="#the-other-direction-megatron-to-hugging-face">#</a></h2>
-<p><strong>Not built for our model.</strong> At d6316eb45, Megatron’s checkpoint tools convert only two models. They hold a Hugging
-Face → Megatron loader for Mixtral, and a Megatron → Hugging Face saver for LLaVA.
-I decided against a Hugging Face conversion for the main run.
-What I found for later:</p>
+<p><strong>Not built for my model.</strong> At d6316eb45, Megatron’s checkpoint tools convert only two models. They hold a Hugging
+Face → Megatron loader for Mixtral, and a Megatron → Hugging Face saver for LLaVA.</p>
+<p>I decided against a Hugging Face conversion for the main run of my own model.
+Here is what I found for later:</p>
 <ul>
-<li>NVIDIA’s Megatron-Bridge converts both ways for standard architectures, DeepSeek V3 and V4 and Qwen3-MoE among them.</li>
-<li>For a custom model, its <code>AutoBridge.from_auto_config</code> builds a Hugging Face config from the <code>run_config.yaml</code> inside a
-Megatron checkpoint, and ours has one. A custom architecture still needs a <code>MegatronModelBridge</code> subclass for the
-weight mapping.</li>
-<li>Our model is, in effect, Qwen3-MoE with our router. Its attention is grouped-query attention with QK normalization
-and RoPE base 500,000. Its router picks the top 8 on the logits plus a quantile bias, with square-root-softplus
-weights scaled by 2.5, and its SwiGLU is clamped. Neither vLLM nor SGLang loads it as is.</li>
+<li><strong>Megatron-Bridge.</strong> NVIDIA’s Megatron-Bridge converts both ways for standard architectures, DeepSeek V3 and V4 and
+Qwen3-MoE among them.</li>
+<li><strong>Custom models.</strong> For a custom model, Megatron-Bridge’s <code>AutoBridge.from_auto_config</code> builds a Hugging Face config
+from the <code>run_config.yaml</code> inside a Megatron checkpoint. My model’s checkpoint has one. A custom architecture still
+needs a <code>MegatronModelBridge</code> subclass for the weight mapping.</li>
+<li><strong>Architecture.</strong> My model is, in effect, Qwen3-MoE with my own router. Its attention is grouped-query attention
+with query-key normalization (QK-norm) and rotary position embeddings (RoPE) of base 500,000. Its SwiGLU is clamped
+at 10.</li>
+<li><strong>Router.</strong> The router adds a load-balancing quantile bias to its logits and picks the top 8 experts. The weights
+that mix the chosen experts’ outputs are square-root-softplus values, renormalized and scaled by 2.5.</li>
+<li><strong>Engines.</strong> Neither vLLM nor SGLang, two open-source inference engines, loads it as is.</li>
 </ul>
-<p>Inside Megatron, one conversion does exist and we used it: the weights-only copy, which turns a full checkpoint into
-the bf16 weights alone. <a href="/guide/checkpoints/">The checkpoints guide</a> shows it.</p>
+<p>Inside Megatron, one conversion does exist, and I used it. The weights-only copy turns a full checkpoint into the bf16
+weights alone. <a href="/guide/checkpoints/">The checkpoints guide</a> shows it.</p>
 </section><section class="sec"><div class="kicker">// § 08</div><h2 id="common-problems">Common problems<a aria-hidden="true" class="anchor" href="#common-problems">#</a></h2>
 <div class="table-wrap"><table>
 <thead>
@@ -275,14 +314,15 @@ the bf16 weights alone. <a href="/guide/checkpoints/">The checkpoints guide</a> 
 </tbody>
 </table></div>
 </section><section class="sec"><div class="kicker">// § 09</div><h2 id="the-tests">The tests<a aria-hidden="true" class="anchor" href="#the-tests">#</a></h2>
-<p>The conversion’s tests run on a laptop without a GPU.
-<a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/tests/test_convert_qwen2_hf.py" rel="noopener" target="_blank">code/tests/test_convert_qwen2_hf.py</a> has 8. Two of them check that
-Megatron reads the fused QKV as Hugging Face’s heads, and that its SwiGLU on the stacked weights is Hugging Face’s MLP.</p>
+<p>The conversion’s tests run on a laptop without a GPU. The file
+<a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/tests/test_convert_qwen2_hf.py" rel="noopener" target="_blank">code/tests/test_convert_qwen2_hf.py</a> has 8. One checks that Megatron
+reads the fused QKV as Hugging Face’s heads. Another checks that Megatron’s SwiGLU on the stacked weights is Hugging
+Face’s MLP.</p>
 <p>The log-prob check has 5 tests, the tokenizer copy 6, and the greedy-text report 4.</p>
 </section><section class="sec"><div class="kicker">// § 10</div><h2 id="read-more">Read more<a aria-hidden="true" class="anchor" href="#read-more">#</a></h2>
 <ul>
-<li><a href="/blog/14-control-run/">Part 14: the control run</a> explains why the conversion had to be exact.</li>
-<li>Code: <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/megatron/convert_qwen2_hf.py" rel="noopener" target="_blank">code/scripts/megatron/convert_qwen2_hf.py</a>,
+<li><strong>The story.</strong> <a href="/blog/14-control-run/">Part 14: the control run</a> explains why the conversion had to be exact.</li>
+<li><strong>Code:</strong> <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/megatron/convert_qwen2_hf.py" rel="noopener" target="_blank">code/scripts/megatron/convert_qwen2_hf.py</a>,
 <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/megatron/qwen_skeleton.sh" rel="noopener" target="_blank">code/scripts/megatron/qwen_skeleton.sh</a>,
 <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/make_qwen_tokenizer.py" rel="noopener" target="_blank">code/scripts/make_qwen_tokenizer.py</a>,
 <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/qwen_logprob_parity.py" rel="noopener" target="_blank">code/scripts/qwen_logprob_parity.py</a>,

@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Checkpoints · Prince Osei Aboagye</title>
-<meta name="description" content="What each stage saves and how big it is, how to resume pretraining and RL, how to make a weights-only copy with Megatron&#39;s checkpoint conversion, and how to check copies and saved weights.">
+<meta name="description" content="What each stage saves and how big it is, and how to resume pretraining and RL. It also covers weights-only copies made with Megatron&#39;s checkpoint conversion, and how to check copies and saved weights.">
 <meta name="author" content="Prince Osei Aboagye">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Checkpoints">
-<meta property="og:description" content="What each stage saves and how big it is, how to resume pretraining and RL, how to make a weights-only copy with Megatron&#39;s checkpoint conversion, and how to check copies and saved weights.">
+<meta property="og:description" content="What each stage saves and how big it is, and how to resume pretraining and RL. It also covers weights-only copies made with Megatron&#39;s checkpoint conversion, and how to check copies and saved weights.">
 <meta property="og:url" content="https://poaboagye.github.io/guide/checkpoints/">
 <meta name="twitter:card" content="summary">
 <link rel="alternate" type="application/rss+xml" title="Prince Osei Aboagye" href="/feed.xml">
@@ -50,19 +50,24 @@ document.documentElement.setAttribute('data-theme',t)})();
     <article class="article doc-article">
       <div class="post-kicker"><span class="sq" aria-hidden="true"></span>Guide</div>
       <h1 class="doc-title">Checkpoints</h1>
-      <p class="doc-sum">What each stage saves and how big it is, how to resume pretraining and RL, how to make a weights-only copy with Megatron&#39;s checkpoint conversion, and how to check copies and saved weights.</p>
+      <p class="doc-sum">What each stage saves and how big it is, and how to resume pretraining and RL. It also covers weights-only copies made with Megatron&#39;s checkpoint conversion, and how to check copies and saved weights.</p>
       <nav class="onpage" aria-label="On this page"><span class="toc-label">On this page</span>
         <a href="#what-you-will-do">What you will do</a><a href="#hardware">Hardware</a><a href="#what-each-stage-saves">What each stage saves</a><a href="#resume-a-run">Resume a run</a><a href="#make-a-weights-only-copy">Make a weights-only copy</a><a href="#check-a-copy-by-checksum">Check a copy by checksum</a><a href="#check-that-the-saved-weights-are-the-model-you-evaluated">Check that the saved weights are the model you evaluated</a><a href="#common-problems">Common problems</a><a href="#read-more">Read more</a></nav>
       <section class="sec"><div class="kicker">// § 01</div><h2 id="what-you-will-do">What you will do<a aria-hidden="true" class="anchor" href="#what-you-will-do">#</a></h2>
 <ul>
-<li>Know what each stage saves, how often, and how much disk it takes.</li>
-<li>Resume a stopped run: pretraining, and RL with its curriculum state.</li>
-<li>Make a weights-only copy of a full checkpoint.</li>
-<li>Check a copy by checksum, and check that saved weights are the model you evaluated.</li>
+<li><strong>What is saved.</strong> Learn what each stage saves in its checkpoints, how often, and how much disk it takes. A
+checkpoint is the saved state of a training run.</li>
+<li><strong>Resuming.</strong> Resume a stopped run, in pretraining or in reinforcement learning (RL). An RL run must also restore
+its curriculum state, which holds its difficulty tier, problem mix and solve-rate history.</li>
+<li><strong>Weights-only copies.</strong> Make a weights-only copy of a full checkpoint, which holds the optimizer state as well as
+the weights.</li>
+<li><strong>Checks.</strong> Check a copy by its checksum, a fingerprint of the file’s contents. Then check that the saved weights
+are the model you evaluated.</li>
 </ul>
 </section><section class="sec"><div class="kicker">// § 02</div><h2 id="hardware">Hardware<a aria-hidden="true" class="anchor" href="#hardware">#</a></h2>
-<p>The saves and the weights-only copies run on the training machine: 8×H100 for our model, one H100 for the rehearsal
-and the control run. The checksum checks run anywhere.</p>
+<p>The saves and the weights-only copies run on the training machine. That was 8×H100 for my model, and one H100 for the
+rehearsal and the control run. The rehearsal ran every stage on shrunk models, and the control run tested my RL
+pipeline on a public base model. The checksum checks run anywhere.</p>
 </section><section class="sec"><div class="kicker">// § 03</div><h2 id="what-each-stage-saves">What each stage saves<a aria-hidden="true" class="anchor" href="#what-each-stage-saves">#</a></h2>
 <div class="table-wrap"><table>
 <thead>
@@ -70,13 +75,13 @@ and the control run. The checksum checks run anywhere.</p>
 <th>Stage</th>
 <th>What is saved</th>
 <th>How often</th>
-<th>Our size</th>
+<th>Size in my runs</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td>Pretraining</td>
-<td>the full checkpoint: bf16 weights, fp32 main weights, Adam’s state, random-number state; plus the expert counts</td>
+<td>the full checkpoint (bf16 weights, fp32 main weights, Adam’s state and random-number state), plus the expert counts</td>
 <td>every 200 steps, and at the time limit</td>
 <td>89.46 GiB per save</td>
 </tr>
@@ -94,70 +99,86 @@ and the control run. The checksum checks run anywhere.</p>
 </tr>
 <tr>
 <td>GSPO</td>
-<td>the full checkpoint, with the optimizer state; the curriculum state</td>
-<td>every 50 GSPO steps; the curriculum every step</td>
+<td>the full checkpoint with the optimizer state, and the curriculum state</td>
+<td>every 50 GSPO steps, and the curriculum state every step</td>
 <td>not recorded</td>
 </tr>
 <tr>
 <td>Control-run GSPO</td>
 <td>Megatron’s single-file format</td>
 <td>updates 50 and 100</td>
-<td>3.09 GB of weights; 18.5 GB of optimizer state each</td>
+<td>3.09 GB of weights and 18.5 GB of optimizer state each</td>
 </tr>
 </tbody>
 </table></div>
+<p>The bf16 weights are the 16-bit copy the model computes with. The fp32 main weights are the 32-bit copy the optimizer
+updates. Adam, the optimizer, keeps two running averages per weight, of the gradient and of its square. The expert
+counts record how many tokens each expert received.</p>
+<p>My model is a mixture of experts (MoE), in which each token passes through a few of many expert networks. The
+router-study arms were short runs that compared routers, the layers that pick each token’s experts. SFT is supervised
+fine-tuning, and GSPO (Group Sequence Policy Optimization) is the RL method I used.</p>
 <h3 id="sizes-before-you-run-out-of-disk">Sizes, before you run out of disk<a aria-hidden="true" class="anchor" href="#sizes-before-you-run-out-of-disk">#</a></h3>
 <div class="math-display">\[S_{\text{full}} \approx (2 + 12)\,P,
 \qquad
-S_{\text{weights}} \approx 2\,P\]</div>
-<p>where <span class="math-inline">\(P\)</span> is the number of parameters, 2 bytes the bf16 weight, and 12 bytes the fp32 main weight and Adam’s two
-moments.</p>
+S_{\text{weights}} \approx 2\,P
+\tag{1}\]</div>
+<p>where <span class="math-inline">\(S_{\text{full}}\)</span> is the size of a full checkpoint in bytes, <span class="math-inline">\(S_{\text{weights}}\)</span> that of a weights-only copy,
+and <span class="math-inline">\(P\)</span> the number of parameters. Each parameter takes 2 bytes as a bf16 weight. A full checkpoint adds 12 bytes per
+parameter for the fp32 main weight and Adam’s two moments, its running averages.</p>
 <p>In words: a full checkpoint takes about 14 bytes per parameter, and a weights-only copy about 2.</p>
-<p>For our 6.86B parameters this gives about 96 GB and 13.7 GB.
-The measured sizes: 96.1 GB for the full pretraining checkpoint in 23 files, and 13,743,073,344 bytes for its
+<p>For my 6.86B parameters this gives about 96 GB and 13.7 GB.
+The measured sizes were 96.1 GB for the full pretraining checkpoint, in 23 files, and 13,743,073,344 bytes for its
 weights-only copy.
-Treat the formula as a rule of thumb that matched our sizes, and plan the disk with it, as in
+Treat equation (1) as a rule of thumb that matched my sizes, and plan the disk with it, as in
 <a href="/guide/setup/">the setup guide</a>.</p>
 <h3 id="how-often-to-save">How often to save<a aria-hidden="true" class="anchor" href="#how-often-to-save">#</a></h3>
-<div class="math-display">\[t_{\text{lost}} \le I \times t_{\text{step}}\]</div>
-<p>where <span class="math-inline">\(I\)</span> is the save interval in steps and <span class="math-inline">\(t_{\text{step}}\)</span> the time of one step.</p>
+<div class="math-display">\[t_{\text{lost}} \le I \times t_{\text{step}} \tag{2}\]</div>
+<p>where <span class="math-inline">\(t_{\text{lost}}\)</span> is the training time a crash can lose, <span class="math-inline">\(I\)</span> the save interval in steps, and <span class="math-inline">\(t_{\text{step}}\)</span>
+the time of one step.</p>
 <p>In words: a crash loses at most one save interval of work.</p>
-<p>For our pretraining: <span class="math-inline">\(200 \times 10.93\)</span> s, about 36 minutes at most.
-Each save took 44.6–54.3 s, about 1.8 GB/s to our network volume, so 7 saves took about 6 minutes in all.</p>
-<p>The time limit is a second safety net: at <code>--exit-duration-in-mins</code>, Megatron saves and exits.</p>
-<p>On the rehearsal, a two-minute limit printed “exiting program after 2.003 minutes” at iteration 90, after saving it.</p>
+<p>For my pretraining, that is <span class="math-inline">\(200 \times 10.93\)</span> s, about 36 minutes at most.
+Each save took 44.6–54.3 s, at about 1.8 GB/s to my network volume, a disk reached over the network. So the 7 saves
+took about 6 minutes in all.
+The time limit is a second safety net, because Megatron saves and exits when <code>--exit-duration-in-mins</code> runs out.</p>
+<p>On the rehearsal, a two-minute limit printed “exiting program after 2.003 minutes” at iteration 90, after saving that
+iteration.</p>
 </section><section class="sec"><div class="kicker">// § 04</div><h2 id="resume-a-run">Resume a run<a aria-hidden="true" class="anchor" href="#resume-a-run">#</a></h2>
 <h3 id="pretraining">Pretraining<a aria-hidden="true" class="anchor" href="#pretraining">#</a></h3>
-<p>Relaunch the same command with the same <code>CKPT_DIR</code>: <code>--load</code> and <code>--save</code> point at the same folder, so Megatron loads
-the latest save.
+<p>Relaunch the same command with the same <code>CKPT_DIR</code>. Because <code>--load</code> and <code>--save</code> point at the same folder, Megatron
+loads the latest save.
 The rehearsal tested it on the shrunk model, appending to the rehearsal’s <code>EXTRA_ARGS</code>:</p>
 <pre class="code" data-lang="bash"><code><span class="nv">EXTRA_ARGS</span><span class="o">+=</span><span class="s2">" --save-interval 20 --exit-interval 40"</span>
 run<span class="w"> </span>r_pre<span class="w"> </span>bash<span class="w"> </span><span class="nv">$M</span>/moe_pretrain.sh<span class="w">       </span><span class="c1"># saves at 20 and 40, stops at 40</span>
 run<span class="w"> </span>r_pre<span class="w"> </span>bash<span class="w"> </span><span class="nv">$M</span>/moe_pretrain.sh<span class="w">       </span><span class="c1"># the same again: it resumes</span>
 </code></pre>
-<p><strong>Expect:</strong> the second launch logs “loaded … at iteration 40” and logs iteration 41 first. Ours then saved at 60 and
-80 and stopped at 80.
-To shorten a run partway, restart from a checkpoint with a lower <code>TRAIN_SAMPLES</code> and <code>--override-opt_param-scheduler</code>.
-With WSD, only the final decay moves.</p>
+<p><strong>Expect:</strong> the second launch logs “loaded … at iteration 40” and logs iteration 41 first. My run then saved at 60
+and 80 and stopped at 80.</p>
+<p>To shorten a run partway, restart from a checkpoint with a lower <code>TRAIN_SAMPLES</code> and <code>--override-opt_param-scheduler</code>.
+That flag makes Megatron take the learning-rate schedule from the new arguments instead of the checkpoint. With WSD,
+the warmup-stable-decay schedule that holds the rate flat after warmup until its last 20%, only the final decay moves.</p>
 <h3 id="rl">RL<a aria-hidden="true" class="anchor" href="#rl">#</a></h3>
 <p>Stop the run and relaunch it with the same settings and the same <code>RUN_DIR</code>. It resumes from its checkpoint and from
-<code>curriculum_state.json</code>, which the agent writes every step.
-<code>gspo.sh</code> has no <code>--finetune</code> on purpose. On the first launch <code>--load</code> is empty, so Megatron starts from the SFT
-checkpoint by itself; after that, it resumes the iteration, optimizer and random-number state.</p>
+<code>curriculum_state.json</code>, which the agent writes every step. The agent is the environment that serves problems and
+scores the answers.</p>
+<p>The script <code>gspo.sh</code> has no <code>--finetune</code> on purpose. That flag loads the weights only and restarts at iteration 0 with
+a fresh optimizer. On the first launch <code>--load</code> is empty, so Megatron starts from the SFT checkpoint by itself. After
+that, it resumes the iteration, optimizer and random-number state.</p>
 <p>An RL checkpoint must hold everything a restart needs:</p>
 <ul>
-<li>the weights in fp32: an fp16 step near a weight of 0.02 is about 1.5e-5, larger than a typical RL weight change, so
-an fp16 save can round most of the RL update away;</li>
-<li>the optimizer state, or a restart behaves like a fresh start;</li>
-<li>the curriculum state, and the random-number state with the data cursor.</li>
+<li><strong>Weights in fp32.</strong> In fp16, which has 10 fraction bits, neighbouring values near a weight of 0.02 are about 1.5e-5
+apart. That is larger than a typical RL weight change, so an fp16 save can round most of the RL update away.</li>
+<li><strong>Optimizer state.</strong> Without it, a restart behaves like a fresh start.</li>
+<li><strong>Curriculum and random state.</strong> The checkpoint needs the curriculum state, plus the random-number state with the
+data cursor, the current position in the data.</li>
 </ul>
-<p><strong>Test the restart once.</strong> Run GSPO twice from the same SFT weights and seed: A straight through, and B stopped at a
-save and relaunched. Then compare them after the restart:</p>
+<p><strong>Test the restart once.</strong> Run GSPO twice from the same SFT weights and seed. Run A goes straight through, and run B
+stops at a save and is relaunched. Then compare the two after the restart:</p>
 <pre class="code" data-lang="bash"><code>python<span class="w"> </span>-I<span class="w"> </span>code/scripts/restart_check.py<span class="w"> </span>/workspace/runs/r_rs_a<span class="w"> </span>/workspace/runs/r_rs_b<span class="w"> </span>--resume-at<span class="w"> </span><span class="m">8</span>
 </code></pre>
-<p>On the rehearsal, B resumed at iteration 8 and logged iterations 9–12. The largest loss difference was 6.33e-6 and the
-largest gradient-norm difference 0.447.
-The rollouts after the restart differed, so only the resume itself is judged; the statistics are reported.</p>
+<p>On the rehearsal, B resumed at iteration 8 and logged iterations 9–12. The largest loss difference was 6.33e-6, and
+the largest gradient-norm difference 0.447.
+The rollouts after the restart, the answers the model sampled, differed between A and B. So the check judges only the
+resume itself, and it reports the statistics.</p>
 </section><section class="sec"><div class="kicker">// § 05</div><h2 id="make-a-weights-only-copy">Make a weights-only copy<a aria-hidden="true" class="anchor" href="#make-a-weights-only-copy">#</a></h2>
 <p>Megatron’s checkpoint conversion loads a checkpoint, saves it in the format you ask for, and exits without training.</p>
 <pre class="code" data-lang="bash"><code><span class="c1"># --no-load-optim/--no-load-rng too: without them Megatron still restores the optimizer from the source checkpoint,</span>
@@ -168,36 +189,39 @@ The rollouts after the restart differed, so only the resume itself is judged; th
 <span class="w">    </span>run<span class="w"> </span>export_gspo<span class="w"> </span>bash<span class="w"> </span><span class="nv">$M</span>/gspo.sh
 <span class="nb">unset</span><span class="w"> </span>EXTRA_ARGS
 </code></pre>
-<p>SFT needs no copy: <code>sft.sh</code> already saves weights only. The GSPO copy holds the bf16 weights every forward pass used;
-its fp32 main weights are not kept.
-<code>eval.sh</code> loads such a copy directly.</p>
-<p><strong>Expect:</strong> our pretrained copy had 15 files and 13,743,073,344 bytes; the GSPO copy 16 files and 13,743,074,481 bytes,
-written in 100 s.
+<p>SFT needs no copy, because <code>sft.sh</code> already saves weights only. The GSPO copy holds the bf16 weights that every
+forward pass used. Its fp32 main weights are not kept.
+The script <code>eval.sh</code> loads such a copy directly.</p>
+<p><strong>Expect:</strong> my pretrained copy had 15 files and 13,743,073,344 bytes. The GSPO copy had 16 files and 13,743,074,481
+bytes, written in 100 s.
 On the shrunk rehearsal model, the copy was 165 MB against the full checkpoint’s 1,000 MB.</p>
-<p>Before you delete old full checkpoints, save what lives only in them: the router’s bias at each save, and the expert
-counts. <a href="/guide/pretraining/">The pretraining guide</a> has the two commands.</p>
+<p>Before deleting old full checkpoints, save what lives only in them, the router’s bias at each save and the expert
+counts. The router’s bias is the per-expert offset added to its scores to balance the load.
+<a href="/guide/pretraining/">The pretraining guide</a> has the two commands.</p>
 </section><section class="sec"><div class="kicker">// § 06</div><h2 id="check-a-copy-by-checksum">Check a copy by checksum<a aria-hidden="true" class="anchor" href="#check-a-copy-by-checksum">#</a></h2>
-<p>Write the SHA-256 of every file you keep, on the machine that made them:</p>
+<p>Write the SHA-256 checksum of every file you keep, on the machine that made them:</p>
 <pre class="code" data-lang="bash"><code>find<span class="w"> </span>/workspace/weights<span class="w"> </span>/workspace/ckpt/sft<span class="w"> </span>-type<span class="w"> </span>f<span class="w"> </span>-exec<span class="w"> </span>sha256sum<span class="w"> </span><span class="o">{}</span><span class="w"> </span>+<span class="w"> </span>&gt;<span class="w"> </span>/workspace/runs/weights_sha256.txt
 </code></pre>
-<p>Then check every copy against that list before the originals go: on the destination, <code>sha256sum -c</code> with the paths
-adjusted. Compare the file count and the total bytes as well.
-What I checked at the end of our runs:</p>
+<p>Then check every copy against that list before the originals go. On the destination, run <code>sha256sum -c</code> with the
+paths adjusted, and compare the file count and the total bytes as well.
+What I checked at the end of my runs:</p>
 <ul>
 <li>
-<p><strong>The main run:</strong> the SHA-256 of all 166 weights files; every model folder on Hugging Face file by file, the large
-files by SHA-256 and the small ones by git blob hash; the local copy against the machine’s file listing.</p>
+<p><strong>The main run:</strong> I recorded the SHA-256 of all 166 weights files. On Hugging Face, I checked every model folder
+file by file, the large files by SHA-256 and the small ones by git blob hash. A git blob hash is the SHA-1 that Git
+computes over a short header and the file’s contents. I also checked the local copy against the machine’s file
+listing.</p>
 </li>
 <li>
-<p><strong>The control run:</strong> every file of the copy by checksum, with a dry-run rsync that compares content (<code>-c -n -i</code>), and
-the final weights by SHA-256 on both ends.</p>
+<p><strong>The control run:</strong> I checked every file of the copy with an rsync dry run (<code>-c -n -i</code>), which compares checksums
+without copying. I also compared the final weights by SHA-256 on both ends.</p>
 </li>
 </ul>
-<p>A slow link changes the plan, not the check. The control run’s copy ran at 3.2 MB/s, so the update-100 weights were
-copied while the last evaluations ran.</p>
+<p>A slow link changes the plan. The check stays the same. The control run’s copy ran at 3.2 MB/s, so I copied the
+update-100 weights while the last evaluations ran.</p>
 </section><section class="sec"><div class="kicker">// § 07</div><h2 id="check-that-the-saved-weights-are-the-model-you-evaluated">Check that the saved weights are the model you evaluated<a aria-hidden="true" class="anchor" href="#check-that-the-saved-weights-are-the-model-you-evaluated">#</a></h2>
-<p>An evaluation inside a run uses the weights in memory. Evaluate the saved files on their own and compare, on the same
-problems:</p>
+<p>An evaluation inside a run uses the weights in memory. So evaluate the saved files on their own, on the same problems,
+and compare:</p>
 <pre class="code" data-lang="bash"><code>python3<span class="w"> </span>code/scripts/analyze_control.py<span class="w"> </span><span class="nb">eval</span><span class="w"> </span>&lt;runs&gt;/control_gspo/eval_results.jsonl<span class="w"> </span><span class="se">\</span>
 <span class="w">    </span>&lt;runs&gt;/control_final_sets/eval_results.jsonl<span class="w"> </span>--before-eval<span class="w"> </span><span class="m">2</span>
 </code></pre>
@@ -225,11 +249,14 @@ problems:</p>
 </tr>
 </tbody>
 </table></div>
-<p>The saved checkpoint agreed with the run as closely as two evaluations of the same weights did, so it is the model
-the run evaluated.
-Expect some differences even then: greedy answers depend on how the batches are composed.
-On the laptop, with fp32 weights and a fixed evaluation seed, a saved model reproduced its in-run evaluation exactly:
-0 of 200 problems differed.</p>
+<p>The dev split is 166 problems, 2% of the training set, held out from training and evaluated during the run.
+Greedy decoding always picks the most likely next token.</p>
+<p>The saved checkpoint agreed with the run as closely as two evaluations of the same weights did. So it is the model the
+run evaluated.
+Expect some differences even then, because greedy answers depend on how the batches are composed.
+A batch’s makeup can change the order of the GPU’s sums, and so their rounding.</p>
+<p>On the laptop, with fp32 weights and a fixed evaluation seed, a saved model reproduced its in-run evaluation exactly.
+It differed on 0 of 200 problems.</p>
 </section><section class="sec"><div class="kicker">// § 08</div><h2 id="common-problems">Common problems<a aria-hidden="true" class="anchor" href="#common-problems">#</a></h2>
 <div class="table-wrap"><table>
 <thead>
@@ -241,9 +268,9 @@ On the laptop, with fp32 weights and a fixed evaluation seed, a saved model repr
 </thead>
 <tbody>
 <tr>
-<td>the RL restart loads its own checkpoint “at iteration 0” and overwrites the tracker (61 → 13)</td>
+<td>the RL restart loads its own checkpoint “at iteration 0” and overwrites the tracker file (61 → 13), Megatron’s record of the latest save</td>
 <td><code>--finetune</code> on every launch</td>
-<td>no <code>--finetune</code>; <code>check_flags.py</code> refuses it with <code>--load</code> equal to <code>--save</code></td>
+<td>no <code>--finetune</code>, and <code>check_flags.py</code> refuses it with <code>--load</code> equal to <code>--save</code></td>
 </tr>
 <tr>
 <td><code>KeyError: 'optimizer'</code> in the weights-only copy</td>
@@ -261,14 +288,14 @@ On the laptop, with fp32 weights and a fixed evaluation seed, a saved model repr
 <td>weights-only saves in each arm’s own folder</td>
 </tr>
 <tr>
-<td>a calibration run would write a full checkpoint at its exit (found in the code)</td>
+<td>a calibration run, one GSPO step to choose the learning rate, would write a full checkpoint at its exit (found in the code)</td>
 <td>Megatron saves at the exit when <code>--save</code> is set</td>
 <td>calibration mode sets no <code>--save</code></td>
 </tr>
 <tr>
-<td>the run stops after a save on 8 GPUs: “Path is not a file”</td>
-<td>Megatron’s W&amp;B checkpoint hook raced the tracker file</td>
-<td>our patch waits for the file and never stops training</td>
+<td>the run stops after a save on 8 GPUs with “Path is not a file”</td>
+<td>Megatron’s W&amp;B (Weights &amp; Biases) checkpoint hook read the tracker file before another GPU’s process had written it</td>
+<td>my patch waits for the file and never stops training</td>
 </tr>
 <tr>
 <td>a reloaded RL model would score like the pre-RL model (a prediction, never measured)</td>
@@ -279,9 +306,9 @@ On the laptop, with fp32 weights and a fixed evaluation seed, a saved model repr
 </table></div>
 </section><section class="sec"><div class="kicker">// § 09</div><h2 id="read-more">Read more<a aria-hidden="true" class="anchor" href="#read-more">#</a></h2>
 <ul>
-<li><a href="/blog/05-numerics-and-reproducibility/">Part 5: numerics and reproducibility</a> explains the fp16, bf16 and fp32
-traps behind these rules.</li>
-<li>Code: <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/megatron/common.sh" rel="noopener" target="_blank">code/scripts/megatron/common.sh</a>,
+<li><strong>Number formats.</strong> <a href="/blog/05-numerics-and-reproducibility/">Part 5: numerics and reproducibility</a> explains the
+fp16, bf16 and fp32 traps behind these rules.</li>
+<li><strong>Code:</strong> <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/megatron/common.sh" rel="noopener" target="_blank">code/scripts/megatron/common.sh</a>,
 <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/megatron/gspo.sh" rel="noopener" target="_blank">code/scripts/megatron/gspo.sh</a>,
 <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/restart_check.py" rel="noopener" target="_blank">code/scripts/restart_check.py</a>,
 <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/checkpoint_router_bias.py" rel="noopener" target="_blank">code/scripts/checkpoint_router_bias.py</a>,
