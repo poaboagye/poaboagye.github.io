@@ -136,8 +136,7 @@ weights trained with it.</p>
 </table></div>
 <p>These are public math benchmarks. GSM8K, MAWPS, MultiArith, ASDiv and SVAMP hold grade-school word problems, and MATH
 holds competition problems sorted into difficulty levels.</p>
-<p>Only training splits go into the tiers. ASDiv has a single split, so 20% of it is held out, chosen by a hash of the
-normalized question.
+<p>Only training splits go into the tiers. ASDiv has a single split, so a hash of the normalized question holds out 407 of its 2,098 problems with a numeric answer.<br/>
 My answer checker cannot grade nine MATH problems in the hard tier reliably, so they are dropped at run time. For the
 same reason, 19 more are left out of the MATH test score.</p>
 </section><section class="sec"><div class="kicker">// § 06</div><h2 id="step-3-fineweb-edu-for-pretraining">Step 3: FineWeb-Edu for pretraining<a aria-hidden="true" class="anchor" href="#step-3-fineweb-edu-for-pretraining">#</a></h2>
