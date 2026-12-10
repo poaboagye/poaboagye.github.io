@@ -170,6 +170,7 @@ img { max-width: 100%; }
 .sec > .kicker { margin: 0 0 4px; }
 .tldr { background: var(--bg-2); border-left: 3px solid var(--accent); padding: 4px 30px 10px; }
 .tldr h2 { font-size: 27px; margin-top: 20px; }
+.tldr .pc-links { font-size: 17px; margin: 0 0 18px; }
 .learn ul { list-style: none; padding-left: 0; }
 .learn li { position: relative; padding-left: 22px; }
 .learn li::before { content: "→"; position: absolute; left: 0; color: var(--accent); }
@@ -279,7 +280,8 @@ pre.bib { font-size: 12.5px; }
   body { font-size: 18px; }
   .article p, .article li { font-size: 18px; }
   .wrap { padding: 0 16px; }
-  .nav { gap: 14px; font-size: 15px; }
+  .topbar-in { flex-wrap: wrap; height: auto; min-height: 58px; padding-top: 9px; padding-bottom: 9px; row-gap: 4px; }
+  .nav { gap: 14px; font-size: 15px; flex-wrap: wrap; row-gap: 6px; }
   .tt-label { display: none; }
   .brand { font-size: 15.5px; }
   .tldr, .run { padding-left: 18px; padding-right: 18px; }
