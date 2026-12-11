@@ -365,7 +365,7 @@ So the next step is a stronger base, pretrained with math in the mix, before any
 <p>where <span class="math-inline">\(t\)</span> is the training time and <span class="math-inline">\(D\)</span> the number of tokens. The throughput is the tokens per second that pretraining actually sustained on 8×H100.</p>
 <p>In words: at the measured pretraining speed, 10B tokens take about 14.5 hours on 8×H100.</p>
 <h3 id="2-batch-invariant-rl-on-8-gpus">2. Batch-invariant RL on 8 GPUs<a aria-hidden="true" class="anchor" href="#2-batch-invariant-rl-on-8-gpus">#</a></h3>
-<p>Raising the clip hid the ratio noise without removing it. Megatron’s batch-invariant mode is the principled fix, with batch-invariant kernels and an ordered expert-parallel combine.  Batch-invariant kernels give a sequence the same result whatever else shares its batch. The mode requires FlashAttention 3 or 4, where my stack had 2.7.4, and Megatron’s own warning says it “will significantly affect speed” [8].</p>
+<p>Raising the clip hid the ratio noise without removing it. Megatron’s batch-invariant mode is the principled fix, with batch-invariant kernels and an ordered expert-parallel combine.  Batch-invariant kernels give a sequence the same result whatever else shares its batch. The mode requires FlashAttention 3 or 4, where my stack had 2.7.4, and Megatron’s own warning says it “will significantly affect speed” [<a class="cite" href="#ref-8">8</a>].</p>
 <h3 id="3-rl-at-expert-parallelism-1">3. RL at expert parallelism 1<a aria-hidden="true" class="anchor" href="#3-rl-at-expert-parallelism-1">#</a></h3>
 <p>Expert parallelism 8 was a choice, and memory did not force it.  With the distributed optimizer over 8 GPUs, I estimate the RL state at expert parallelism 1 at <span class="math-inline">\(13.7 + 27.4 + 10.3 \approx 51\)</span> GB per GPU.  The distributed optimizer shards the optimizer state across the GPUs.</p>
 <p>The three terms are the weights, the fp32 gradients and each GPU’s optimizer share. The inference buffer comes on top, and the estimate is unmeasured. RL at expert parallelism 1 would drop the 8-way all-to-all and test whether expert parallelism causes the ratio noise. The control run’s exact ratio on one GPU is partial evidence, since its model is dense.</p>
@@ -420,14 +420,14 @@ grep<span class="w"> </span><span class="s2">"Sampling defaults"</span><span cla
 </ul>
 </section><section class="sec references"><h2 id="references">References<a aria-hidden="true" class="anchor" href="#references">#</a></h2>
 <ol>
-<li>Chung and Du. “PocketRL: Training a 7B Language Model with Reinforcement Learning on One RTX 5090”. <a href="https://arxiv.org/abs/2611.37942" rel="noopener" target="_blank">arXiv:2611.37942</a></li>
-<li>Zheng et al. “Group Sequence Policy Optimization”. <a href="https://arxiv.org/abs/2507.18071" rel="noopener" target="_blank">arXiv:2507.18071</a></li>
-<li>Kingma and Ba. “Adam: A Method for Stochastic Optimization”. <a href="https://arxiv.org/abs/1412.6980" rel="noopener" target="_blank">arXiv:1412.6980</a></li>
-<li>Hugging Face. “The Ultimate MoE Training Handbook”. <a href="https://huggingface.co/spaces/huggingface/moe-blogpost" rel="noopener" target="_blank">huggingface.co/spaces/huggingface/moe-blogpost</a></li>
-<li>Rollout routing replay (R3). <a href="https://arxiv.org/abs/2510.11370" rel="noopener" target="_blank">arXiv:2510.11370</a></li>
-<li>Miles. <a href="https://arxiv.org/abs/2609.08368" rel="noopener" target="_blank">arXiv:2609.08368</a></li>
-<li>Thinking Machines. “Defeating Nondeterminism in LLM Inference”. <a href="https://thinkingmachines.ai/blog/defeating-nondeterminism-in-llm-inference/" rel="noopener" target="_blank">thinkingmachines.ai/blog/defeating-nondeterminism-in-llm-inference</a></li>
-<li>NVIDIA. Megatron-LM. <a href="https://github.com/NVIDIA/Megatron-LM" rel="noopener" target="_blank">github.com/NVIDIA/Megatron-LM</a></li>
+<li id="ref-1">Chung and Du. “PocketRL: Training a 7B Language Model with Reinforcement Learning on One RTX 5090”. <a href="https://arxiv.org/abs/2611.37942" rel="noopener" target="_blank">arXiv:2611.37942</a></li>
+<li id="ref-2">Zheng et al. “Group Sequence Policy Optimization”. <a href="https://arxiv.org/abs/2507.18071" rel="noopener" target="_blank">arXiv:2507.18071</a></li>
+<li id="ref-3">Kingma and Ba. “Adam: A Method for Stochastic Optimization”. <a href="https://arxiv.org/abs/1412.6980" rel="noopener" target="_blank">arXiv:1412.6980</a></li>
+<li id="ref-4">Hugging Face. “The Ultimate MoE Training Handbook”. <a href="https://huggingface.co/spaces/huggingface/moe-blogpost" rel="noopener" target="_blank">huggingface.co/spaces/huggingface/moe-blogpost</a></li>
+<li id="ref-5">Rollout routing replay (R3). <a href="https://arxiv.org/abs/2510.11370" rel="noopener" target="_blank">arXiv:2510.11370</a></li>
+<li id="ref-6">Miles. <a href="https://arxiv.org/abs/2609.08368" rel="noopener" target="_blank">arXiv:2609.08368</a></li>
+<li id="ref-7">Thinking Machines. “Defeating Nondeterminism in LLM Inference”. <a href="https://thinkingmachines.ai/blog/defeating-nondeterminism-in-llm-inference/" rel="noopener" target="_blank">thinkingmachines.ai/blog/defeating-nondeterminism-in-llm-inference</a></li>
+<li id="ref-8">NVIDIA. Megatron-LM. <a href="https://github.com/NVIDIA/Megatron-LM" rel="noopener" target="_blank">github.com/NVIDIA/Megatron-LM</a></li>
 </ol>
 </section>
       <section class="sec cite-sec">

@@ -176,7 +176,7 @@ document.documentElement.setAttribute('data-theme',t)})();
 <p>PocketRL runs everything on one GPU, with one set of weights for generation and training.  The comparison mixes models, answer lengths and algorithms, so 40× is only a rough size, and no single cause accounts for it.</p>
 </section><section class="sec"><div class="kicker">// § 04</div><h2 id="synchronous-and-asynchronous-rl-explained">Synchronous and asynchronous RL, explained<a aria-hidden="true" class="anchor" href="#synchronous-and-asynchronous-rl-explained">#</a></h2>
 <h3 id="synchronous">Synchronous<a aria-hidden="true" class="anchor" href="#synchronous">#</a></h3>
-<p>In synchronous RL, generation and training take turns. Every answer of a step comes from the weights that the step’s first update starts from. The two sides can share GPUs, as mine do, or sit on separate GPUs and idle in turn. MOLT, an NVIDIA RL framework [3], states the problem in its technical report: “In synchronous training, every step waits for its slowest episode”.</p>
+<p>In synchronous RL, generation and training take turns. Every answer of a step comes from the weights that the step’s first update starts from. The two sides can share GPUs, as mine do, or sit on separate GPUs and idle in turn. MOLT, an NVIDIA RL framework [<a class="cite" href="#ref-3">3</a>], states the problem in its technical report: “In synchronous training, every step waits for its slowest episode”.</p>
 <h3 id="asynchronous">Asynchronous<a aria-hidden="true" class="anchor" href="#asynchronous">#</a></h3>
 <p>In asynchronous RL, generation and training run at the same time on separate GPUs. Finished answers go into a queue, and the trainer takes batches from it. New weights go back to the generators after every update, or every few. The step is no longer a sum:</p>
 <div class="math-display">\[T^{\text{async}}_{\text{step}} \approx \max\!\Big(T'_{\text{gen}},\; T'_{\text{score}} + n_{\text{upd}}\,T'_{\text{upd}}\Big) + T_{\text{sync}} \tag{5}\]</div>
@@ -186,7 +186,7 @@ document.documentElement.setAttribute('data-theme',t)})();
 <div class="math-display">\[k_i = v_{\text{train}} - v_i \tag{6}\]</div>
 <p>where <span class="math-inline">\(v_{\text{train}}\)</span> counts the updates the trainer has made, and <span class="math-inline">\(v_i\)</span> is the version of the weights that wrote answer <span class="math-inline">\(i\)</span>.</p>
 <p>In words: <span class="math-inline">\(k_i\)</span> is how many updates old the writer of an answer is when the trainer learns from it.</p>
-<p>The paper on Laminar, an asynchronous RL framework [2], sorts asynchronous designs into three kinds:</p>
+<p>The paper on Laminar, an asynchronous RL framework [<a class="cite" href="#ref-2">2</a>], sorts asynchronous designs into three kinds:</p>
 <ul>
 <li><strong>One-step staleness:</strong> the generators write the next batch with the previous weights while the trainer learns from the last one, so <span class="math-inline">\(k = 1\)</span>.</li>
 <li><strong>Streaming:</strong> the trainer starts on the first finished answers and takes the long ones in later updates.</li>
@@ -214,7 +214,7 @@ document.documentElement.setAttribute('data-theme',t)})();
 <p>where <span class="math-inline">\(|y_i|\)</span> is the length of answer <span class="math-inline">\(i\)</span>, <span class="math-inline">\(y_{i,t}\)</span> its <span class="math-inline">\(t\)</span>-th token, and <span class="math-inline">\(\pi_{\text{old}}\)</span> the weights that wrote it.</p>
 <p>In words: the ratio is the average per-token log-ratio, turned back into a ratio.</p>
 <p>GSPO then clips <span class="math-inline">\(s_i\)</span> to the window <span class="math-inline">\([1-\varepsilon_{\text{low}},\, 1+\varepsilon_{\text{high}}]\)</span>, whose clip widths <span class="math-inline">\(\varepsilon_{\text{low}}\)</span> and <span class="math-inline">\(\varepsilon_{\text{high}}\)</span> hold it close to 1. In my loop, <span class="math-inline">\(\pi_{\text{old}}\)</span> is the step’s starting weights, whose log-probs the trainer recomputes in the scoring pass. In an asynchronous loop, it would be whichever weights wrote each answer.</p>
-<p>With a large lag, the old weights make a poor centre for the clip. Most ratios fall outside it, and those answers stop teaching. AReaL, an asynchronous RL system [4], uses a decoupled form of PPO (Proximal Policy Optimization) that splits the two jobs of the old policy:</p>
+<p>With a large lag, the old weights make a poor centre for the clip. Most ratios fall outside it, and those answers stop teaching. AReaL, an asynchronous RL system [<a class="cite" href="#ref-4">4</a>], uses a decoupled form of PPO (Proximal Policy Optimization) that splits the two jobs of the old policy:</p>
 <div class="math-display">\[\begin{gathered} J(\theta) = \mathbb{E}\!\left[\frac{\pi_{\text{prox}}(y_t)}{\pi_{\text{behav}}(y_t)}\,\min\!\Big(u_t(\theta)\,\hat A,\; \operatorname{clip}\big(u_t(\theta),\,1-\varepsilon,\,1+\varepsilon\big)\,\hat A\Big)\right], \\
 u_t(\theta) = \frac{\pi_\theta(y_t)}{\pi_{\text{prox}}(y_t)} \end{gathered} \tag{10}\]</div>
 <p>where <span class="math-inline">\(J(\theta)\)</span> is the objective that the update maximizes. <span class="math-inline">\(\pi(y_t)\)</span> is short for the probability of token <span class="math-inline">\(y_t\)</span> given the prompt and earlier tokens. <span class="math-inline">\(\pi_{\text{behav}}\)</span> is the stale policy that wrote <span class="math-inline">\(y_t\)</span>, and <span class="math-inline">\(\pi_{\text{prox}}\)</span> a recent policy whose log-probs the trainer recomputes before the update. <span class="math-inline">\(\hat A\)</span> is the answer’s advantage, how much better it scored than its group, and <span class="math-inline">\(\varepsilon\)</span> is the clip width.</p>
@@ -240,7 +240,7 @@ u_t(\theta) = \frac{\pi_\theta(y_t)}{\pi_{\text{prox}}(y_t)} \end{gathered} \tag
 <li><strong>The attention differs too.</strong> Beyond the router, my model is not DeepSeek V4, since its attention is grouped-query attention, as in Qwen3-MoE. Either engine would need a custom model class, in effect Qwen3-MoE with my router.</li>
 </ul>
 <p>A second engine matters because it may pick different experts for a token than the trainer does. The two would then compute different probabilities for the same token, which adds to the sampler–learner gap.</p>
-<p>The R3 (Rollout Routing Replay) paper [5] measured this between Megatron and SGLang. There, “about 10%” of router decisions differed, and 94% of tokens picked a different expert in at least one layer.</p>
+<p>The R3 (Rollout Routing Replay) paper [<a class="cite" href="#ref-5">5</a>] measured this between Megatron and SGLang. There, “about 10%” of router decisions differed, and 94% of tokens picked a different expert in at least one layer.</p>
 <p>MOLT’s guide gives the reason: “Even at identical weights, numerical differences flip part of the top-k selection in each layer.”  Megatron’s own engine runs the same routing code on the same weights.  Staying in Megatron removes the second router without any extra machinery.</p>
 <h3 id="3-a-modest-gain-on-one-node">3. A modest gain on one node<a aria-hidden="true" class="anchor" href="#3-a-modest-gain-on-one-node">#</a></h3>
 <p>Equation (5) gives a ceiling. If overlap were perfect and free, a step would shrink to its slower side:</p>
@@ -434,20 +434,20 @@ grep<span class="w"> </span><span class="s2">"cuda graph"</span><span class="w">
 </ul>
 </section><section class="sec references"><h2 id="references">References<a aria-hidden="true" class="anchor" href="#references">#</a></h2>
 <ol>
-<li>Zheng et al., “Group Sequence Policy Optimization” (GSPO), arXiv:2507.18071. <a href="https://arxiv.org/abs/2507.18071" rel="noopener" target="_blank">https://arxiv.org/abs/2507.18071</a></li>
-<li>Sheng, Tong et al., “Laminar: A Scalable Asynchronous RL Post-Training Framework”, EuroSys '26. <a href="https://doi.org/10.1145/3767295.3803580" rel="noopener" target="_blank">https://doi.org/10.1145/3767295.3803580</a></li>
-<li>Hu et al., “MOLT: A Hugging Face-Native, Minimal, and Scalable Framework for Agentic Reinforcement Learning”, NVIDIA technical report, 2026. Code: <a href="https://github.com/NVIDIA-NeMo/labs-molt" rel="noopener" target="_blank">https://github.com/NVIDIA-NeMo/labs-molt</a>. Guide pages: <a href="https://nvidia-nemo.github.io/labs-molt/guide/?p=async-training" rel="noopener" target="_blank">asynchronous training</a>, <a href="https://nvidia-nemo.github.io/labs-molt/guide/?p=moe-routing" rel="noopener" target="_blank">MoE routing</a>.</li>
-<li>Fu et al., “AReaL: A Large-Scale Asynchronous Reinforcement Learning System for Language Reasoning”, arXiv:2505.24298. <a href="https://arxiv.org/abs/2505.24298" rel="noopener" target="_blank">https://arxiv.org/abs/2505.24298</a></li>
-<li>Ma et al., “Stabilizing MoE Reinforcement Learning by Aligning Training and Inference Routers” (R3), arXiv:2510.11370. <a href="https://arxiv.org/abs/2510.11370" rel="noopener" target="_blank">https://arxiv.org/abs/2510.11370</a></li>
-<li>RadixArk, Miles v0.1, arXiv:2609.08368. <a href="https://arxiv.org/abs/2609.08368" rel="noopener" target="_blank">https://arxiv.org/abs/2609.08368</a></li>
-<li>The Microsoft AI Team, “RL infrastructure at Microsoft AI”, November 2026. <a href="https://microsoft.ai/news/rl-infrastructure-at-microsoft-ai/" rel="noopener" target="_blank">https://microsoft.ai/news/rl-infrastructure-at-microsoft-ai/</a></li>
-<li>Chung and Du, “PocketRL: Training a 7B Language Model with Reinforcement Learning on One RTX 5090”, arXiv:2611.37942. <a href="https://arxiv.org/abs/2611.37942" rel="noopener" target="_blank">https://arxiv.org/abs/2611.37942</a></li>
-<li>NVIDIA, Megatron-LM (commit d6316eb45). <a href="https://github.com/NVIDIA/Megatron-LM" rel="noopener" target="_blank">https://github.com/NVIDIA/Megatron-LM</a></li>
-<li>NVIDIA, Megatron-Bridge. <a href="https://github.com/NVIDIA-NeMo/Megatron-Bridge" rel="noopener" target="_blank">https://github.com/NVIDIA-NeMo/Megatron-Bridge</a></li>
-<li>verl. <a href="https://github.com/verl-project/verl" rel="noopener" target="_blank">https://github.com/verl-project/verl</a></li>
-<li>NVIDIA, NeMo-RL. <a href="https://github.com/NVIDIA-NeMo/RL" rel="noopener" target="_blank">https://github.com/NVIDIA-NeMo/RL</a></li>
-<li>slime. <a href="https://github.com/THUDM/slime" rel="noopener" target="_blank">https://github.com/THUDM/slime</a></li>
-<li>Prime Intellect, PRIME-RL. <a href="https://github.com/PrimeIntellect-ai/prime-rl" rel="noopener" target="_blank">https://github.com/PrimeIntellect-ai/prime-rl</a></li>
+<li id="ref-1">Zheng et al., “Group Sequence Policy Optimization” (GSPO), arXiv:2507.18071. <a href="https://arxiv.org/abs/2507.18071" rel="noopener" target="_blank">https://arxiv.org/abs/2507.18071</a></li>
+<li id="ref-2">Sheng, Tong et al., “Laminar: A Scalable Asynchronous RL Post-Training Framework”, EuroSys '26. <a href="https://doi.org/10.1145/3767295.3803580" rel="noopener" target="_blank">https://doi.org/10.1145/3767295.3803580</a></li>
+<li id="ref-3">Hu et al., “MOLT: A Hugging Face-Native, Minimal, and Scalable Framework for Agentic Reinforcement Learning”, NVIDIA technical report, 2026. Code: <a href="https://github.com/NVIDIA-NeMo/labs-molt" rel="noopener" target="_blank">https://github.com/NVIDIA-NeMo/labs-molt</a>. Guide pages: <a href="https://nvidia-nemo.github.io/labs-molt/guide/?p=async-training" rel="noopener" target="_blank">asynchronous training</a>, <a href="https://nvidia-nemo.github.io/labs-molt/guide/?p=moe-routing" rel="noopener" target="_blank">MoE routing</a>.</li>
+<li id="ref-4">Fu et al., “AReaL: A Large-Scale Asynchronous Reinforcement Learning System for Language Reasoning”, arXiv:2505.24298. <a href="https://arxiv.org/abs/2505.24298" rel="noopener" target="_blank">https://arxiv.org/abs/2505.24298</a></li>
+<li id="ref-5">Ma et al., “Stabilizing MoE Reinforcement Learning by Aligning Training and Inference Routers” (R3), arXiv:2510.11370. <a href="https://arxiv.org/abs/2510.11370" rel="noopener" target="_blank">https://arxiv.org/abs/2510.11370</a></li>
+<li id="ref-6">RadixArk, Miles v0.1, arXiv:2609.08368. <a href="https://arxiv.org/abs/2609.08368" rel="noopener" target="_blank">https://arxiv.org/abs/2609.08368</a></li>
+<li id="ref-7">The Microsoft AI Team, “RL infrastructure at Microsoft AI”, November 2026. <a href="https://microsoft.ai/news/rl-infrastructure-at-microsoft-ai/" rel="noopener" target="_blank">https://microsoft.ai/news/rl-infrastructure-at-microsoft-ai/</a></li>
+<li id="ref-8">Chung and Du, “PocketRL: Training a 7B Language Model with Reinforcement Learning on One RTX 5090”, arXiv:2611.37942. <a href="https://arxiv.org/abs/2611.37942" rel="noopener" target="_blank">https://arxiv.org/abs/2611.37942</a></li>
+<li id="ref-9">NVIDIA, Megatron-LM (commit d6316eb45). <a href="https://github.com/NVIDIA/Megatron-LM" rel="noopener" target="_blank">https://github.com/NVIDIA/Megatron-LM</a></li>
+<li id="ref-10">NVIDIA, Megatron-Bridge. <a href="https://github.com/NVIDIA-NeMo/Megatron-Bridge" rel="noopener" target="_blank">https://github.com/NVIDIA-NeMo/Megatron-Bridge</a></li>
+<li id="ref-11">verl. <a href="https://github.com/verl-project/verl" rel="noopener" target="_blank">https://github.com/verl-project/verl</a></li>
+<li id="ref-12">NVIDIA, NeMo-RL. <a href="https://github.com/NVIDIA-NeMo/RL" rel="noopener" target="_blank">https://github.com/NVIDIA-NeMo/RL</a></li>
+<li id="ref-13">slime. <a href="https://github.com/THUDM/slime" rel="noopener" target="_blank">https://github.com/THUDM/slime</a></li>
+<li id="ref-14">Prime Intellect, PRIME-RL. <a href="https://github.com/PrimeIntellect-ai/prime-rl" rel="noopener" target="_blank">https://github.com/PrimeIntellect-ai/prime-rl</a></li>
 </ol>
 </section>
       <section class="sec cite-sec">

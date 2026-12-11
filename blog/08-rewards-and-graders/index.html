@@ -78,7 +78,7 @@ document.documentElement.setAttribute('data-theme',t)})();
 <div class="math-display">\[R(x, y) = r(x, y) + \beta\, f(y) + \ell\big(n(y)\big) \tag{2}\]</div>
 <p>Here <span class="math-inline">\(f(y)\)</span> is 1 when the response is exactly <code>&lt;think&gt;…&lt;/think&gt;</code> followed by one <code>&lt;answer&gt;…&lt;/answer&gt;</code>, and 0 otherwise. <span class="math-inline">\(\beta = 0.1\)</span> is the format bonus, <span class="math-inline">\(n(y)\)</span> is the response length in tokens, and <span class="math-inline">\(\ell\)</span> is the length penalty below.</p>
 <p>In words: a right answer earns 1, a clean layout earns a tenth more, and an overlong answer loses up to 1.</p>
-<p>The length penalty is the soft overlong punishment of DAPO, an RL recipe by Yu et al. [3]:</p>
+<p>The length penalty is the soft overlong punishment of DAPO, an RL recipe by Yu et al. [<a class="cite" href="#ref-3">3</a>]:</p>
 <div class="math-display">\[\ell(n) =
 \begin{cases}
 0 &amp; n \le L - C \\[2pt]
@@ -150,7 +150,7 @@ document.documentElement.setAttribute('data-theme',t)})();
 <ul>
 <li><strong>Extract:</strong> the text inside exactly one <code>&lt;answer&gt;…&lt;/answer&gt;</code> block. Zero blocks or two give no answer.</li>
 <li><strong>Canonicalize:</strong> strip <code>$</code>, thousands separators and a trailing period, then parse an exact fraction with Python’s <code>Fraction</code>. “52.0”, “$52” and “52 units” all become 52. Text holding two numbers, like “52 or 53”, parses to nothing.</li>
-<li><strong>Compare:</strong> exact equality of fractions. For LaTeX answers, such as many MATH problems, math-verify [6], Hugging Face’s library for mathematical equivalence, decides whether two expressions are equal.</li>
+<li><strong>Compare:</strong> exact equality of fractions. For LaTeX answers, such as many MATH problems, math-verify [<a class="cite" href="#ref-6">6</a>], Hugging Face’s library for mathematical equivalence, decides whether two expressions are equal.</li>
 </ul>
 <p>The heart of it, abridged from <code>code/rl/rewards.py</code>:</p>
 <pre class="code" data-lang="python"><code><span class="n">answer</span> <span class="o">=</span> <span class="n">extract_answer</span><span class="p">(</span><span class="n">response</span><span class="p">)</span>                 <span class="c1"># the single &lt;answer&gt; block, or None</span>
@@ -165,7 +165,7 @@ document.documentElement.setAttribute('data-theme',t)})();
 </code></pre>
 <p>Evaluation uses the same function, so training and testing agree on what “correct” means.</p>
 <h3 id="the-boxed-grader-control-run">The <code>\boxed{}</code> grader (control run)<a aria-hidden="true" class="anchor" href="#the-boxed-grader-control-run">#</a></h3>
-<p>In the control run of <a href="/blog/14-control-run/">Part 14</a>, I ran my RL pipeline on Qwen2.5-Math-1.5B.  It used the data, prompt and grader of PocketRL, a published RL recipe for small models [5].  The grader is Dr. GRPO’s boxed-answer grader [4] as PocketRL adapted it, copied byte for byte, and a test checks the copy.  It works like this:</p>
+<p>In the control run of <a href="/blog/14-control-run/">Part 14</a>, I ran my RL pipeline on Qwen2.5-Math-1.5B.  It used the data, prompt and grader of PocketRL, a published RL recipe for small models [<a class="cite" href="#ref-5">5</a>].  The grader is Dr. GRPO’s boxed-answer grader [<a class="cite" href="#ref-4">4</a>] as PocketRL adapted it, copied byte for byte, and a test checks the copy.  It works like this:</p>
 <ul>
 <li><strong>Extract:</strong> the last <code>\boxed{…}</code> only, so an answer with no box scores 0.</li>
 <li><strong>Compare:</strong> a normalized string match, then equality under sympy, a Python library for symbolic math, then math-verify with 1-second alarms.</li>
@@ -522,13 +522,13 @@ python<span class="w"> </span>-m<span class="w"> </span>unittest<span class="w">
 </ul>
 </section><section class="sec references"><h2 id="references">References<a aria-hidden="true" class="anchor" href="#references">#</a></h2>
 <ol>
-<li>Kian Kyars, <em>Reinforcement Learning from Verifiable Rewards</em> (v1 of 2026-09-26; accessed 2026-12-03): Ch. 2, “Outcome Rewards”, https://rlvrbook.com/chapters/02-outcome-rewards.html; Ch. 5, “Turning Checks into Training Signal”, https://rlvrbook.com/chapters/05-turning-checks-into-training-signal.html; Ch. 6, “Search and Test Time Verification”, https://rlvrbook.com/chapters/06-search-and-test-time-verification.html</li>
-<li>Shreshth Rajan, “Auditing Reward Hackability in Code RL Training Environments”, arXiv:2606.16062. https://arxiv.org/abs/2606.16062</li>
-<li>Yu et al., “DAPO: An Open-Source LLM Reinforcement Learning System at Scale”, arXiv:2503.14476. https://arxiv.org/abs/2503.14476</li>
-<li>Liu et al., “Understanding R1-Zero-Like Training: A Critical Perspective” (Dr. GRPO), arXiv:2503.20783; grader code at https://github.com/sail-sg/understand-r1-zero</li>
-<li>Stephen Chung and Wenyu Du, “PocketRL: Training a 7B Language Model with Reinforcement Learning on One RTX 5090”, arXiv:2611.37942; code at https://github.com/dualverse-ai/pocketrl</li>
-<li>Hugging Face, Math-Verify. https://github.com/huggingface/Math-Verify</li>
-<li>Zheng et al., “Group Sequence Policy Optimization”, arXiv:2507.18071. https://arxiv.org/abs/2507.18071</li>
+<li id="ref-1">Kian Kyars, <em>Reinforcement Learning from Verifiable Rewards</em> (v1 of 2026-09-26; accessed 2026-12-03): Ch. 2, “Outcome Rewards”, https://rlvrbook.com/chapters/02-outcome-rewards.html; Ch. 5, “Turning Checks into Training Signal”, https://rlvrbook.com/chapters/05-turning-checks-into-training-signal.html; Ch. 6, “Search and Test Time Verification”, https://rlvrbook.com/chapters/06-search-and-test-time-verification.html</li>
+<li id="ref-2">Shreshth Rajan, “Auditing Reward Hackability in Code RL Training Environments”, arXiv:2606.16062. https://arxiv.org/abs/2606.16062</li>
+<li id="ref-3">Yu et al., “DAPO: An Open-Source LLM Reinforcement Learning System at Scale”, arXiv:2503.14476. https://arxiv.org/abs/2503.14476</li>
+<li id="ref-4">Liu et al., “Understanding R1-Zero-Like Training: A Critical Perspective” (Dr. GRPO), arXiv:2503.20783; grader code at https://github.com/sail-sg/understand-r1-zero</li>
+<li id="ref-5">Stephen Chung and Wenyu Du, “PocketRL: Training a 7B Language Model with Reinforcement Learning on One RTX 5090”, arXiv:2611.37942; code at https://github.com/dualverse-ai/pocketrl</li>
+<li id="ref-6">Hugging Face, Math-Verify. https://github.com/huggingface/Math-Verify</li>
+<li id="ref-7">Zheng et al., “Group Sequence Policy Optimization”, arXiv:2507.18071. https://arxiv.org/abs/2507.18071</li>
 </ol>
 </section>
       <section class="sec cite-sec">
