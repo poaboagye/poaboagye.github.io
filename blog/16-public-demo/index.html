@@ -1,0 +1,637 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The public demo: serving my RL model from a 6 GB laptop GPU · Prince Osei Aboagye</title>
+<meta name="description" content="How I turned the control run&#39;s model into Akontabu, a demo anyone can try in the browser. I exported and verified the weights, served them with vLLM on a 6 GB laptop GPU, measured each engine setting, placed a front door and a tunnel in front, and fixed what the first visitors exposed.">
+<meta name="author" content="Prince Osei Aboagye">
+<meta property="og:type" content="article">
+<meta property="og:title" content="The public demo: serving my RL model from a 6 GB laptop GPU">
+<meta property="og:description" content="How I turned the control run&#39;s model into Akontabu, a demo anyone can try in the browser. I exported and verified the weights, served them with vLLM on a 6 GB laptop GPU, measured each engine setting, placed a front door and a tunnel in front, and fixed what the first visitors exposed.">
+<meta property="og:url" content="https://poaboagye.github.io/blog/16-public-demo/">
+<meta name="twitter:card" content="summary">
+<link rel="alternate" type="application/rss+xml" title="Prince Osei Aboagye" href="/feed.xml">
+<link rel="icon" href="/img/favicon.svg" type="image/svg+xml">
+<script>
+(function(){ document.documentElement.setAttribute('data-theme','light');return;var t=null;var q=(location.search.match(/[?&]theme=(light|dark)/)||[])[1];try{t=q||localStorage.getItem('theme')}catch(e){t=q||null}
+if(t!=='light'&&t!=='dark'){t=(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light'}
+document.documentElement.setAttribute('data-theme',t)})();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="/css/site.css">
+<link rel="stylesheet" href="/css/pygments.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+</head>
+<body class="post-bg-msai">
+<a class="skip" href="#main">Skip to content</a>
+<header class="topbar">
+  <div class="wrap topbar-in">
+    <a class="brand" href="/">Prince Osei Aboagye</a>
+    <nav class="nav" aria-label="Main">
+      <a href="/blog/" aria-current="page">Blog</a>
+      <a href="/guide/">Guide</a>
+      <a href="/reference/">Reference</a>
+      <a href="/projects/">Projects</a>
+      
+    </nav>
+  </div>
+</header>
+<main id="main">
+
+<div class="wrap post">
+  <a class="back" href="/blog/">← All posts</a>
+  <div class="post-kicker"><span class="sq" aria-hidden="true"></span>Mini DeepSeek V4 / Part 16<span class="dot">·</span>Dec 2026</div>
+  <h1 class="post-title">The public demo<span class="accent">serving my RL model from a 6 GB laptop GPU</span></h1>
+  <p class="spoiler"><span class="sp-label">Spoiler:</span> One 6 GB laptop GPU answers the public&#39;s math questions. Batching cut the 32nd visitor&#39;s wait for a first word from 212 s to 0.40 s.</p>
+  <div class="byline"><span class="by-author">Prince Osei Aboagye</span><span>December 11, 2026</span></div>
+  <div class="post-grid">
+    <aside class="toc" aria-label="Contents"><div class="toc-inner">
+      <div class="toc-label">Contents</div>
+      <ol><li class="toc-tldr"><a href="#tldr"><span class="toc-n">–</span><span class="toc-t">TL;DR</span></a></li><li class="toc-learn"><a href="#what-youll-learn"><span class="toc-n">01</span><span class="toc-t">What you’ll learn</span></a></li><li class="toc-body"><a href="#the-goal"><span class="toc-n">02</span><span class="toc-t">The goal</span></a></li><li class="toc-body"><a href="#background-from-earlier-parts"><span class="toc-n">03</span><span class="toc-t">Background from earlier parts</span></a></li><li class="toc-body"><a href="#from-a-training-checkpoint-to-a-servable-model"><span class="toc-n">04</span><span class="toc-t">From a training checkpoint to a servable model</span></a></li><li class="toc-body"><a href="#why-one-answer-at-a-time-is-not-enough"><span class="toc-n">05</span><span class="toc-t">Why one answer at a time is not enough</span></a></li><li class="toc-body"><a href="#vllm-on-a-6-gb-gpu"><span class="toc-n">06</span><span class="toc-t">vLLM on a 6 GB GPU</span></a></li><li class="toc-body"><a href="#is-the-served-model-the-trained-model"><span class="toc-n">07</span><span class="toc-t">Is the served model the trained model?</span></a></li><li class="toc-body"><a href="#which-optimizations-helped"><span class="toc-n">08</span><span class="toc-t">Which optimizations helped</span></a></li><li class="toc-body"><a href="#the-front-door-and-the-tunnel"><span class="toc-n">09</span><span class="toc-t">The front door and the tunnel</span></a></li><li class="toc-body"><a href="#measuring-the-demo-ten-serving-metrics"><span class="toc-n">10</span><span class="toc-t">Measuring the demo: ten serving metrics</span></a></li><li class="toc-body"><a href="#what-the-first-visitors-found"><span class="toc-n">11</span><span class="toc-t">What the first visitors found</span></a></li><li class="toc-body"><a href="#mistakes-in-my-own-process"><span class="toc-n">12</span><span class="toc-t">Mistakes in my own process</span></a></li><li class="toc-body"><a href="#what-this-does-not-show"><span class="toc-n">13</span><span class="toc-t">What this does not show</span></a></li><li class="toc-body"><a href="#what-id-do-next"><span class="toc-n">14</span><span class="toc-t">What I’d do next</span></a></li><li class="toc-run"><a href="#run-it-yourself"><span class="toc-n">15</span><span class="toc-t">Run it yourself</span></a></li><li class="toc-takeaways"><a href="#what-to-take-away"><span class="toc-n">16</span><span class="toc-t">What to take away</span></a></li><li class="toc-references"><a href="#references"><span class="toc-n">–</span><span class="toc-t">References</span></a></li></ol>
+      <div class="toc-series"><span class="sq" aria-hidden="true"></span><a href="/blog/">Mini DeepSeek V4 · 17 parts</a></div>
+    </div></aside>
+    <article class="article">
+      <section class="sec tldr"><h2 id="tldr">TL;DR<a aria-hidden="true" class="anchor" href="#tldr">#</a></h2>
+<p>You can now <a href="/demo/">ask Akontabu</a>, the model from my control run, a math problem in your browser.  It runs in vLLM on my laptop’s RTX 3060 (6 GB), and it scores 53.55% on MATH-500 (avg@8), close to the run’s own 53.95%.</p>
+<p>With batching, the last of 32 people asking at once saw a first word after 0.40 s, against 212 s without it.  A quantized KV cache would have nearly doubled the room for answers, but it dropped greedy MATH-500 accuracy from 66.8% to 44.8%.  The first visitors found invented problems and looping answers, and a rewrite of short inputs plus a loop guard now handle both.</p>
+</section><section class="sec learn"><div class="kicker">// § 01</div><h2 id="what-youll-learn">What you’ll learn<a aria-hidden="true" class="anchor" href="#what-youll-learn">#</a></h2>
+<ul>
+<li><strong>How to show that a served model is the trained model,</strong> using a log-probability check and the original benchmark run through the server.</li>
+<li><strong>What batching, a paged KV cache, prefix caching, speculative decoding and a quantized KV cache do,</strong> and how each fared here.</li>
+<li><strong>How to put a GPU at home on the internet</strong> behind a small front door and a tunnel, with limits and no open ports.</li>
+<li><strong>How to measure a served model</strong> with ten serving metrics and a target, and how many concurrent users one 6 GB GPU serves.</li>
+<li><strong>Why a small math model invents problems and loops,</strong> and how to stop both without cutting off correct answers.</li>
+</ul>
+</section><section class="sec"><div class="kicker">// § 02</div><h2 id="the-goal">The goal<a aria-hidden="true" class="anchor" href="#the-goal">#</a></h2>
+<p>The control run left its trained weights on Hugging Face in the format of Megatron-LM, its training framework (<a href="/blog/14-control-run/">Part 14</a>). Neither <code>transformers</code> nor vLLM can load that format.  I wanted anyone to be able to try the model without installing anything. It should run on my own GPU, in a page that matches the rest of this site.</p>
+<p>The result is <a href="/demo/">the demo page</a>. Behind it is Qwen2.5-Math-1.5B after 100 updates of reinforcement learning with GSPO, a method summarized below (<a href="/blog/09-rl-grpo-gspo/">Part 9</a>). I call this model <strong>Akontabu</strong>, which is Twi for mathematics.</p>
+<figure class="fig"><div class="fig-card"><svg aria-label="Diagram: a visitor's browser loads the demo page from the static site, sends the question to a tunnel's public HTTPS address, and the tunnel forwards it to the front door on the laptop, which passes it to vLLM on the GPU; tokens stream back the same way" height="446" role="img" viewbox="0 0 792 446" width="792" xmlns="http://www.w3.org/2000/svg"><text class="ch-title" font-size="21" x="0" y="30">From a visitor's browser to my laptop's GPU</text><text font-size="13.5" x="0" y="52">Each question goes out through a tunnel; nothing on the laptop listens on the internet</text><g transform="translate(16,0)"><rect class="box-yellow" height="70" rx="4" stroke-width="1.2" width="150" x="0" y="110"></rect><text class="ch-strong" font-size="15" font-weight="700" text-anchor="middle" x="75.0" y="137.0">The site</text><text class="ch-strong" font-size="13" text-anchor="middle" x="75.0" y="155.7">a static page:</text><text class="ch-strong" font-size="13" text-anchor="middle" x="75.0" y="172.6">/demo/</text><line class="arrow" stroke-width="1.4" x1="75" x2="75" y1="180" y2="224"></line><polygon class="arrow-head" points="75.0,224.0 71.5,216.8 78.5,216.8"></polygon><text class="ch-strong" font-size="13" text-anchor="start" x="83.0" y="206.0">page</text><rect class="box" height="84" rx="4" stroke-width="1.2" width="150" x="0" y="224"></rect><text class="ch-strong" font-size="15" font-weight="700" text-anchor="middle" x="75.0" y="258.0">Visitor's browser</text><text class="ch-strong" font-size="13" text-anchor="middle" x="75.0" y="276.7">shows the answer</text><text class="ch-strong" font-size="13" text-anchor="middle" x="75.0" y="293.6">as it streams</text><circle class="badge" cx="2" cy="226" r="11"></circle><text class="badge-t" font-size="12.5" text-anchor="middle" x="2" y="230.5">1</text><line class="arrow" stroke-width="1.4" x1="150" x2="214" y1="252" y2="252"></line><polygon class="arrow-head" points="214.0,252.0 206.8,255.5 206.8,248.5"></polygon><text class="ch-strong" font-size="13" text-anchor="middle" x="182.0" y="244.0">question</text><line class="arrow" stroke-width="1.4" x1="214" x2="150" y1="282" y2="282"></line><polygon class="arrow-head" points="150.0,282.0 157.2,278.5 157.2,285.5"></polygon><text class="ch-strong" font-size="13" text-anchor="middle" x="182.0" y="298.0">tokens</text><rect class="box" height="84" rx="4" stroke-width="1.2" width="120" x="214" y="224"></rect><text class="ch-strong" font-size="15" font-weight="700" text-anchor="middle" x="274.0" y="258.0">Tunnel</text><text class="ch-strong" font-size="13" text-anchor="middle" x="274.0" y="276.7">public HTTPS</text><text class="ch-strong" font-size="13" text-anchor="middle" x="274.0" y="293.6">address</text><circle class="badge" cx="216" cy="226" r="11"></circle><text class="badge-t" font-size="12.5" text-anchor="middle" x="216" y="230.5">2</text><rect class="box-outline" height="330" rx="4" stroke-width="1.2" width="400" x="360" y="92"></rect><text class="ch-strong" font-size="13" font-weight="700" text-anchor="start" x="376" y="114">My laptop</text><line class="arrow" stroke-width="1.4" x1="334" x2="380" y1="252" y2="252"></line><polygon class="arrow-head" points="380.0,252.0 372.8,255.5 372.8,248.5"></polygon><line class="arrow" stroke-width="1.4" x1="380" x2="334" y1="282" y2="282"></line><polygon class="arrow-head" points="334.0,282.0 341.2,278.5 341.2,285.5"></polygon><rect class="box" height="112" rx="4" stroke-width="1.2" width="170" x="380" y="210"></rect><text class="ch-strong" font-size="15" font-weight="700" text-anchor="middle" x="465.0" y="249.5">Front door</text><text class="ch-strong" font-size="13" text-anchor="middle" x="465.0" y="268.3">serve.py: prompt, limits,</text><text class="ch-strong" font-size="13" text-anchor="middle" x="465.0" y="285.2">rewrite, loop guard,</text><text class="ch-strong" font-size="13" text-anchor="middle" x="465.0" y="302.1">streaming</text><circle class="badge" cx="382" cy="212" r="11"></circle><text class="badge-t" font-size="12.5" text-anchor="middle" x="382" y="216.5">3</text><line class="arrow" stroke-width="1.4" x1="550" x2="584" y1="252" y2="252"></line><polygon class="arrow-head" points="584.0,252.0 576.8,255.5 576.8,248.5"></polygon><line class="arrow" stroke-width="1.4" x1="584" x2="550" y1="282" y2="282"></line><polygon class="arrow-head" points="550.0,282.0 557.2,278.5 557.2,285.5"></polygon><rect class="box" height="112" rx="4" stroke-width="1.2" width="160" x="584" y="210"></rect><text class="ch-strong" font-size="15" font-weight="700" text-anchor="middle" x="664.0" y="249.5">vLLM</text><text class="ch-strong" font-size="13" text-anchor="middle" x="664.0" y="268.3">continuous batching,</text><text class="ch-strong" font-size="13" text-anchor="middle" x="664.0" y="285.2">paged KV cache,</text><text class="ch-strong" font-size="13" text-anchor="middle" x="664.0" y="302.1">prefix caching</text><circle class="badge" cx="586" cy="212" r="11"></circle><text class="badge-t" font-size="12.5" text-anchor="middle" x="586" y="216.5">4</text><line class="arrow" stroke-width="1.4" x1="664" x2="664" y1="322" y2="344"></line><polygon class="arrow-head" points="664.0,344.0 660.5,336.8 667.5,336.8"></polygon><path class="box-grey" d="M576,353 v48 a88.0,9 0 0 0 176,0 v-48 a88.0,9 0 0 0 -176,0 z"></path><ellipse class="box-outline" cx="664.0" cy="353" rx="88.0" ry="9" stroke-width="1.2"></ellipse><text class="ch-strong" font-size="15" font-weight="700" text-anchor="middle" x="664.0" y="373.0">RTX 3060 Laptop, 6 GB</text><text class="ch-strong" font-size="13" text-anchor="middle" x="664.0" y="391.0">weights 2.97 GiB; KV cache</text><text class="ch-strong" font-size="13" text-anchor="middle" x="664.0" y="408.0">52,288 tokens</text><text class="ch-strong" font-size="13" font-weight="700" text-anchor="start" x="380" y="350">127.0.0.1 only:</text><text class="" font-size="13" font-weight="400" text-anchor="start" x="380" y="368">no port open on</text><text class="" font-size="13" font-weight="400" text-anchor="start" x="380" y="386">the router; vLLM</text><text class="" font-size="13" font-weight="400" text-anchor="start" x="380" y="404">not reachable from outside</text></g></svg></div><figcaption><span class="fig-no">Figure 1.</span> A question leaves the visitor’s browser, goes through a tunnel to the front door on my laptop, then to vLLM and the GPU. Only the front door is reachable through the tunnel. Diagram with the served model’s sizes. Source: lab-notebook.md.</figcaption></figure>
+<p>The post first summarizes what the earlier parts established, so it can be read on its own. It then follows the work in order, from the export and its checks to the fixes after the first visitors.</p>
+</section><section class="sec"><div class="kicker">// § 03</div><h2 id="background-from-earlier-parts">Background from earlier parts<a aria-hidden="true" class="anchor" href="#background-from-earlier-parts">#</a></h2>
+<h3 id="the-control-run">The control run<a aria-hidden="true" class="anchor" href="#the-control-run">#</a></h3>
+<p>My own mixture-of-experts model gained little from reinforcement learning (RL), from 1.46% to 2.04% on a six-test-set average.  That left two suspects, the RL code and the base model. A <strong>control experiment</strong>, which runs the same procedure on a case whose result is already known, separated them (<a href="/blog/14-control-run/">Part 14</a>).</p>
+<p>I ran my unchanged RL pipeline on Qwen2.5-Math-1.5B with the training data, prompt and grader of PocketRL [<a class="cite" href="#ref-1">1</a>]. That recent paper publishes this model’s learning curve.  In 100 updates, MATH-500 avg@8 rose from 21.77% to 53.95%, in line with the published curve.  The pipeline worked, and the weights after update 100 are the ones served here.</p>
+<h3 id="gspo">GSPO<a aria-hidden="true" class="anchor" href="#gspo">#</a></h3>
+<p>GSPO, Group Sequence Policy Optimization [<a class="cite" href="#ref-2">2</a>], is the RL method I used, here on problems with checkable answers. For each problem it samples a group of <span class="math-inline">\(G\)</span> answers and gives each one a reward <span class="math-inline">\(r_i\)</span>. Here the reward says whether the boxed final answer is correct. Each answer is then compared with its own group, a baseline introduced by GRPO [<a class="cite" href="#ref-3">3</a>]:</p>
+<div class="math-display">\[A_i = \frac{r_i - \operatorname{mean}(r_1, \dots, r_G)}{\operatorname{std}(r_1, \dots, r_G) + \delta} \tag{1}\]</div>
+<p>where <span class="math-inline">\(A_i\)</span> is the <strong>advantage</strong> of answer <span class="math-inline">\(i\)</span>, the mean and standard deviation run over the group, and <span class="math-inline">\(\delta\)</span> prevents division by zero.</p>
+<p>In words: an answer’s advantage is how many group standard deviations it scored above its group’s average.</p>
+<p>The update raises the probability of answers with a positive advantage and lowers those with a negative one. To keep each update small, GSPO measures how far the model has moved with one ratio per answer:</p>
+<div class="math-display">\[s_i(\theta) = \left(\frac{\pi_\theta(y_i \mid x)}{\pi_{\text{old}}(y_i \mid x)}\right)^{1/|y_i|} \tag{2}\]</div>
+<p>where <span class="math-inline">\(\pi_\theta(y_i \mid x)\)</span> is the probability that the model being trained gives answer <span class="math-inline">\(y_i\)</span> to problem <span class="math-inline">\(x\)</span>. <span class="math-inline">\(\pi_{\text{old}}\)</span> is the same probability under the model that sampled it, and <span class="math-inline">\(|y_i|\)</span> is the answer’s length in tokens. The objective clips <span class="math-inline">\(s_i\)</span> to a narrow window around 1.</p>
+<p>In words: <span class="math-inline">\(s_i\)</span> is the per-token change in the probability of a whole answer since it was sampled.</p>
+<h3 id="how-answers-are-scored">How answers are scored<a aria-hidden="true" class="anchor" href="#how-answers-are-scored">#</a></h3>
+<p>The scores used throughout come from my evaluation post (<a href="/blog/13-evaluation/">Part 13</a>). For a problem <span class="math-inline">\(x\)</span>, sample <span class="math-inline">\(n\)</span> answers and count the correct ones, <span class="math-inline">\(c_x\)</span>:</p>
+<div class="math-display">\[\text{avg@}n(x) = \frac{c_x}{n} \tag{3}\]</div>
+<p>where <span class="math-inline">\(n\)</span> is the number of samples per problem and <span class="math-inline">\(c_x\)</span> the number graded correct.</p>
+<p>In words: avg@<span class="math-inline">\(n\)</span> is the share of a problem’s sampled answers that are right.</p>
+<p>The <strong>avg@8</strong> score averages equation (3) with <span class="math-inline">\(n = 8\)</span> over all problems. <strong>Greedy</strong> decoding instead takes the most likely token at every step, which gives one answer per problem (equation 8 below). Two models are compared on the same problems with paired statistics. These work on per-problem differences, which removes the effect of how hard each problem is.</p>
+</section><section class="sec"><div class="kicker">// § 04</div><h2 id="from-a-training-checkpoint-to-a-servable-model">From a training checkpoint to a servable model<a aria-hidden="true" class="anchor" href="#from-a-training-checkpoint-to-a-servable-model">#</a></h2>
+<h3 id="why-the-weights-had-to-be-converted-back">Why the weights had to be converted back<a aria-hidden="true" class="anchor" href="#why-the-weights-had-to-be-converted-back">#</a></h3>
+<p>The control run trained the model inside Megatron-LM, NVIDIA’s framework for large-scale training. Megatron cannot read Qwen’s published weights directly, so before training I wrote a converter that rearranged them into Megatron’s layout (<a href="/blog/14-control-run/">Part 14</a>).  Training then saved the updated weights as a Megatron <strong>checkpoint</strong>. A checkpoint is the state a training framework writes to disk, the weights and often the optimizer state for resuming training.</p>
+<p>Inference engines need the opposite direction. The Hugging Face layout, which vLLM and the <code>transformers</code> library read, has one named tensor per weight. It also has a config file that describes the architecture, and the tokenizer files.</p>
+<p>Megatron stores attention’s query, key and value projections as one fused tensor. It does the same with the two input projections of each feed-forward layer, called gate and up.</p>
+<p>So I wrote an exporter, <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/megatron/export_qwen2_hf.py" rel="noopener" target="_blank">code/scripts/megatron/export_qwen2_hf.py</a>, as the exact inverse of the converter. It splits each fused tensor back into its parts and writes the Hugging Face files. It loads the checkpoint without Megatron installed and refuses any tensor it cannot place.</p>
+<p>One detail needed care. Megatron kept only the first 151,680 of the embedding table’s 151,936 rows. The exporter copies the remaining 256 rows, which belong to no token, from the base model.</p>
+<h3 id="three-checks-before-trusting-the-export">Three checks before trusting the export<a aria-hidden="true" class="anchor" href="#three-checks-before-trusting-the-export">#</a></h3>
+<p><strong>The export reverses the conversion exactly.</strong> Running the exported files back through the original converter must reproduce the checkpoint unchanged. All 198 weight tensors of the checkpoint came back bit for bit.</p>
+<p><strong>The weights are the trained ones.</strong> RL changes a model’s weights only slightly, so a mix-up with the base model would be easy to miss. Of the 1,543,321,088 weights that come from the checkpoint, 9.69% differ from the base model’s.  Had I exported the base model by mistake, that share would be 0%.</p>
+<p>The changes are small, with a median relative change per tensor of 1.32 × 10⁻⁴.</p>
+<p><strong>The exported model computes the same probabilities.</strong> The strongest test compares what two implementations of the model compute on identical text. A <strong>log-probability</strong> is the natural log of the probability a model assigns to a token, given the text before it.</p>
+<p>I took 64 answers that the trained model itself had written during its final evaluation. Megatron had recorded the log-probability of every token as it wrote them. The exported model, run in <code>transformers</code>, then scored the same tokens in the same context.  The gap over the <span class="math-inline">\(T\)</span> tokens of these answers is</p>
+<div class="math-display">\[\bar\Delta = \frac{1}{T}\sum_{\ell=1}^{T} \left\lvert \log q^{\text{A}}_\ell - \log q^{\text{B}}_\ell \right\rvert \tag{4}\]</div>
+<p>where <span class="math-inline">\(q^{\text{A}}_\ell\)</span> and <span class="math-inline">\(q^{\text{B}}_\ell\)</span> are the probabilities that Megatron (A) and the exported model (B) give token <span class="math-inline">\(\ell\)</span>. <span class="math-inline">\(\bar\Delta\)</span> is measured in nats, the unit of natural logarithms.</p>
+<p>In words: <span class="math-inline">\(\bar\Delta\)</span> is the average gap between the two log-probabilities, token by token.</p>
+<p>This is the check I called C7, which verified the converter before training. It passes when <span class="math-inline">\(\bar\Delta \le 0.05\)</span> nats and no more than 1% of tokens differ by more than 0.5 nats. I fixed that rule before the control run (<a href="/blog/14-control-run/">Part 14</a>).</p>
+<p>The export gave <span class="math-inline">\(\bar\Delta = 0.0052\)</span> nats, and no token differed by more than 0.5.  A gap of 0.0052 nats means the two probabilities typically differ by about 0.5%.</p>
+<p><strong>A final practical test.</strong> In plain <code>transformers</code>, the exported model then solved a known problem. It asks for the smallest positive integer <span class="math-inline">\(n\)</span> such that <span class="math-inline">\(3n\)</span> is a perfect square and <span class="math-inline">\(2n\)</span> is a perfect cube. The model answered 108, which is correct, in 669 tokens.</p>
+<p>I uploaded the exported files to the model’s <a href="https://huggingface.co/paboagye/mini-deepseek-v4-control-qwen2.5-math-1.5b" rel="noopener" target="_blank">Hugging Face page</a>, next to the Megatron checkpoints. Now <code>transformers</code> and vLLM can load the model directly. A fresh download took 193 s and gave the same answer.</p>
+<p><strong>The prompt.</strong> The model also has to see exactly the prompt it was trained with. That is the math prompt the control run took from PocketRL (<a href="/blog/14-control-run/">Part 14</a>).</p>
+<p>It is a <strong>chat template</strong>, a fixed wrapper that marks who is speaking. Its system line asks the model to reason step by step and box its final answer. The tokenizer’s own chat template reproduces it byte for byte.</p>
+</section><section class="sec"><div class="kicker">// § 05</div><h2 id="why-one-answer-at-a-time-is-not-enough">Why one answer at a time is not enough<a aria-hidden="true" class="anchor" href="#why-one-answer-at-a-time-is-not-enough">#</a></h2>
+<p>My first server used <code>transformers</code> and answered one question at a time. A single answer streamed at about 50 tokens/s, and everyone else waited in a queue:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>visitors asking at once</th>
+<th>last visitor’s first word</th>
+<th>last visitor’s full answer</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>0.1 s</td>
+<td>1.6 s</td>
+</tr>
+<tr>
+<td>4</td>
+<td>14.4 s</td>
+<td>21.2 s</td>
+</tr>
+<tr>
+<td>8</td>
+<td>40.1 s</td>
+<td>44.1 s</td>
+</tr>
+</tbody>
+</table></div>
+<p>Total output stayed at the speed of one answer, regardless of how many people were asking.</p>
+<p>The reason lies in how a model generates text (<a href="/blog/11-serving/">Part 11</a>). <strong>Prefill</strong> is the forward pass over a new prompt, and it produces the first output token. Each later <strong>decode step</strong> writes one new token for every answer in progress. To do so, it reads all of the model’s weights from GPU memory.</p>
+<p>With batching off, vLLM wrote 75.7 tokens/s for a single answer, about 13.2 ms per token with all overheads included.  Reading 2.97 GiB of weights every 13.2 ms is about 240 GB/s of memory traffic for one token.</p>
+<p>At this batch size, reading the weights takes longer than the arithmetic. Several answers in one step share those reads, so the step takes barely longer. The throughput is therefore</p>
+<div class="math-display">\[\Theta(B) = \frac{B}{T_{\text{step}}(B)} \tag{5}\]</div>
+<p>where <span class="math-inline">\(\Theta(B)\)</span> is the throughput in tokens per second and <span class="math-inline">\(B\)</span> the number of answers in the batch. <span class="math-inline">\(T_{\text{step}}(B)\)</span> is the time of one decode step with <span class="math-inline">\(B\)</span> answers.</p>
+<p>In words: while a step’s time barely grows with the batch, each extra answer in it adds almost no time.</p>
+<p><strong>Continuous batching</strong>, also called iteration-level scheduling, exploits this [<a class="cite" href="#ref-4">4</a>]. At every decode step, the scheduler adds new requests to the running batch and removes the finished ones. The GPU then always works on as many answers as memory and the configured limits allow. My prototype served one answer at a time, so I moved to vLLM, an inference engine built around continuous batching [<a class="cite" href="#ref-5">5</a>, <a class="cite" href="#ref-6">6</a>].</p>
+</section><section class="sec"><div class="kicker">// § 06</div><h2 id="vllm-on-a-6-gb-gpu">vLLM on a 6 GB GPU<a aria-hidden="true" class="anchor" href="#vllm-on-a-6-gb-gpu">#</a></h2>
+<p>I installed vLLM 0.35.0, with PyTorch 2.14 and CUDA 13.0, in a separate environment.  With its default settings the server was ready 72 s after launch, and 17.3 s of that went to compiling the model.  Those defaults turn on the following features.</p>
+<ul>
+<li><strong>Continuous batching,</strong> as described above.</li>
+<li><strong>A paged KV cache.</strong> The <strong>KV cache</strong> holds the keys and values that attention has already computed, so a decode step computes them only for the new token. In vLLM it lives in fixed-size blocks allocated on demand, like pages of virtual memory [<a class="cite" href="#ref-5">5</a>]. No request reserves room for its full length.</li>
+<li><strong>Chunked prefill.</strong> A long prompt’s prefill is split into chunks that share a forward pass with the running answers’ decode tokens [<a class="cite" href="#ref-7">7</a>]. Each step has a cap on the tokens it processes. Answers already in progress keep moving.</li>
+<li><strong>Prefix caching,</strong> which reuses KV-cache blocks across requests. Each full block is identified by a hash of its tokens and of everything before them. A new prompt that starts with the same full blocks skips that part of prefill. This pays off when requests share long openings, such as several answers to one problem.</li>
+<li><strong>CUDA graphs and <code>torch.compile</code>,</strong> which cut the overhead of launching many small GPU operations. The compiler fuses operations into fewer kernels, which also cuts memory traffic. At startup vLLM records a forward pass’s kernel launches for several batch sizes and replays one with a single CPU call (<a href="/blog/11-serving/">Part 11</a>).</li>
+<li><strong>FlashAttention 2,</strong> an attention kernel that computes attention in tiles without writing the full attention matrix to GPU memory [<a class="cite" href="#ref-8">8</a>].</li>
+</ul>
+<p>Prefix caching does little for the demo itself. Two different questions share only their first 23 tokens, the template and its system line, which is less than one 64-token block.  It mattered in the evaluation below, where 9 answers share each prompt.</p>
+<h3 id="how-many-tokens-fit">How many tokens fit<a aria-hidden="true" class="anchor" href="#how-many-tokens-fit">#</a></h3>
+<p>The weights take 2.97 GiB of the 6 GB.  The KV cache shares what is left with the CUDA runtime and working memory. Each token in context takes</p>
+<div class="math-display">\[\begin{gathered}
+b_{\text{KV}} = 2 \times n_{\text{layers}} \times n_{\text{kv}} \times d_{\text{head}} \times b_{\text{el}} \\
+= 2 \times 28 \times 2 \times 128 \times 2 = 28{,}672 \text{ bytes}
+\end{gathered} \tag{6}\]</div>
+<p>where the first factor of 2 counts keys and values, <span class="math-inline">\(n_{\text{layers}} = 28\)</span> is the number of layers and <span class="math-inline">\(n_{\text{kv}} = 2\)</span> the number of key-value heads. <span class="math-inline">\(d_{\text{head}} = 128\)</span> is the size of each head, and <span class="math-inline">\(b_{\text{el}} = 2\)</span> the bytes per number in bf16, the 16-bit number format the model runs in.</p>
+<p>In words: every token in context takes 28 KiB of GPU memory, set by the model’s depth, its key-value heads and the number format.</p>
+<p>Qwen2.5-Math-1.5B uses grouped-query attention, in which its 12 query heads share 2 key-value heads.  The cache is therefore 6 times smaller than it would be with a key and value for every head.</p>
+<p>With its defaults, vLLM gave the cache 0.77 GiB, enough for 28,672 tokens in 448 blocks. That covers 8 requests at the full 3,584-token context, prompt and answer together.  In general, the cache holds</p>
+<div class="math-display">\[N_{\text{tok}} = s \left\lfloor \frac{M_{\text{KV}}}{s\, b_{\text{KV}}} \right\rfloor \tag{7}\]</div>
+<p>where <span class="math-inline">\(M_{\text{KV}}\)</span> is the memory given to the cache and <span class="math-inline">\(s\)</span> the number of tokens per block, here 64 (28,672 tokens in 448 blocks). The brackets <span class="math-inline">\(\lfloor\cdot\rfloor\)</span> round down to whole blocks.</p>
+<p>In words: the cache holds as many whole blocks as fit in its memory, each of <span class="math-inline">\(s\)</span> tokens.</p>
+<p>During the MATH-500 evaluation below, the cache ran up to 88.6% full and became the limit on speed. Meanwhile about 1.4 GB of GPU memory sat unused.  So I gave the cache 1.5 GB with <code>--kv-cache-memory-bytes 1500000000</code>. Equation (7) then gives <span class="math-inline">\(64 \times \lfloor 1.5 \times 10^9 / (64 \times 28{,}672) \rfloor = 64 \times 817 = 52{,}288\)</span> tokens, exactly what vLLM reported and 1.82× the default.</p>
+</section><section class="sec"><div class="kicker">// § 07</div><h2 id="is-the-served-model-the-trained-model">Is the served model the trained model?<a aria-hidden="true" class="anchor" href="#is-the-served-model-the-trained-model">#</a></h2>
+<p>Before putting the model in front of people, I wanted evidence that the server runs the model I trained. I checked it in two ways.</p>
+<p><strong>The log-probability check through vLLM.</strong> I repeated check C7 against the running server, scoring the same 64 answers through vLLM with <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/served_logprob_parity.py" rel="noopener" target="_blank">code/scripts/served_logprob_parity.py</a>. The result was 0.0057 nats per token, with no token over 0.5, a pass.</p>
+<p><strong>MATH-500 through the server.</strong> MATH-500 is a set of 500 competition math problems. My script <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/eval_served.py" rel="noopener" target="_blank">code/scripts/eval_served.py</a> evaluates it through the server the same way the run did. It uses the same prompt and grader, with 8 samples at temperature 1 and one greedy answer per problem.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>measure</th>
+<th>the run’s evaluation</th>
+<th>through vLLM</th>
+<th>difference</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>avg@8</td>
+<td>53.95%</td>
+<td>53.55%</td>
+<td>−0.40 points (SE 0.89, p 0.67)</td>
+</tr>
+<tr>
+<td>avg@8, the same weights evaluated again</td>
+<td>53.62%</td>
+<td>53.55%</td>
+<td>−0.07 points (SE 0.86, p 0.95)</td>
+</tr>
+<tr>
+<td>greedy</td>
+<td>68.8%</td>
+<td>66.8%</td>
+<td>16 answers turned right and 26 wrong (McNemar p 0.164)</td>
+</tr>
+</tbody>
+</table></div>
+<p>SE is the standard error of the mean per-problem difference. McNemar’s test looks only at the problems where the two disagree, 16 and 26 here. It asks whether that split is more lopsided than chance. The run itself moved 0.33 points between two evaluations of the same weights, so gaps of this size are noise.</p>
+<p>Only 159 and 161 of the 500 greedy answers matched the run’s word for word.  Megatron’s own two evaluations of the same weights matched on 198, and their greedy accuracy moved from 68.8% to 67.0%.</p>
+<p>Addition in floating point is not associative, so the order of a sum changes the last bits of its result. GPU kernels choose different orders for different batch shapes (<a href="/blog/05-numerics-and-reproducibility/">Part 5</a>). When two tokens are nearly tied, those bits decide which one greedy decoding picks, and the wording diverges from there. The accuracy moves only within the noise.</p>
+<p>The evaluation wrote 3,703,022 tokens in 3,178.8 s, an average of 1,164.9 tokens/s.  Early on, with short answers and 64 in flight, vLLM wrote about 2,600 tokens/s.  Prefix caching reused 51.3% of the prompt work, because the 9 answers to each problem share one prompt.</p>
+</section><section class="sec"><div class="kicker">// § 08</div><h2 id="which-optimizations-helped">Which optimizations helped<a aria-hidden="true" class="anchor" href="#which-optimizations-helped">#</a></h2>
+<p>I measured every setting the same way. N visitors ask at the same moment through the front door, each with one of the first N MATH-500 problems. Decoding is greedy, and answers are capped at 2,048 tokens.</p>
+<p>The main measure is the <strong>time to first token</strong>, the wait between sending a question and seeing the first word (<a href="/blog/11-serving/">Part 11</a>). The table reports it for the last visitor to be served, with the slowest full answer and the total throughput. Answer lengths differ a little between settings, because the arithmetic changes greedy wording, so small differences at light load are noise.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>setting</th>
+<th>change</th>
+<th>KV cache (tokens)</th>
+<th>32 visitors: last first word</th>
+<th>32: slowest answer</th>
+<th>32: tokens/s</th>
+<th>64: tokens/s</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A0</td>
+<td>batching off</td>
+<td>34,816</td>
+<td>212 s</td>
+<td>219 s</td>
+<td>75.8</td>
+<td></td>
+</tr>
+<tr>
+<td>A</td>
+<td>vLLM’s default features</td>
+<td>28,672</td>
+<td>0.38 s</td>
+<td>33.6 s</td>
+<td>571</td>
+<td></td>
+</tr>
+<tr>
+<td><strong>B (served)</strong></td>
+<td>A + a 1.5 GB cache</td>
+<td>52,288</td>
+<td>0.40 s</td>
+<td>31.6 s</td>
+<td>569</td>
+<td>946</td>
+</tr>
+<tr>
+<td>C</td>
+<td>B + n-gram speculation</td>
+<td>52,288</td>
+<td>0.46 s</td>
+<td>28.4 s</td>
+<td>660</td>
+<td>815</td>
+</tr>
+</tbody>
+</table></div>
+<figure class="fig"><div class="fig-card"><svg aria-label="Line chart, log scale: the last visitor's wait for the first word against the number of visitors asking at once (1, 4, 8, 16, 32). With batching off it grows from 0.06 s to 212 s; with batching on it stays under half a second" height="420" role="img" viewbox="0 0 760 420" width="760" xmlns="http://www.w3.org/2000/svg"><text class="ch-title" font-size="21" x="0" y="30">Batching cut the 32nd visitor's wait for a first word from 212 s to 0.40 s</text><text font-size="13.5" x="0" y="52">The last visitor's wait for a first word, all asking at once; greedy answers of up to 2,048 tokens</text><line class="s2" stroke-width="2.4" x1="0" x2="20" y1="75.5" y2="75.5"></line><text class="ch-strong" font-size="13" x="28" y="80">batching off (one answer at a time)</text><line class="s1" stroke-width="2.4" x1="306.0" x2="326.0" y1="75.5" y2="75.5"></line><text class="ch-strong" font-size="13" x="334.0" y="80">batching on (vLLM, as served)</text><text class="ch-strong" font-size="13" x="10" y="110">wait for the first word (log scale)</text><line class="ch-grid" stroke-width="1" x1="64.0" x2="734.0" y1="333.3" y2="333.3"></line><text font-size="13" text-anchor="end" x="54.0" y="337.8">0.1 s</text><line class="ch-grid" stroke-width="1" x1="64.0" x2="734.0" y1="278.4" y2="278.4"></line><text font-size="13" text-anchor="end" x="54.0" y="282.9">1 s</text><line class="ch-grid" stroke-width="1" x1="64.0" x2="734.0" y1="223.6" y2="223.6"></line><text font-size="13" text-anchor="end" x="54.0" y="228.1">10 s</text><line class="ch-grid" stroke-width="1" x1="64.0" x2="734.0" y1="168.7" y2="168.7"></line><text font-size="13" text-anchor="end" x="54.0" y="173.2">100 s</text><text font-size="13" text-anchor="middle" x="98.7" y="384.0">1</text><text font-size="13" text-anchor="middle" x="329.7" y="384.0">4</text><text font-size="13" text-anchor="middle" x="445.2" y="384.0">8</text><text font-size="13" text-anchor="middle" x="560.7" y="384.0">16</text><text font-size="13" text-anchor="middle" x="676.2" y="384.0">32</text><line class="ch-axis" stroke-width="1" x1="64.0" x2="734.0" y1="362.0" y2="362.0"></line><text class="ch-strong" font-size="13.5" text-anchor="middle" x="399.0" y="408.0">visitors asking at the same moment</text><polyline class="line s2" fill="none" points="98.7,345.5 329.7,212.1 445.2,190.1 560.7,167.8 676.2,150.8" stroke-width="2.2"></polyline><circle class="s2" cx="98.7" cy="345.5" r="3.8"></circle><circle class="s2" cx="329.7" cy="212.1" r="3.8"></circle><circle class="s2" cx="445.2" cy="190.1" r="3.8"></circle><circle class="s2" cx="560.7" cy="167.8" r="3.8"></circle><circle class="s2" cx="676.2" cy="150.8" r="3.8"></circle><polyline class="line s1" fill="none" points="98.7,345.5 329.7,329.0 445.2,322.1 560.7,310.5 676.2,300.3" stroke-width="2.2"></polyline><circle class="s1" cx="98.7" cy="345.5" r="3.8"></circle><circle class="s1" cx="329.7" cy="329.0" r="3.8"></circle><circle class="s1" cx="445.2" cy="322.1" r="3.8"></circle><circle class="s1" cx="560.7" cy="310.5" r="3.8"></circle><circle class="s1" cx="676.2" cy="300.3" r="3.8"></circle><text class="ch-strong" font-size="13" font-weight="700" text-anchor="end" x="666.2" y="140.8">212 s</text><text class="ch-strong" font-size="13" font-weight="700" text-anchor="end" x="666.2" y="288.3">0.40 s</text></svg></div><figcaption><span class="fig-no">Figure 2.</span> With batching off, the 32nd visitor waited 212 s for a first word. With it on, 0.40 s. The last visitor’s wait, everyone asking at once, on a log scale. Source: runs/control-2026-12-01/hf-export/checks/load_A0_no_batching.json and load_B_bigger_cache.json.</figcaption></figure>
+<p><strong>Batching</strong> (A0 → A) made by far the largest difference. The 32nd visitor’s wait for a first word fell from 212 s to 0.38 s, and throughput rose 7.5×, from 75.8 to 571 tokens/s.  Setting B, the one I serve, gave 0.40 s.</p>
+<p>Two likely reasons keep the gain well below 32×. A step does take longer as attention reads more KV cache. Also, each run lasts as long as its slowest answer, so the batch thins out toward the end.</p>
+<p>With batching off, every visitor’s wait includes all the answers ahead in the queue, so the 32nd visitor waited for 31 complete answers.</p>
+<p><strong>The bigger cache</strong> (A → B) made no difference at 32 visitors, because their capped answers never filled the default cache. B then served 64 visitors at 946 tokens/s and answered all of them, 32 at a time. I did not test A at 64.</p>
+<p><strong>Speculative decoding</strong> [<a class="cite" href="#ref-9">9</a>] lets a fast draft method propose the next few tokens, which the model then checks in a single forward pass. With greedy decoding, the model keeps the drafted tokens up to the first one it would not have chosen. It writes its own choice there. Each pass therefore adds at least one token, and more when the drafts match.</p>
+<p>In exact arithmetic the output is unchanged. In bf16 the scores shift slightly, and one flipped near-tie can change the rest of an answer. One answer went from 452 to 349 tokens.</p>
+<p>The <strong>n-gram</strong> kind [<a class="cite" href="#ref-10">10</a>] finds where the last few tokens appeared earlier in the prompt or answer, and proposes the tokens that followed. Here vLLM accepted only 11–21% of the drafted tokens, and each verification step produced 1.44–1.85 tokens on average.  The median answer at 32 visitors got slower, 15.6 s against 9.7 s, and throughput at 64 visitors fell by 14%.  I left it off.</p>
+<p><strong>A quantized KV cache</strong> stores keys and values in 8 bits instead of 16, so nearly twice as many tokens fit.  An FP8 cache did not start on this GPU, because vLLM’s fallback attention kernel needs the CUDA compiler at first use.  An INT8 cache fit 101,440 tokens, nearly twice as many as B.</p>
+<p>It failed C7, though, at 0.101 nats per token, about 18 times the bf16 server’s gap. Greedy MATH-500 fell from 66.8% to 44.8%, with 135 answers turning wrong and 25 turning right.  I rejected it.</p>
+<p>The demo therefore runs setting B, with bf16 weights and cache, vLLM’s default features and a 1.5 GB cache.</p>
+</section><section class="sec"><div class="kicker">// § 09</div><h2 id="the-front-door-and-the-tunnel">The front door and the tunnel<a aria-hidden="true" class="anchor" href="#the-front-door-and-the-tunnel">#</a></h2>
+<p>vLLM is never exposed directly. A small <strong>front door</strong>, <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/demo/serve.py" rel="noopener" target="_blank">code/demo/serve.py</a>, runs in front of it on the laptop and handles what a public page needs.</p>
+<ul>
+<li><strong>The run’s prompt and greedy decoding.</strong> Each question is wrapped in the training prompt and decoded greedily, for reasons explained below.</li>
+<li><strong>Streaming.</strong> The answer reaches the page as <strong>server-sent events</strong> [<a class="cite" href="#ref-11">11</a>]. In this standard format, the server keeps one HTTP response open and sends each event as a <code>data:</code> line followed by a blank line. Here each event carries a small JSON object with the next piece of text.</li>
+<li><strong>Limits.</strong> Questions are capped at 2,000 characters and answers at 2,048 tokens. It runs at most 32 answers at once, with 64 more waiting. Each visitor gets one question at a time, at most 10 a minute.</li>
+<li><strong>Cancelling.</strong> If a visitor leaves, the front door closes its request to vLLM, which then stops writing that answer.</li>
+<li><strong>Privacy.</strong> It stores no questions and keeps no access log.</li>
+</ul>
+<p><strong>Greedy decoding.</strong> At each step the model produces a score, or <strong>logit</strong>, <span class="math-inline">\(z_v\)</span> for every token <span class="math-inline">\(v\)</span> in its vocabulary. Sampling at temperature <span class="math-inline">\(T\)</span> draws the next token with probability</p>
+<div class="math-display">\[p_T(v) = \frac{\exp(z_v / T)}{\sum_{u} \exp(z_u / T)} \tag{8}\]</div>
+<p>where the sum runs over the vocabulary. Greedy decoding is the limit <span class="math-inline">\(T \to 0\)</span>, which always takes the token with the largest logit.</p>
+<p>In words: a lower temperature concentrates the probability on the highest-scoring tokens, and greedy decoding takes only the top one.</p>
+<p>The run trained and evaluated with samples at temperature 1, but for single answers that went wrong too often. Of 4 samples for “1 + 1”, 3 were wrong, one of them gibberish.  For reference, greedy decoding also scored higher on MATH-500, 66.8% against 53.55% for the average sample.</p>
+<p><strong>The tunnel.</strong> A <strong>tunnel</strong> is an outbound connection from my laptop to a relay service. The relay gives the demo a public HTTPS address and passes each visitor’s connection back over that link. Because the laptop opens the connection, no port on my router is opened, and visitors never see my home address.</p>
+<p>The tunnel reaches only the front door, so vLLM’s own port stays private.  The first request to a new address waited 24–29 s while the tunnel fetched a certificate, and later ones took about 0.02 s.</p>
+<p><strong>Telling visitors apart.</strong> Behind a tunnel, every connection appears to come from the laptop itself. The tunnel records the visitor’s address in an <code>X-Forwarded-For</code> header, a list to which each proxy appends the address it received the request from. A visitor can write into that header too.</p>
+<p>So the front door trusts the header only on connections from the laptop, and reads only its last entry, the one the tunnel added. If the header is missing, it cannot tell visitors apart. It then skips the per-visitor limits instead of applying them to everyone at once.</p>
+<p><strong>Who may call it.</strong> A browser lets a page read a response from another origin, meaning another scheme, host or port, only if the server’s headers allow it. This is <strong>CORS</strong>, cross-origin resource sharing [<a class="cite" href="#ref-12">12</a>]. For the demo’s JSON request, the browser first sends a <strong>preflight</strong>, an OPTIONS request asking whether that origin, method and headers are allowed.</p>
+<p>The front door allows only this site, so preflights from other sites get an error. Scripts outside a browser ignore CORS, which is why the limits above apply to every caller.</p>
+<p><strong>The page.</strong> The demo page converts the model’s Markdown with the marked library, cleans the result with DOMPurify, then sets the math with KaTeX.  It shows when a question was rewritten (“Asked as: …”), whether the model is online, and that Akontabu can make mistakes.</p>
+<p>systemd, the Linux service manager, starts vLLM and the front door as two user services when I log in. With both running, 5,004 MiB of the GPU’s 6 GB is in use.</p>
+</section><section class="sec"><div class="kicker">// § 10</div><h2 id="measuring-the-demo-ten-serving-metrics">Measuring the demo: ten serving metrics<a aria-hidden="true" class="anchor" href="#measuring-the-demo-ten-serving-metrics">#</a></h2>
+<p>With the setting chosen, I measured the served demo the way a production service is measured, with fixed metrics and a target. The script <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/demo/serving_metrics.py" rel="noopener" target="_blank">code/demo/serving_metrics.py</a> sends N questions at once through the front door and records every request. It also samples the GPU and vLLM ten times a second.  It ran on setting B, for N from 1 to 128.</p>
+<h3 id="the-metrics">The metrics<a aria-hidden="true" class="anchor" href="#the-metrics">#</a></h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>metric</th>
+<th>definition</th>
+<th>how it was measured</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Time to first token (TTFT)</strong></td>
+<td>Time from sending a question to receiving the first output token, including the network, any queueing and prefill</td>
+<td>client side, per request</td>
+</tr>
+<tr>
+<td><strong>Per-user output speed</strong></td>
+<td>Tokens after the first, divided by the time from first to last token (equation 9), often called tokens per second (TPS)</td>
+<td>client side, per answer</td>
+</tr>
+<tr>
+<td><strong>Total response time</strong></td>
+<td>Time from sending a question to receiving the end of its answer, which grows with the answer’s length</td>
+<td>client side, per request</td>
+</tr>
+<tr>
+<td><strong>Queue wait</strong></td>
+<td>Time a request waits before the engine starts on it, here mostly in the front door’s queue when 32 answers are already running</td>
+<td>the front door’s <code>started</code> event, and vLLM’s queue-time histogram</td>
+</tr>
+<tr>
+<td><strong>Latency</strong></td>
+<td>The family of the three times above, reported as percentiles: p50, the median, and p95, the value that 95% of requests beat</td>
+<td>from the rows above</td>
+</tr>
+<tr>
+<td><strong>Throughput</strong></td>
+<td>Output tokens per second over all requests, and completed requests per second</td>
+<td>total over the wall time of each level</td>
+</tr>
+<tr>
+<td><strong>Request success rate</strong></td>
+<td>Share of requests that receive a complete answer, with failures counted by cause</td>
+<td>client side, per request</td>
+</tr>
+<tr>
+<td><strong>GPU utilization</strong></td>
+<td>The share of time at least one GPU kernel was running, which says nothing about how much of the GPU’s arithmetic is used</td>
+<td><code>nvidia-smi</code>, ten samples a second</td>
+</tr>
+<tr>
+<td><strong>KV-cache utilization</strong></td>
+<td>Share of the KV cache’s blocks in use; when it reaches 100%, vLLM must pause a request and recompute it later, a <strong>preemption</strong></td>
+<td>vLLM’s gauge, and its preemption counter</td>
+</tr>
+<tr>
+<td><strong>Concurrent users per GPU</strong></td>
+<td>The largest number of simultaneous requests served while meeting a target (equation 10)</td>
+<td>the largest level that met it</td>
+</tr>
+</tbody>
+</table></div>
+<p>Two of these need equations. For one answer of <span class="math-inline">\(n\)</span> tokens,</p>
+<div class="math-display">\[\text{TPS} = \frac{n - 1}{t_{\text{last}} - t_{\text{first}}} \tag{9}\]</div>
+<p>where <span class="math-inline">\(t_{\text{first}}\)</span> and <span class="math-inline">\(t_{\text{last}}\)</span> are the times its first and last tokens arrived.</p>
+<p>In words: TPS is how fast one visitor sees text appear once the answer has started.</p>
+<p>The target, fixed before the run, combines success, waiting and speed:</p>
+<div class="math-display">\[C^{*} = \max\big\{N : s(N) = 1,\ \text{TTFT}_{95}(N) \le 2\ \text{s},\ \text{TPS}_{50}(N) \ge 10\big\} \tag{10}\]</div>
+<p>where <span class="math-inline">\(s(N)\)</span> is the success rate with <span class="math-inline">\(N\)</span> visitors and <span class="math-inline">\(\text{TTFT}_{95}\)</span> the 95th percentile of TTFT. <span class="math-inline">\(\text{TPS}_{50}\)</span> is the median per-user speed in tokens per second.</p>
+<p>In words: <span class="math-inline">\(C^{*}\)</span> is the largest crowd in which everyone gets an answer and 95% see a first word within 2 s. The typical visitor must also get at least 10 tokens per second.</p>
+<p>GPU utilization deserves its exact definition. Its tool, <code>nvidia-smi</code>, reports “Percent of time over the past sample period during which one or more kernels was executing on the GPU” [<a class="cite" href="#ref-13">13</a>]. A kernel can run while using a small part of the GPU’s arithmetic, as memory-bound decoding does.</p>
+<h3 id="results">Results<a aria-hidden="true" class="anchor" href="#results">#</a></h3>
+<div class="table-nowrap">
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>visitors</th>
+<th>success</th>
+<th>TTFT p50 / p95</th>
+<th>queue wait p95</th>
+<th>per-user tokens/s (p50)</th>
+<th>total response p50 / p95</th>
+<th>throughput (tokens/s)</th>
+<th>GPU utilization</th>
+<th>KV cache, peak</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>100%</td>
+<td>0.06 / 0.06 s</td>
+<td>0 s</td>
+<td>71.0</td>
+<td>6.4 / 6.4 s</td>
+<td>70</td>
+<td>90.6%</td>
+<td>1.1%</td>
+</tr>
+<tr>
+<td>4</td>
+<td>100%</td>
+<td>0.09 / 0.09 s</td>
+<td>0 s</td>
+<td>64.6</td>
+<td>6.6 / 9.9 s</td>
+<td>187</td>
+<td>89.9%</td>
+<td>3.4%</td>
+</tr>
+<tr>
+<td>8</td>
+<td>100%</td>
+<td>0.09 / 0.18 s</td>
+<td>0 s</td>
+<td>61.8</td>
+<td>7.3 / 12.5 s</td>
+<td>310</td>
+<td>92.9%</td>
+<td>6.7%</td>
+</tr>
+<tr>
+<td>16</td>
+<td>100%</td>
+<td>0.19 / 0.31 s</td>
+<td>0 s</td>
+<td>58.8</td>
+<td>8.4 / 14.9 s</td>
+<td>548</td>
+<td>99.3%</td>
+<td>13.1%</td>
+</tr>
+<tr>
+<td><strong>32</strong></td>
+<td><strong>100%</strong></td>
+<td><strong>0.18 / 0.41 s</strong></td>
+<td><strong>0 s</strong></td>
+<td><strong>50.4</strong></td>
+<td><strong>10.0 / 18.0 s</strong></td>
+<td><strong>851</strong></td>
+<td><strong>94.9%</strong></td>
+<td><strong>24.6%</strong></td>
+</tr>
+<tr>
+<td>48</td>
+<td>97.9%</td>
+<td>0.29 / 9.17 s</td>
+<td>9.0 s</td>
+<td>48.8</td>
+<td>12.9 / 27.9 s</td>
+<td>730</td>
+<td>99.7%</td>
+<td>27.3%</td>
+</tr>
+<tr>
+<td>64 (outlier)</td>
+<td>100%</td>
+<td>27.6 / 40.8 s</td>
+<td>40.6 s</td>
+<td>51.4</td>
+<td>41.9 / 53.4 s</td>
+<td>501</td>
+<td>99.5%</td>
+<td>29.9%</td>
+</tr>
+<tr>
+<td>96</td>
+<td>96.9%</td>
+<td>9.46 / 25.9 s</td>
+<td>25.8 s</td>
+<td>49.5</td>
+<td>19.6 / 40.3 s</td>
+<td>1,182</td>
+<td>99.3%</td>
+<td>35.5%</td>
+</tr>
+<tr>
+<td>128</td>
+<td>72.7%</td>
+<td>9.64 / 25.1 s</td>
+<td>24.4 s</td>
+<td>49.7</td>
+<td>19.9 / 38.0 s</td>
+<td>867</td>
+<td>98.1%</td>
+<td>31.9%</td>
+</tr>
+</tbody>
+</table></div>
+</div>
+<figure class="fig"><div class="fig-card"><svg aria-label="Line chart, log scale: median and p95 time to first token against the number of visitors asking at once, from 1 to 128, with a 2-second target line and a marker at 32. Both stay under half a second up to 32 and rise to 9 to 26 seconds above it; the first 64-visitor run is marked as an outlier, with two reruns below it" height="440" role="img" viewbox="0 0 760 440" width="760" xmlns="http://www.w3.org/2000/svg"><text class="ch-title" font-size="21" x="0" y="30">Up to 32 visitors, 95% see a first word within 0.41 s</text><text font-size="13.5" x="0" y="52">Time to first token at each load, everyone asking at once; configuration B, one 6 GB laptop GPU</text><line class="s2" stroke-width="2.4" x1="0" x2="20" y1="75.5" y2="75.5"></line><text class="ch-strong" font-size="13" x="28" y="80">p95</text><line class="s1" stroke-width="2.4" x1="75.6" x2="95.6" y1="75.5" y2="75.5"></line><text class="ch-strong" font-size="13" x="103.6" y="80">median</text><circle class="s2 open" cx="177.8" cy="75.5" r="4.6" stroke-width="2"></circle><text class="ch-strong" font-size="13" x="188.8" y="80">first 64-visitor run (outlier)</text><circle class="s2" cx="435.8" cy="75.5" r="4.6"></circle><text class="ch-strong" font-size="13" x="446.8" y="80">reruns of 48 and 64</text><text class="ch-strong" font-size="13" x="10" y="110">time to first token (log scale)</text><line class="ch-grid" stroke-width="1" x1="64.0" x2="734.0" y1="344.0" y2="344.0"></line><text font-size="13" text-anchor="end" x="54.0" y="348.5">0.1 s</text><line class="ch-grid" stroke-width="1" x1="64.0" x2="734.0" y1="271.3" y2="271.3"></line><text font-size="13" text-anchor="end" x="54.0" y="275.8">1 s</text><line class="ch-grid" stroke-width="1" x1="64.0" x2="734.0" y1="198.7" y2="198.7"></line><text font-size="13" text-anchor="end" x="54.0" y="203.2">10 s</text><line class="ch-grid" stroke-width="1" x1="64.0" x2="734.0" y1="126.0" y2="126.0"></line><text font-size="13" text-anchor="end" x="54.0" y="130.5">100 s</text><text font-size="13" text-anchor="middle" x="90.1" y="404.0">1</text><text font-size="13" text-anchor="middle" x="264.1" y="404.0">4</text><text font-size="13" text-anchor="middle" x="351.1" y="404.0">8</text><text font-size="13" text-anchor="middle" x="438.2" y="404.0">16</text><text font-size="13" text-anchor="middle" x="525.2" y="404.0">32</text><text font-size="13" text-anchor="middle" x="576.1" y="404.0">48</text><text font-size="13" text-anchor="middle" x="612.2" y="404.0">64</text><text font-size="13" text-anchor="middle" x="663.1" y="404.0">96</text><text font-size="13" text-anchor="middle" x="699.2" y="404.0">128</text><line class="ch-axis" stroke-width="1" x1="64.0" x2="734.0" y1="382.0" y2="382.0"></line><text class="ch-strong" font-size="13.5" text-anchor="middle" x="399.0" y="428.0">visitors asking at the same moment</text><line class="s0" stroke-dasharray="5 5" stroke-width="1.3" x1="64.0" x2="734.0" y1="249.5" y2="249.5"></line><text class="" font-size="13" font-weight="400" text-anchor="start" x="90.1" y="242.5">target: p95 at most 2 s</text><line class="s0" stroke-dasharray="5 5" stroke-width="1.3" x1="525.2" x2="525.2" y1="382.0" y2="126.0"></line><text font-size="12.5" x="531.2" y="140.0">front door's cap: 32 running</text><polyline class="line s2" fill="none" points="90.1,362.3 264.1,348.0 351.1,324.9 438.2,307.9 525.2,299.7 576.1,201.4" stroke-width="2.2"></polyline><circle class="s2" cx="90.1" cy="362.3" r="3.8"></circle><circle class="s2" cx="264.1" cy="348.0" r="3.8"></circle><circle class="s2" cx="351.1" cy="324.9" r="3.8"></circle><circle class="s2" cx="438.2" cy="307.9" r="3.8"></circle><circle class="s2" cx="525.2" cy="299.7" r="3.8"></circle><circle class="s2" cx="576.1" cy="201.4" r="3.8"></circle><polyline class="line s1" fill="none" points="90.1,362.3 264.1,348.4 351.1,349.1 438.2,323.4 525.2,325.3 576.1,310.1" stroke-width="2.2"></polyline><circle class="s1" cx="90.1" cy="362.3" r="3.8"></circle><circle class="s1" cx="264.1" cy="348.4" r="3.8"></circle><circle class="s1" cx="351.1" cy="349.1" r="3.8"></circle><circle class="s1" cx="438.2" cy="323.4" r="3.8"></circle><circle class="s1" cx="525.2" cy="325.3" r="3.8"></circle><circle class="s1" cx="576.1" cy="310.1" r="3.8"></circle><polyline class="line s2" fill="none" points="663.1,168.6 699.2,169.6" stroke-width="2.2"></polyline><circle class="s2" cx="663.1" cy="168.6" r="3.8"></circle><circle class="s2" cx="699.2" cy="169.6" r="3.8"></circle><polyline class="line s1" fill="none" points="663.1,200.4 699.2,199.8" stroke-width="2.2"></polyline><circle class="s1" cx="663.1" cy="200.4" r="3.8"></circle><circle class="s1" cx="699.2" cy="199.8" r="3.8"></circle><circle class="s2 open" cx="612.2" cy="154.3" r="5.0" stroke-width="2"></circle><circle class="s2" cx="576.1" cy="202.6" r="4"></circle><circle class="s2" cx="612.2" cy="188.4" r="4"></circle><circle class="s2" cx="612.2" cy="189.6" r="4"></circle><circle class="s1" cx="576.1" cy="297.4" r="4"></circle><circle class="s1" cx="612.2" cy="313.1" r="4"></circle><circle class="s1" cx="612.2" cy="316.1" r="4"></circle><text class="" font-size="13" font-weight="400" text-anchor="start" x="622.2" y="158.3">not repeated</text></svg></div><figcaption><span class="fig-no">Figure 3.</span> Up to 32 visitors, 95% see a first word within 0.41 s. Above the front door’s cap of 32 running answers, the extra visitors wait in its queue. Median and p95 TTFT by load, log scale, with the two reruns of 48 and 64 visitors as small dots. Source: runs/control-2026-12-01/hf-export/checks/serving_metrics_B.json and serving_metrics_B_repeat48_64.json.</figcaption></figure>
+<p><strong>Up to 32 visitors, nothing waits.</strong> The p95 TTFT stays at or below 0.41 s, every request succeeds, and each visitor still gets about 50 tokens/s at 32.  The demo therefore meets its target at 32 concurrent users per GPU.</p>
+<p><strong>Above 32, the front door’s cap is the binding limit.</strong> The front door runs at most 32 answers, and the KV cache never passed 35.5%, with no preemption.  Extra visitors wait in its queue, about 9–14 s at the 95th percentile for 48 to 64 visitors and 26 s at 96. Each answer that has started keeps about 50 tokens/s.</p>
+<p><strong>Beyond the queue, requests are refused.</strong> At 128 visitors, 32 requests got HTTP 429, because the front door accepts at most 32 running and 64 waiting. The success rate fell to 72.7%.  Above 32, the loop guard also stopped 1–3 answers per level, which count as unsuccessful.</p>
+<p><strong>GPU utilization says little about load.</strong> It read 90.6% with a single visitor, who got only 70 tokens/s.  One memory-bound decode keeps a kernel running almost all the time, so latency, throughput and KV-cache use describe the load far better.</p>
+<p><strong>Throughput above 32 varies from run to run.</strong> At 64 visitors, three runs gave 501, 826 and 1,163 tokens/s. The slowest answers, cut at 2,048 tokens or stopped as loops, set each level’s wall time.</p>
+<p><strong>The first 64-visitor run is an outlier.</strong> The engine’s own mean TTFT rose to 13.8 s, against about 0.1 s at every other level, and two reruns did not repeat it.  I was rebuilding the site preview on the same laptop during that run. That is a possible but unproven cause, so I report the reruns beside it.</p>
+</section><section class="sec"><div class="kicker">// § 11</div><h2 id="what-the-first-visitors-found">What the first visitors found<a aria-hidden="true" class="anchor" href="#what-the-first-visitors-found">#</a></h2>
+<p>Akontabu passed every benchmark check, but real questions showed weak spots, most of them from how narrowly it was trained.</p>
+<h3 id="short-inputs-get-answers-to-other-problems">Short inputs get answers to other problems<a aria-hidden="true" class="anchor" href="#short-inputs-get-answers-to-other-problems">#</a></h3>
+<p>“1 + 1” came back as 5050. The model made up a problem of its own, a sum, and solved that instead.  “solve 10 + 1” came back as 100, the answer to “10 + 10 × 10 − 10”.</p>
+<p>Both come from the training data. In RL training, the model saw only competition problems written as sentences, with the math in LaTeX between <code>$</code> signs. It was also never tuned to follow instructions.</p>
+<p>A short plain input therefore leaves the model uncertain about what kind of text follows. Its first token for “solve 10 + 1” had a probability of only 14%, against 63% for “What is <span class="math-inline">\(10 + 1\)</span>?”.</p>
+<p>So the front door now rewrites bare math into that form. “1 + 1” and “solve 10 + 1” become “What is <span class="math-inline">\(…\)</span>?”, an equation becomes “Solve <span class="math-inline">\(…\)</span>.”, and anything with other words passes unchanged.  The page shows the rewritten question, so visitors can see what the model was asked.</p>
+<p>On 8 bare expressions, the model was right 6 times as typed and 8 times after the rewrite.  On 20 short requests, it was right 15 times as typed and 20 times after the rewrite.</p>
+<h3 id="the-models-code-never-runs">The model’s code never runs<a aria-hidden="true" class="anchor" href="#the-models-code-never-runs">#</a></h3>
+<p>Akontabu often writes Python, then an “output” block, then its answer. Nothing executes that code, so the model writes the output itself. The habit comes from the tool-integrated solutions Qwen2.5-Math was trained on, where a real interpreter supplies the output [<a class="cite" href="#ref-14">14</a>].</p>
+<p>Asked for the sum of the first 20 primes, it printed 1160 and boxed it. The true sum is 639.  The page labels each such block “the model’s own response”.</p>
+<h3 id="answers-that-loop">Answers that loop<a aria-hidden="true" class="anchor" href="#answers-that-loop">#</a></h3>
+<p>Sent as typed, “10x^3 = 10” came back as the copied equation and then “严肃” (“serious”), repeated up to the 2,048-token cap.  Figure 4 shows how the loop took hold.</p>
+<figure class="fig"><div class="fig-card"><svg aria-label='Line chart: the probability of each token greedy decoding chose for the first 24 steps of the answer to "10x^3 = 10". Step 0 is a tie at 16%, the copied equation is likely, then a line break at 4% and the token 严肃 at 1.5%, after which each repeat of 严肃 gets more likely, up to over 99%' height="430" role="img" viewbox="0 0 760 430" width="760" xmlns="http://www.w3.org/2000/svg"><text class="ch-title" font-size="21" x="0" y="30">Two unlikely tokens, then a loop that feeds itself</text><text font-size="13.5" x="0" y="52">Probability of each token greedy decoding chose, answering “10x^3 = 10” as typed</text><text class="ch-strong" font-size="13" x="10" y="82">probability of the chosen token</text><line class="ch-grid" stroke-width="1" x1="64.0" x2="734.0" y1="372.0" y2="372.0"></line><text font-size="13" text-anchor="end" x="54.0" y="376.5">0%</text><line class="ch-grid" stroke-width="1" x1="64.0" x2="734.0" y1="308.6" y2="308.6"></line><text font-size="13" text-anchor="end" x="54.0" y="313.1">25%</text><line class="ch-grid" stroke-width="1" x1="64.0" x2="734.0" y1="245.1" y2="245.1"></line><text font-size="13" text-anchor="end" x="54.0" y="249.6">50%</text><line class="ch-grid" stroke-width="1" x1="64.0" x2="734.0" y1="181.7" y2="181.7"></line><text font-size="13" text-anchor="end" x="54.0" y="186.2">75%</text><line class="ch-grid" stroke-width="1" x1="64.0" x2="734.0" y1="118.3" y2="118.3"></line><text font-size="13" text-anchor="end" x="54.0" y="122.8">100%</text><text font-size="13" text-anchor="middle" x="85.8" y="394.0">0</text><text font-size="13" text-anchor="middle" x="194.7" y="394.0">4</text><text font-size="13" text-anchor="middle" x="303.7" y="394.0">8</text><text font-size="13" text-anchor="middle" x="412.6" y="394.0">12</text><text font-size="13" text-anchor="middle" x="521.6" y="394.0">16</text><text font-size="13" text-anchor="middle" x="630.5" y="394.0">20</text><line class="ch-axis" stroke-width="1" x1="64.0" x2="734.0" y1="372.0" y2="372.0"></line><text class="ch-strong" font-size="13.5" text-anchor="middle" x="399.0" y="418.0">step</text><rect class="ch-band" height="12.7" width="54.5" x="317.3" y="359.3"></rect><polyline class="line s1" fill="none" points="85.8,331.2 113.0,146.2 140.3,155.3 167.5,136.8 194.7,125.9 222.0,210.1 249.2,126.7 276.4,136.3 303.7,126.9 330.9,361.9 358.1,368.2 385.4,280.9 412.6,250.5 439.9,214.7 467.1,132.8 494.3,132.8 521.6,120.8 548.8,125.9 576.0,120.3 603.3,124.9 630.5,119.8 657.7,123.1 685.0,119.3 712.2,121.8" stroke-width="1.6"></polyline><circle class="s1" cx="85.8" cy="331.2" r="3.8"></circle><circle class="s1" cx="113.0" cy="146.2" r="3.8"></circle><circle class="s1" cx="140.3" cy="155.3" r="3.8"></circle><circle class="s1" cx="167.5" cy="136.8" r="3.8"></circle><circle class="s1" cx="194.7" cy="125.9" r="3.8"></circle><circle class="s1" cx="222.0" cy="210.1" r="3.8"></circle><circle class="s1" cx="249.2" cy="126.7" r="3.8"></circle><circle class="s1" cx="276.4" cy="136.3" r="3.8"></circle><circle class="s1" cx="303.7" cy="126.9" r="3.8"></circle><circle class="s1" cx="330.9" cy="361.9" r="3.8"></circle><circle class="s1" cx="358.1" cy="368.2" r="3.8"></circle><circle class="s1" cx="385.4" cy="280.9" r="3.8"></circle><circle class="s1" cx="412.6" cy="250.5" r="3.8"></circle><circle class="s1" cx="439.9" cy="214.7" r="3.8"></circle><circle class="s1" cx="467.1" cy="132.8" r="3.8"></circle><circle class="s1" cx="494.3" cy="132.8" r="3.8"></circle><circle class="s1" cx="521.6" cy="120.8" r="3.8"></circle><circle class="s1" cx="548.8" cy="125.9" r="3.8"></circle><circle class="s1" cx="576.0" cy="120.3" r="3.8"></circle><circle class="s1" cx="603.3" cy="124.9" r="3.8"></circle><circle class="s1" cx="630.5" cy="119.8" r="3.8"></circle><circle class="s1" cx="657.7" cy="123.1" r="3.8"></circle><circle class="s1" cx="685.0" cy="119.3" r="3.8"></circle><circle class="s1" cx="712.2" cy="121.8" r="3.8"></circle><text class="ch-strong" font-size="13" font-weight="400" text-anchor="start" x="95.8" y="335.2">“1” 16%, tied</text><text class="" font-size="13" font-weight="400" text-anchor="start" x="95.8" y="352.2">with “To”</text><text class="ch-strong" font-size="13" font-weight="400" text-anchor="middle" x="208.3" y="116.3">copies “10x^3 = 10”</text><text class="ch-strong" font-size="13" font-weight="400" text-anchor="end" x="322.9" y="335.9">line break 4%</text><text class="ch-strong" font-size="13" font-weight="700" text-anchor="start" x="368.1" y="364.2">“严肃” 1.5%</text><text class="ch-strong" font-size="13" font-weight="400" text-anchor="middle" x="521.6" y="104.8">“严肃” again: 48%, 94%, 99%, 99.6%</text></svg></div><figcaption><span class="fig-no">Figure 4.</span> Two unlikely tokens, then a loop that feeds itself. The probability of each token greedy decoding chose, answering “10x^3 = 10” as typed. Source: runs/control-2026-12-01/hf-export/checks/loop_probe_10x3.json.</figcaption></figure>
+<p>The first token was a tie, with “1” and “To” both at 16%.  Greedy decoding took “1”, and the model copied the equation. After the copy, its next two tokens had probabilities of 4% and 1.5%, which is close to guessing.  Once “严肃” appeared, each repeat made the next one more likely, until it passed 99%.</p>
+<p>This self-reinforcing repetition is a known failure of greedy decoding. Holtzman et al. showed that the probability of a repeated phrase rises with each repetition [<a class="cite" href="#ref-15">15</a>]. Greedy decoding never picks the less likely token that would break the cycle.</p>
+<p>Rewritten as “Solve <span class="math-inline">\(10x^3 = 10\)</span>.”, the question gets the answer 1.  A loop can follow any input, though, so the front door also has a <strong>loop guard</strong>. Let <span class="math-inline">\(a\)</span> be the answer so far, with characters <span class="math-inline">\(a_0, \dots, a_{n-1}\)</span>. The guard stops the answer when, for some period <span class="math-inline">\(p\)</span>,</p>
+<div class="math-display">\[\begin{gathered}
+a_i = a_{i+p} \;\text{ for all } i \text{ with } n - L \le i &lt; n - p, \\
+L = \max(240,\, 4p), \qquad 1 \le p \le 1{,}500
+\end{gathered} \tag{11}\]</div>
+<p>where <span class="math-inline">\(a_i\)</span> is the answer’s character at position <span class="math-inline">\(i\)</span> and <span class="math-inline">\(p\)</span> the length of the repeated chunk. <span class="math-inline">\(L\)</span> is the length of the tail that must repeat.</p>
+<p>In words: the last <span class="math-inline">\(L\)</span> characters are one chunk repeated back to back, at least 4 times and over at least 240 characters.</p>
+<p>The front door checks this rule every 64 new characters. When it fires, the front door closes its stream from vLLM, and vLLM drops the request. The page shows the answer up to the repetition, plus one copy of it, with a short note.  A looping gibberish input was stopped after 257 characters, in 2.3 s, and vLLM wrote no further tokens for it.</p>
+<p>A guard like this must never cut off a correct answer, so I replayed it over the 500 saved greedy MATH-500 answers. It flagged 7, all graded wrong, and no correct one.</p>
+<p>My first version looked for repeated chunks of up to 400 characters. Then “how is 10 + 1 = 56” repeated a 555-character paragraph to the cap, so I raised the limit to 1,500.  The higher limit has one downside, seen on the rejected INT8 setup. There it would have cut one answer that escaped a 474-character loop after 6.8 copies and went on to get the problem right.</p>
+<p><strong>vLLM’s own detector.</strong> vLLM 0.35 has built-in repetition detection, which counts repeats of a pattern of tokens.  Replayed on the same 500 answers with a count of 4, it flagged 67 answers, 33 of them correct.  Qwen’s tokenizer writes each digit as its own token, so a number such as 10000 looks like a one-token pattern repeated.</p>
+<p>A count of 16, with patterns of up to 150 tokens, spared every correct answer. It caught only 2 of the 4 loops my first rule found.  The 240-character floor spares short runs such as the digits of a number, and 4 copies are enough to catch a long chunk. One token count cannot do both.</p>
+<h3 id="conversations-and-a-crowded-gpu">Conversations, and a crowded GPU<a aria-hidden="true" class="anchor" href="#conversations-and-a-crowded-gpu">#</a></h3>
+<p>Follow-up questions often failed. In a conversation, the model tended to end its turn right after a Python block, as if waiting for someone to run the code.  The same conversation could also give different answers on different runs.  So the demo answers each question on its own, with no memory of earlier ones.</p>
+<p>During the MATH-500 evaluation, one demo question took 146 s. The engine serves requests in the order they arrive, so a long batch job holds up everyone else.  I no longer run evaluations on that GPU while the demo is public.</p>
+<h3 id="a-browser-rule-on-my-own-laptop">A browser rule on my own laptop<a aria-hidden="true" class="anchor" href="#a-browser-rule-on-my-own-laptop">#</a></h3>
+<p>On my laptop, my own site’s demo page reported “Offline” while the model was running normally.  Chrome now asks before a public website may reach an address on the local network, a protection called Local Network Access [<a class="cite" href="#ref-16">16</a>]. On a device running the tunnel’s software, the demo’s address resolved to a private address, so Chrome blocked the request.</p>
+<p>Visitors elsewhere resolve the same name to a public address and never see a prompt. I set my laptop to look the name up the same way, and the block went away.</p>
+</section><section class="sec"><div class="kicker">// § 12</div><h2 id="mistakes-in-my-own-process">Mistakes in my own process<a aria-hidden="true" class="anchor" href="#mistakes-in-my-own-process">#</a></h2>
+<ul>
+<li><strong>A Python annotation broke the server.</strong> The line <code>from __future__ import annotations</code> turned a type into a string that the web framework could not resolve. The server then refused every question.</li>
+<li><strong>The shell removed my <code>$</code> signs.</strong> A test question went into an unquoted heredoc, a block of text passed to a shell command, and lost <code>$n</code>, <code>$3n</code> and <code>$2n</code>. The model then correctly answered “1” to the garbled question.</li>
+<li><strong>My restart script stopped itself.</strong> <code>pkill -f</code> matched the script’s own command line, and a saved process ID belonged to the wrong process. The script now stops whatever listens on vLLM’s port and waits until the GPU memory is free.</li>
+</ul>
+</section><section class="sec"><div class="kicker">// § 13</div><h2 id="what-this-does-not-show">What this does not show<a aria-hidden="true" class="anchor" href="#what-this-does-not-show">#</a></h2>
+<ul>
+<li><strong>One GPU and one model.</strong> The load tests stopped at 64 visitors asking at once.</li>
+<li><strong>The rewrite is tested on few inputs.</strong> I measured it on 28 short inputs, and visitors will type things I have not seen.</li>
+<li><strong>The loop guard was checked on MATH-500 answers,</strong> which are not visitors’ questions.</li>
+<li><strong>The demo is online only while my laptop is on.</strong></li>
+</ul>
+</section><section class="sec"><div class="kicker">// § 14</div><h2 id="what-id-do-next">What I’d do next<a aria-hidden="true" class="anchor" href="#what-id-do-next">#</a></h2>
+<p>Rules fix only the inputs I have already seen, so the next fix should be general. A small instruction-tuned model would turn any input into a clean problem before Akontabu sees it. I would measure it on a fixed set of about 100 realistic inputs, and on MATH-500.  Training Akontabu itself on varied phrasings would address the cause.</p>
+<p>The KV cache had room to spare with 32 answers running, so raising the front door’s cap toward vLLM’s 64 should shorten the queue. That change would need the same measurement before going live.</p>
+</section><section class="sec run"><div class="kicker">// § 15</div><h2 id="run-it-yourself">Run it yourself<a aria-hidden="true" class="anchor" href="#run-it-yourself">#</a></h2>
+<ul>
+<li><strong>Hardware and time:</strong> one NVIDIA GPU with 6 GB or more, such as the laptop RTX 3060 I used. Starting vLLM takes about 72 s, and the first run downloads about 3.1 GB of weights.</li>
+<li><strong>Software:</strong> vLLM 0.35.0, with PyTorch 2.14 and CUDA 13.0, as tested.</li>
+</ul>
+<pre class="code" data-lang="bash"><code><span class="c1"># From the repository root.</span>
+pip<span class="w"> </span>install<span class="w"> </span><span class="nv">vllm</span><span class="o">==</span><span class="m">0</span>.35.0
+pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"math-verify[antlr4-13-2]==0.9.0"</span><span class="w"> </span><span class="s2">"pylatexenc==3.0b2"</span><span class="w">   </span><span class="c1"># the run's grader</span>
+bash<span class="w"> </span>code/demo/run_demo.sh<span class="w">      </span><span class="c1"># vLLM with setting B, then the front door on 127.0.0.1:8188</span>
+<span class="c1"># Open http://127.0.0.1:8188/ and ask a question.</span>
+</code></pre>
+<p>To check and measure the served model while it runs:</p>
+<pre class="code" data-lang="bash"><code><span class="nb">cd</span><span class="w"> </span>code<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>mkdir<span class="w"> </span>-p<span class="w"> </span>out
+python<span class="w"> </span>-m<span class="w"> </span>unittest<span class="w"> </span>tests.test_demo_serve<span class="w">     </span><span class="c1"># the rewrite, the loop guard and the visitor rule</span>
+python<span class="w"> </span>demo/load_test.py<span class="w"> </span>http://127.0.0.1:8188<span class="w"> </span><span class="s2">"</span><span class="nv">$CURRICULUM_DIR</span><span class="s2">/math500.jsonl"</span><span class="w"> </span><span class="m">1</span>,4,8,16,32<span class="w"> </span>out/load.json
+python<span class="w"> </span>scripts/eval_served.py<span class="w"> </span>http://127.0.0.1:8000<span class="w"> </span>control<span class="w"> </span>&lt;model-or-folder&gt;<span class="w"> </span><span class="s2">"</span><span class="nv">$CURRICULUM_DIR</span><span class="s2">/math500.jsonl"</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>out/eval_math500.jsonl<span class="w"> </span>--workers<span class="w"> </span><span class="m">48</span>
+python<span class="w"> </span>demo/serving_metrics.py<span class="w"> </span>http://127.0.0.1:8188<span class="w"> </span>http://127.0.0.1:8000<span class="w"> </span><span class="s2">"</span><span class="nv">$CURRICULUM_DIR</span><span class="s2">/math500.jsonl"</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span><span class="m">1</span>,4,8,16,32,48,64,96,128<span class="w"> </span>out/metrics.json<span class="w">   </span><span class="c1"># the ten serving metrics</span>
+</code></pre>
+<p><code>$CURRICULUM_DIR/math500.jsonl</code> is MATH-500 in the run’s format. The control-run guide’s data step, C2, downloads PocketRL’s problems and writes it with the other test sets (<a href="/guide/control-run/">the control-run guide</a>).  The served log-probability check, <code>scripts/served_logprob_parity.py</code>, takes a server address and model name where the original check takes a model folder. It also needs the trained model’s own sampled answers and the log-probabilities Megatron recorded for them.</p>
+<p><strong>What to expect</strong> (my numbers):</p>
+<ul>
+<li><strong>KV cache:</strong> vLLM’s log reports 28,672 tokens with its defaults, or 52,288 with setting B.</li>
+<li><strong>MATH-500 through the server:</strong> avg@8 near 53.5% and greedy near 67%.</li>
+<li><strong>32 visitors at once:</strong> the last first word in under half a second, and about 570 tokens/s.</li>
+<li><strong>Serving metrics:</strong> 32 concurrent users meet the target, and throughput above 32 varies between runs.</li>
+<li><strong>Unit tests:</strong> 10, all passing.</li>
+</ul>
+<p><strong>Code:</strong> <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/demo/serve.py" rel="noopener" target="_blank">code/demo/serve.py</a>, <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/demo/web/index.html" rel="noopener" target="_blank">code/demo/web/index.html</a>, <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/demo/run_demo.sh" rel="noopener" target="_blank">code/demo/run_demo.sh</a>, <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/demo/load_test.py" rel="noopener" target="_blank">code/demo/load_test.py</a>, <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/eval_served.py" rel="noopener" target="_blank">code/scripts/eval_served.py</a>, <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/served_logprob_parity.py" rel="noopener" target="_blank">code/scripts/served_logprob_parity.py</a>, <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/megatron/export_qwen2_hf.py" rel="noopener" target="_blank">code/scripts/megatron/export_qwen2_hf.py</a> and <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/tests/test_demo_serve.py" rel="noopener" target="_blank">code/tests/test_demo_serve.py</a>.</p>
+</section><section class="sec takeaways"><div class="kicker">// § 16</div><h2 id="what-to-take-away">What to take away<a aria-hidden="true" class="anchor" href="#what-to-take-away">#</a></h2>
+<ul>
+<li><strong>Check the served model against the trained one before you trust a demo.</strong> A log-probability check and the original benchmark, run through the server, showed no gap beyond the noise.</li>
+<li><strong>For an interactive demo, batching is the optimization that matters most.</strong> It cut the 32nd visitor’s wait from 212 s to 0.40 s on the same GPU.</li>
+<li><strong>Measure every speedup that looks free.</strong> Speculation helped some loads and hurt others, and an INT8 KV cache lost a third of the correct greedy answers.</li>
+<li><strong>Give a small model its input in the form it was trained on.</strong> Rewriting short inputs took 20 requests from 15 to 20 right.</li>
+<li><strong>Test a loop guard on real answers.</strong> My character rule flagged no correct MATH-500 answer, while a token-count rule flagged 33.</li>
+<li><strong>Judge a service by latency percentiles against a target.</strong> GPU utilization read 90% for a single visitor, while TTFT and per-user speed showed the real limit, 32 concurrent users.</li>
+</ul>
+</section><section class="sec references"><h2 id="references">References<a aria-hidden="true" class="anchor" href="#references">#</a></h2>
+<ol>
+<li id="ref-1">Stephen Chung and Wenyu Du, “PocketRL: Training a 7B Language Model with Reinforcement Learning on One RTX 5090”, arXiv:2611.37942, 2026. <a href="https://arxiv.org/abs/2611.37942" rel="noopener" target="_blank">https://arxiv.org/abs/2611.37942</a></li>
+<li id="ref-2">Chujie Zheng et al. (Qwen Team), “Group Sequence Policy Optimization”, arXiv:2507.18071, 2025. <a href="https://arxiv.org/abs/2507.18071" rel="noopener" target="_blank">https://arxiv.org/abs/2507.18071</a></li>
+<li id="ref-3">Zhihong Shao et al., “DeepSeekMath: Pushing the Limits of Mathematical Reasoning in Open Language Models”, arXiv:2402.03300, 2024 (introduces GRPO). <a href="https://arxiv.org/abs/2402.03300" rel="noopener" target="_blank">https://arxiv.org/abs/2402.03300</a></li>
+<li id="ref-4">Yu et al., “Orca: A Distributed Serving System for Transformer-Based Generative Models”, OSDI 2022. <a href="https://www.usenix.org/conference/osdi22/presentation/yu" rel="noopener" target="_blank">https://www.usenix.org/conference/osdi22/presentation/yu</a></li>
+<li id="ref-5">Kwon et al., “Efficient Memory Management for Large Language Model Serving with PagedAttention”, arXiv:2309.06180. <a href="https://arxiv.org/abs/2309.06180" rel="noopener" target="_blank">https://arxiv.org/abs/2309.06180</a></li>
+<li id="ref-6">vLLM, an open-source inference engine. <a href="https://github.com/vllm-project/vllm" rel="noopener" target="_blank">https://github.com/vllm-project/vllm</a></li>
+<li id="ref-7">Agrawal et al., “Taming Throughput-Latency Tradeoff in LLM Inference with Sarathi-Serve”, arXiv:2403.02310. <a href="https://arxiv.org/abs/2403.02310" rel="noopener" target="_blank">https://arxiv.org/abs/2403.02310</a></li>
+<li id="ref-8">Dao, “FlashAttention-2: Faster Attention with Better Parallelism and Work Partitioning”, arXiv:2307.08691. <a href="https://arxiv.org/abs/2307.08691" rel="noopener" target="_blank">https://arxiv.org/abs/2307.08691</a></li>
+<li id="ref-9">Leviathan, Kalman and Matias, “Fast Inference from Transformers via Speculative Decoding”, arXiv:2211.17192. <a href="https://arxiv.org/abs/2211.17192" rel="noopener" target="_blank">https://arxiv.org/abs/2211.17192</a></li>
+<li id="ref-10">Saxena, “Prompt Lookup Decoding”, 2023. <a href="https://github.com/apoorvumang/prompt-lookup-decoding" rel="noopener" target="_blank">https://github.com/apoorvumang/prompt-lookup-decoding</a></li>
+<li id="ref-11">WHATWG, HTML Living Standard, “Server-sent events”. <a href="https://html.spec.whatwg.org/multipage/server-sent-events.html" rel="noopener" target="_blank">https://html.spec.whatwg.org/multipage/server-sent-events.html</a></li>
+<li id="ref-12">MDN Web Docs, “Cross-Origin Resource Sharing (CORS)”. <a href="https://developer.mozilla.org/en-US/docs/Web/HTTP/CORS" rel="noopener" target="_blank">https://developer.mozilla.org/en-US/docs/Web/HTTP/CORS</a></li>
+<li id="ref-13">NVIDIA, nvidia-smi documentation; the definition quoted is from <code>nvidia-smi --help-query-gpu</code> (driver 580.196.07). <a href="https://docs.nvidia.com/deploy/nvidia-smi/index.html" rel="noopener" target="_blank">https://docs.nvidia.com/deploy/nvidia-smi/index.html</a></li>
+<li id="ref-14">Yang et al., “Qwen2.5-Math Technical Report: Toward Mathematical Expert Model via Self-Improvement”, arXiv:2409.12122. <a href="https://arxiv.org/abs/2409.12122" rel="noopener" target="_blank">https://arxiv.org/abs/2409.12122</a></li>
+<li id="ref-15">Ari Holtzman et al., “The Curious Case of Neural Text Degeneration”, ICLR 2020, arXiv:1904.09751. <a href="https://arxiv.org/abs/1904.09751" rel="noopener" target="_blank">https://arxiv.org/abs/1904.09751</a></li>
+<li id="ref-16">WICG, “Local Network Access” (draft specification). <a href="https://wicg.github.io/local-network-access" rel="noopener" target="_blank">https://wicg.github.io/local-network-access</a>, and Chrome’s announcement. <a href="https://developer.chrome.com/blog/local-network-access" rel="noopener" target="_blank">https://developer.chrome.com/blog/local-network-access</a></li>
+</ol>
+</section>
+      <section class="sec cite-sec">
+        <h2 id="cite-this">Cite this</h2>
+<pre class="code bib"><code>@misc{aboagye2026minidsv4part16,
+  author       = {Aboagye, Prince Osei},
+  title        = {Mini DeepSeek V4, Part 16: The public demo: serving my RL model from a 6 GB laptop GPU},
+  year         = {2026},
+  howpublished = {\url{https://poaboagye.github.io/blog/16-public-demo/}}
+}</code></pre>
+      </section>
+      <nav class="series-nav" aria-label="Series">
+        <a class="sn sn-prev" href="/blog/15-lessons/"><span>← Part 15</span><b>Lessons: what broke, what I&#39;d change, what&#39;s next</b></a>
+        
+      </nav>
+    </article>
+  </div>
+</div>
+
+</main>
+<footer class="footer">
+  <div class="wrap footer-in">
+    <span>© 2026 Prince Osei Aboagye</span>
+    <span class="footer-links"><a href="mailto:prince@cs.utah.edu">Email</a> · <a href="https://github.com/poaboagye" target="_blank" rel="noopener">GitHub</a> · <a href="https://scholar.google.com/citations?user=T2ZJ6xYAAAAJ&amp;hl=en" target="_blank" rel="noopener">Google Scholar</a> · <a href="https://www.linkedin.com/in/prince-osei-aboagye/" target="_blank" rel="noopener">LinkedIn</a> · <a href="https://x.com/kp_aboagye" target="_blank" rel="noopener">X</a> · <a href="/feed.xml">RSS</a></span>
+  </div>
+</footer>
+<script src="/js/site.js" defer></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+  onload="document.querySelectorAll('.article').forEach(function(el){renderMathInElement(el,{delimiters:[{left:'\\[',right:'\\]',display:true},{left:'\\(',right:'\\)',display:false}],ignoredTags:['script','noscript','style','textarea','pre','code'],throwOnError:false,strict:'ignore'})})"></script>
+</body>
+</html>
