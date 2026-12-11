@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Try the math reasoning model · Prince Osei Aboagye</title>
+<meta name="description" content="Ask a math problem to Qwen2.5-Math-1.5B after 100 GSPO updates, running on my own GPU.">
+<meta name="author" content="Prince Osei Aboagye">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Try the math reasoning model">
+<meta property="og:description" content="Ask a math problem to Qwen2.5-Math-1.5B after 100 GSPO updates, running on my own GPU.">
+<meta property="og:url" content="https://poaboagye.github.io/demo/">
+<meta name="twitter:card" content="summary">
+<link rel="alternate" type="application/rss+xml" title="Prince Osei Aboagye" href="/feed.xml">
+<link rel="icon" href="/img/favicon.svg" type="image/svg+xml">
+<script>
+(function(){ var t=null;var q=(location.search.match(/[?&]theme=(light|dark)/)||[])[1];try{t=q||localStorage.getItem('theme')}catch(e){t=q||null}
+if(t!=='light'&&t!=='dark'){t=(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light'}
+document.documentElement.setAttribute('data-theme',t)})();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="/css/site.css">
+<link rel="stylesheet" href="/css/pygments.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<style>
+.demo { max-width: 780px; margin: 0 auto; padding: 0 20px 28px; display: flex; flex-direction: column; min-height: calc(100vh - 160px); }
+.demo-head { text-align: center; padding: 10vh 0 26px; transition: padding .25s ease; }
+.demo.started .demo-head { padding: 26px 0 8px; text-align: left; }
+.demo .kicker { font-family: var(--font-mono); font-size: 13px; color: var(--accent); margin-bottom: 10px; }
+.demo-title { font-size: clamp(30px, 4.2vw, 42px); line-height: 1.15; margin: 0 0 12px; font-weight: 600; letter-spacing: -.012em; }
+.demo.started .demo-title { font-size: 24px; margin-bottom: 6px; }
+.demo-sub { color: var(--ink-2); margin: 0 auto 12px; max-width: 60ch; font-size: 18px; }
+.demo.started .demo-sub { display: none; }
+.demo-status { font-family: var(--font-mono); font-size: 13px; color: var(--ink-3); margin: 0; display: inline-flex; align-items: center; gap: 8px; }
+.demo-status { align-items: flex-start; }
+.demo-status .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ink-3); flex: none; margin-top: .5em; margin-top: calc((1lh - 8px) / 2); }
+.demo-status[data-state="online"] .dot { background: var(--ok); }
+.demo-status[data-state="busy"] .dot { background: var(--warn); }
+.demo-status[data-state="offline"] .dot { background: transparent; border: 1px solid var(--ink-3); }
+.demo-status[hidden] { display: none; }
+.turn .demo-status { margin-top: 14px; }
+.thread { flex: 1; }
+.turn { margin: 22px 0 8px; }
+.turn-label { font-family: var(--font-mono); font-size: 12px; color: var(--ink-3); margin-bottom: 6px; }
+.turn-q { background: var(--bg-2); border: 1px solid var(--line); border-radius: 14px; padding: 12px 16px; font-size: 18px; }
+.turn-q p:first-child, .turn-a p:first-child { margin-top: 0; }
+.turn-q p:last-child { margin-bottom: 0; }
+.turn-asked { font-family: var(--font-mono); font-size: 12.5px; color: var(--ink-3); margin-top: 6px; }
+.turn-asked p { margin: 0; }
+.turn-a { font-size: 18px; line-height: 1.62; overflow-wrap: anywhere; }
+.turn-a pre { background: var(--code-bg); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; overflow-x: auto; font-size: 14px; line-height: 1.5; }
+.turn-a code { font-family: var(--font-mono); font-size: .86em; }
+.turn-a pre.imagined { border-style: dashed; }
+.turn-a pre.imagined::before { content: attr(data-label); display: block; font-size: 11.5px; color: var(--warn); margin-bottom: 6px; }
+.turn-a .katex-display { overflow-x: auto; overflow-y: hidden; padding: 2px 0; }
+.turn-a.streaming::after { content: "▍"; color: var(--accent); animation: blink 1s steps(2) infinite; }
+@keyframes blink { 50% { opacity: 0; } }
+.turn-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 10px; font-family: var(--font-mono); font-size: 12.5px; color: var(--ink-3); }
+.turn-foot .final { font-family: var(--font-serif); font-size: 17px; color: var(--ink); background: var(--accent-soft); border-radius: 8px; padding: 2px 10px; }
+.turn-err { color: var(--warn); font-family: var(--font-mono); font-size: 13.5px; }
+.composer { position: sticky; bottom: 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 12px 12px 10px 16px; box-shadow: 0 6px 24px rgba(0, 0, 0, .06); margin-top: 18px; }
+.composer:focus-within { border-color: var(--accent); }
+.composer textarea { width: 100%; border: 0; outline: 0; resize: none; background: transparent; color: var(--ink); font: 18px/1.5 var(--font-serif); min-height: 52px; max-height: 240px; }
+.composer-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 6px; }
+.composer .hint { font-family: var(--font-mono); font-size: 12px; color: var(--ink-3); }
+.send { width: 38px; height: 38px; border-radius: 50%; border: 0; background: var(--accent); color: #fff; font-size: 18px; cursor: pointer; flex: none; }
+.send:disabled { opacity: .35; cursor: default; }
+.send.stop { background: var(--ink-2); font-size: 13px; }
+.examples { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 14px 0 0; }
+.demo.started .examples { display: none; }
+.examples button { font-family: var(--font-mono); font-size: 12.5px; color: var(--ink-2); background: transparent; border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px; cursor: pointer; }
+.examples button:hover { border-color: var(--accent); color: var(--accent-2); }
+.demo-note { color: var(--ink-3); font-size: 15px; line-height: 1.55; margin: 18px auto 0; max-width: 64ch; text-align: center; }
+.demo.started .demo-note { text-align: left; margin-left: 0; }
+</style>
+
+</head>
+<body class="">
+<a class="skip" href="#main">Skip to content</a>
+<header class="topbar">
+  <div class="wrap topbar-in">
+    <a class="brand" href="/">Prince Osei Aboagye</a>
+    <nav class="nav" aria-label="Main">
+      <a href="/blog/">Blog</a>
+      <a href="/guide/">Guide</a>
+      <a href="/reference/">Reference</a>
+      <a href="/projects/">Projects</a>
+      <button class="theme-toggle" type="button" aria-label="Switch between light and dark"><span class="tt-icon" aria-hidden="true">☾</span><span class="tt-label">Night</span></button>
+    </nav>
+  </div>
+</header>
+<main id="main">
+
+<section class="demo" data-api="https://math-chat-prince.tailae4888.ts.net" data-model="https://huggingface.co/paboagye/mini-deepseek-v4-control-qwen2.5-math-1.5b">
+  <div class="demo-head">
+    <div class="kicker">// Try the math reasoning model</div>
+    <h1 class="demo-title">Ask it a math problem</h1>
+    <p class="demo-sub">This is Qwen2.5-Math-1.5B after the 100 GSPO updates of
+      <a href="/blog/14-control-run/">Part 14</a>, running on my own GPU. It shows its working and boxes the final
+      answer.</p>
+    <p class="demo-status" data-state="checking" role="status"><span class="dot"></span><span class="status-text">Checking whether the model is online…</span></p>
+  </div>
+  <div class="thread"></div>
+  <form class="composer" autocomplete="off">
+    <label class="skip" for="question">Your problem</label>
+    <textarea id="question" rows="2" maxlength="2000" placeholder="Type a problem in words. You can write math as $x^2 + 1$."></textarea>
+    <div class="composer-row">
+      <span class="hint">Enter to send · Shift+Enter for a new line</span>
+      <button class="send" type="submit" aria-label="Solve" disabled>↑</button>
+    </div>
+  </form>
+  <div class="examples" aria-label="Example problems">
+    <button type="button" data-q="What is the smallest positive integer $n$ such that $3n$ is a perfect square and $2n$ is a perfect cube?">3n a square, 2n a cube</button>
+    <button type="button" data-q="How many positive divisors does $6!$ have?">Divisors of 6!</button>
+    <button type="button" data-q="If $x + \frac{1}{x} = 5$, what is $x^2 + \frac{1}{x^2}$?">x + 1/x = 5</button>
+  </div>
+  <p class="demo-note">It is a 1.5B model trained only on math, for 100 updates, and it gets about half of the
+    MATH-500 competition problems right, so check its work. Each question is answered on its own, without memory of
+    earlier ones. When it writes Python, the “output” that follows is the model’s own response: nothing runs the code.
+    Your question goes to my laptop to be answered and is not stored.</p>
+</section>
+
+</main>
+<footer class="footer">
+  <div class="wrap footer-in">
+    <span>© 2026 Prince Osei Aboagye</span>
+    <span class="footer-links"><a href="mailto:prince@cs.utah.edu">Email</a> · <a href="https://github.com/poaboagye" target="_blank" rel="noopener">GitHub</a> · <a href="https://scholar.google.com/citations?user=T2ZJ6xYAAAAJ&amp;hl=en" target="_blank" rel="noopener">Google Scholar</a> · <a href="https://www.linkedin.com/in/prince-osei-aboagye/" target="_blank" rel="noopener">LinkedIn</a> · <a href="https://x.com/kp_aboagye" target="_blank" rel="noopener">X</a> · <a href="/feed.xml">RSS</a></span>
+  </div>
+</footer>
+<script src="/js/site.js" defer></script>
+
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/dompurify@3.1.6/dist/purify.min.js"></script>
+<script>
+window.addEventListener("DOMContentLoaded", function () {
+  "use strict";
+  var demo = document.querySelector(".demo"), thread = demo.querySelector(".thread");
+  var form = demo.querySelector(".composer"), box = form.querySelector("textarea"), send = form.querySelector(".send");
+  var statusEl = demo.querySelector(".demo-status");
+  var api = demo.dataset.api || "", modelUrl = demo.dataset.model || "";
+  var running = null;   // the AbortController of the answer being written
+  var MATH = /\\\[([\s\S]+?)\\\]|\\\(([\s\S]+?)\\\)|\$\$([\s\S]+?)\$\$|\$([^\n$]+?)\$/g;
+  var DELIMS = [{left: "\\[", right: "\\]", display: true}, {left: "$$", right: "$$", display: true},
+                {left: "\\(", right: "\\)", display: false}, {left: "$", right: "$", display: false}];
+  // The model writes Markdown and math. Nothing it writes needs forms, images or styles, so those are removed too.
+  var CLEAN = {FORBID_TAGS: ["style", "form", "input", "button", "textarea", "select", "img"], FORBID_ATTR: ["style"]};
+
+  function escapeHtml(s) {
+    return s.replace(/[&<>"']/g, function (c) { return {"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]; });
+  }
+  // Markdown and math, safely: math is set aside so Markdown cannot touch it, the HTML is sanitized, then KaTeX runs.
+  function render(el, raw) {
+    var maths = [];
+    var text = raw.replace(MATH, function (m) { maths.push(m); return "@@MATH" + (maths.length - 1) + "@@"; });
+    var html = window.marked ? marked.parse(text, {gfm: true, breaks: false}) : escapeHtml(text);
+    html = window.DOMPurify ? DOMPurify.sanitize(html, CLEAN) : escapeHtml(raw);
+    el.innerHTML = html.replace(/@@MATH(\d+)@@/g, function (_, i) { return escapeHtml(maths[+i]); });
+    // The model writes ```output blocks itself; nothing ran its code, so say whose output it is.
+    el.querySelectorAll("pre > code.language-output").forEach(function (c) {
+      c.parentNode.classList.add("imagined");
+      c.parentNode.setAttribute("data-label", "the model’s own response");
+    });
+    if (window.renderMathInElement) {
+      renderMathInElement(el, {delimiters: DELIMS, throwOnError: false, strict: "ignore",
+                               ignoredTags: ["script", "noscript", "style", "textarea", "pre", "code"]});
+    }
+  }
+  function setStatus(state, text) { statusEl.dataset.state = state; statusEl.querySelector(".status-text").textContent = text; }
+  function offline(why) {
+    setStatus("offline", why + " Please try again later");
+    var t = statusEl.querySelector(".status-text");
+    if (modelUrl) {
+      var a = document.createElement("a");
+      a.href = modelUrl; a.target = "_blank"; a.rel = "noopener"; a.textContent = "Hugging Face";
+      t.append(", or download the model from ", a);
+    }
+    t.append(".");
+  }
+  function canSend() { send.disabled = !running && !box.value.trim(); }
+
+  // /api/health answers {"status": "ok" | "model-down", "active": n, "waiting": n}.
+  function checkHealth() {
+    if (running) return;
+    var ctl = new AbortController(), t = setTimeout(function () { ctl.abort(); }, 8000);
+    fetch(api + "/api/health", {signal: ctl.signal, cache: "no-store"}).then(function (r) {
+      clearTimeout(t);
+      if (!r.ok) return offline("Offline right now: the model is not running.");
+      return r.json().then(function (h) {
+        if (h.status !== "ok") offline("Offline right now: the model is not running.");
+        else if (h.waiting > 0) setStatus("busy", "Online and busy: yours will start when a place frees up.");
+        else setStatus("online", "Online: running on my GPU.");
+      });
+    }).catch(function () {
+      clearTimeout(t);
+      offline("Offline right now: my laptop is switched off or asleep.");
+    });
+  }
+  checkHealth();
+  setInterval(checkHealth, 30000);
+
+  function addTurn(question) {
+    demo.classList.add("started");
+    statusEl.hidden = true;   // while the answer is written; it comes back under the answer
+    var turn = document.createElement("div");
+    turn.className = "turn";
+    turn.innerHTML = '<div class="turn-label">// You</div><div class="turn-q"></div>' +
+                     '<div class="turn-label" style="margin-top:14px">// Model</div><div class="turn-a streaming" aria-busy="true"></div>' +
+                     '<div class="turn-foot" role="status"></div>';
+    render(turn.querySelector(".turn-q"), question);
+    thread.appendChild(turn);
+    turn.scrollIntoView({behavior: "smooth", block: "start"});
+    return turn;
+  }
+
+  async function solve(question) {
+    var turn = addTurn(question), out = turn.querySelector(".turn-a"), foot = turn.querySelector(".turn-foot");
+    var raw = "", last = 0, ctl = new AbortController();
+    running = ctl;
+    send.classList.add("stop"); send.textContent = "■"; send.setAttribute("aria-label", "Stop"); canSend();
+    out.textContent = "Thinking…";
+    function finish(msg) {
+      out.classList.remove("streaming");
+      out.removeAttribute("aria-busy");
+      render(out, raw || "");
+      if (msg) foot.innerHTML += '<span class="turn-err">' + escapeHtml(msg) + "</span>";
+      running = null;
+      turn.appendChild(statusEl);   // the live status, under the latest answer
+      statusEl.hidden = false;
+      send.classList.remove("stop"); send.textContent = "↑"; send.setAttribute("aria-label", "Solve"); canSend();
+      checkHealth();
+    }
+    try {
+      var res = await fetch(api + "/api/solve", {method: "POST", headers: {"Content-Type": "application/json"},
+                                                body: JSON.stringify({question: question}), signal: ctl.signal});
+      if (!res.ok) {
+        var err = {};
+        try { err = await res.json(); } catch (e) {}
+        return finish(err.error ? err.error.charAt(0).toUpperCase() + err.error.slice(1) + "." : "The model is offline right now.");
+      }
+      var reader = res.body.getReader(), dec = new TextDecoder(), buf = "";
+      for (;;) {
+        var step = await reader.read();
+        if (step.done) break;
+        buf += dec.decode(step.value, {stream: true});
+        var cut;
+        while ((cut = buf.indexOf("\n\n")) >= 0) {
+          var block = buf.slice(0, cut); buf = buf.slice(cut + 2);
+          if (block.indexOf("data: ") !== 0) continue;
+          var ev = JSON.parse(block.slice(6));
+          if (ev.delta) {
+            raw += ev.delta;
+            if (Date.now() - last > 90) { render(out, raw); last = Date.now(); }
+          } else if (ev.done) {
+            var parts = [];
+            if (ev.answer) parts.push('<span class="final">Answer: <span class="final-math"></span></span>');
+            parts.push(ev.tokens.toLocaleString() + " tokens", ev.seconds + " s");
+            foot.innerHTML = parts.map(function (p, i) { return i === 0 && ev.answer ? p : "<span>" + p + "</span>"; }).join("");
+            var fm = foot.querySelector(".final-math");
+            if (fm && window.katex) katex.render("\\boxed{" + ev.answer + "}", fm, {throwOnError: false});
+            else if (fm) fm.textContent = ev.answer;
+            return finish("");
+          } else if (ev.asked) {
+            var asked = document.createElement("div");
+            asked.className = "turn-asked";
+            render(asked, "Asked as: " + ev.asked);
+            turn.querySelector(".turn-q").after(asked);
+          } else if (ev.error) {
+            if (typeof ev.text === "string") raw = ev.text;   // a stopped loop: the answer up to the repetition
+            return finish(ev.error.charAt(0).toUpperCase() + ev.error.slice(1) + ".");
+          }
+        }
+      }
+      finish("The connection closed before the answer finished.");
+    } catch (e) {
+      finish(e.name === "AbortError" ? "Stopped." : "The model is offline right now.");
+    }
+  }
+
+  form.addEventListener("submit", function (e) {
+    e.preventDefault();
+    if (running) { running.abort(); return; }
+    var q = box.value.trim();
+    if (!q) return;
+    box.value = ""; box.style.height = ""; canSend();
+    solve(q);
+  });
+  box.addEventListener("input", function () { box.style.height = "auto"; box.style.height = Math.min(box.scrollHeight, 240) + "px"; canSend(); });
+  box.addEventListener("keydown", function (e) {
+    if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); form.requestSubmit(); }
+  });
+  demo.querySelectorAll(".examples button").forEach(function (b) {
+    b.addEventListener("click", function () { if (running) return; box.value = b.dataset.q; canSend(); form.requestSubmit(); });
+  });
+  if (!(window.matchMedia && matchMedia("(pointer: coarse)").matches)) box.focus();
+});
+</script>
+
+</body>
+</html>
