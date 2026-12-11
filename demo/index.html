@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Try the math reasoning model · Prince Osei Aboagye</title>
-<meta name="description" content="Ask a math problem to Qwen2.5-Math-1.5B after 100 GSPO updates, running on my own GPU.">
+<title>Try Akontabu · Prince Osei Aboagye</title>
+<meta name="description" content="Ask Akontabu, my math reasoning model (Qwen2.5-Math-1.5B after 100 GSPO updates), a math problem. It runs on my own GPU.">
 <meta name="author" content="Prince Osei Aboagye">
 <meta property="og:type" content="website">
-<meta property="og:title" content="Try the math reasoning model">
-<meta property="og:description" content="Ask a math problem to Qwen2.5-Math-1.5B after 100 GSPO updates, running on my own GPU.">
+<meta property="og:title" content="Try Akontabu">
+<meta property="og:description" content="Ask Akontabu, my math reasoning model (Qwen2.5-Math-1.5B after 100 GSPO updates), a math problem. It runs on my own GPU.">
 <meta property="og:url" content="https://poaboagye.github.io/demo/">
 <meta name="twitter:card" content="summary">
 <link rel="alternate" type="application/rss+xml" title="Prince Osei Aboagye" href="/feed.xml">
@@ -60,7 +60,10 @@ document.documentElement.setAttribute('data-theme',t)})();
 .turn-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 10px; font-family: var(--font-mono); font-size: 12.5px; color: var(--ink-3); }
 .turn-foot .final { font-family: var(--font-serif); font-size: 17px; color: var(--ink); background: var(--accent-soft); border-radius: 8px; padding: 2px 10px; }
 .turn-err { color: var(--warn); font-family: var(--font-mono); font-size: 13.5px; }
-.composer { position: sticky; bottom: 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 12px 12px 10px 16px; box-shadow: 0 6px 24px rgba(0, 0, 0, .06); margin-top: 18px; }
+.composer-wrap { position: sticky; bottom: 0; z-index: 1; background: var(--bg); padding: 0 0 10px; margin-top: 18px; }
+.composer-wrap::before { content: ""; position: absolute; left: 0; right: 0; top: -18px; height: 18px; background: linear-gradient(transparent, var(--bg)); pointer-events: none; }
+.composer { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 12px 12px 10px 16px; box-shadow: 0 6px 24px rgba(0, 0, 0, .06); }
+.disclaimer { text-align: center; font-family: var(--font-mono); font-size: 12px; color: var(--ink-3); margin: 7px 0 0; }
 .composer:focus-within { border-color: var(--accent); }
 .composer textarea { width: 100%; border: 0; outline: 0; resize: none; background: transparent; color: var(--ink); font: 18px/1.5 var(--font-serif); min-height: 52px; max-height: 240px; }
 .composer-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 6px; }
@@ -95,14 +98,15 @@ document.documentElement.setAttribute('data-theme',t)})();
 
 <section class="demo" data-api="https://math-chat-prince.tailae4888.ts.net" data-model="https://huggingface.co/paboagye/mini-deepseek-v4-control-qwen2.5-math-1.5b">
   <div class="demo-head">
-    <div class="kicker">// Try the math reasoning model</div>
+    <div class="kicker">// Try Akontabu, my math reasoning model</div>
     <h1 class="demo-title">Ask it a math problem</h1>
-    <p class="demo-sub">This is Qwen2.5-Math-1.5B after the 100 GSPO updates of
+    <p class="demo-sub">Akontabu (Twi for mathematics) is Qwen2.5-Math-1.5B after the 100 GSPO updates of
       <a href="/blog/14-control-run/">Part 14</a>, running on my own GPU. It shows its working and boxes the final
       answer.</p>
     <p class="demo-status" data-state="checking" role="status"><span class="dot"></span><span class="status-text">Checking whether the model is online…</span></p>
   </div>
   <div class="thread"></div>
+  <div class="composer-wrap">
   <form class="composer" autocomplete="off">
     <label class="skip" for="question">Your problem</label>
     <textarea id="question" rows="2" maxlength="2000" placeholder="Type a problem in words. You can write math as $x^2 + 1$."></textarea>
@@ -111,6 +115,8 @@ document.documentElement.setAttribute('data-theme',t)})();
       <button class="send" type="submit" aria-label="Solve" disabled>↑</button>
     </div>
   </form>
+  <p class="disclaimer">Akontabu can make mistakes, so check its answers.</p>
+  </div>
   <div class="examples" aria-label="Example problems">
     <button type="button" data-q="What is the smallest positive integer $n$ such that $3n$ is a perfect square and $2n$ is a perfect cube?">3n a square, 2n a cube</button>
     <button type="button" data-q="How many positive divisors does $6!$ have?">Divisors of 6!</button>
@@ -208,7 +214,7 @@ window.addEventListener("DOMContentLoaded", function () {
     var turn = document.createElement("div");
     turn.className = "turn";
     turn.innerHTML = '<div class="turn-label">// You</div><div class="turn-q"></div>' +
-                     '<div class="turn-label" style="margin-top:14px">// Model</div><div class="turn-a streaming" aria-busy="true"></div>' +
+                     '<div class="turn-label" style="margin-top:14px">// Akontabu</div><div class="turn-a streaming" aria-busy="true"></div>' +
                      '<div class="turn-foot" role="status"></div>';
     render(turn.querySelector(".turn-q"), question);
     thread.appendChild(turn);
