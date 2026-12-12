@@ -164,6 +164,7 @@ So the next step is a stronger base, pretrained with math in the mix, before any
 <li><strong>A miscalibrated check.</strong> My converter’s greedy-text test failed, with 11 of 20 openings agreeing where 16 were needed. A log-prob test passed at 0.034 nats per token.</li>
 </ul>
 <p><strong>Its verdict:</strong> the pipeline works. MATH-500 avg@8, the share of 8 sampled answers that are right, gained 19.65 points by update 50, against a pass line of 11.5.</p>
+<p><strong>What came after:</strong> the model from this stage now answers the public’s questions in <a href="/demo/">a demo</a> served from the Stage 1 laptop (<a href="/blog/16-public-demo/">Part 16</a>).</p>
 </section><section class="sec"><div class="kicker">// § 03</div><h2 id="the-top-failures">The top failures<a aria-hidden="true" class="anchor" href="#the-top-failures">#</a></h2>
 <p>I chose these twelve failures because each could have sunk a run or a result. <a href="/guide/troubleshooting/">Troubleshooting</a> has the full list, every one as symptom, cause and fix.</p>
 <div class="table-wrap"><table>

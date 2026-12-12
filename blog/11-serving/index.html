@@ -231,7 +231,7 @@ document.documentElement.setAttribute('data-theme',t)})();
 <li><strong>CUDA graphs with expert padding,</strong> measured with <code>serve_bench.sh</code> at batch 1 and at 512, on my MoE at expert parallelism 8.</li>
 <li><strong>A profile of one decode step</strong> at batch 1, to split the 68.3 ms into launches, scheduling and kernels.</li>
 <li><strong>The 4-bit model through the normal path:</strong> fold the 4-bit rounding into ordinary bf16 weights, save a plain checkpoint, and run the math evaluation.</li>
-<li><strong>My model in vLLM or SGLang,</strong> two open-source inference engines. Either needs a model class with my router (<a href="/blog/10-rl-system/">Part 10</a>).</li>
+<li><strong>My model in vLLM or SGLang,</strong> two open-source inference engines. Either needs a model class with my router (<a href="/blog/10-rl-system/">Part 10</a>). The control run’s model needed no new class, and vLLM now serves it from a 6 GB laptop GPU (<a href="/blog/16-public-demo/">Part 16</a>).</li>
 </ol>
 </section><section class="sec run"><div class="kicker">// § 11</div><h2 id="run-it-yourself">Run it yourself<a aria-hidden="true" class="anchor" href="#run-it-yourself">#</a></h2>
 <ul>
