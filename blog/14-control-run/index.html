@@ -158,7 +158,8 @@ Both match PocketRL’s Dense arm at the same point, as read off their plots. So
 </tr>
 </tbody>
 </table></div>
-<p>Besides the loss and its KL penalty, two settings differ from their Dense run. They are a learning-rate warm-up over the first 5 updates and a 3,584-token sequence cap in place of their 4,096-token context.  The cap still gives 99% of the training prompts their full 3,000 answer tokens.</p>
+<p>Besides the loss and its KL penalty, four settings differ from their Dense run. The first two are a learning-rate warm-up over the first 5 updates and a 3,584-token sequence cap in place of their 4,096-token context.  The cap still gives 99% of the training prompts their full 3,000 answer tokens.</p>
+<p>The other two are in their code, and their paper mentions neither. I use a weight decay of 0.1, where theirs is 0. I also train every weight, where they freeze the embeddings and the output head.</p>
 <h3 id="gspo-in-two-equations">GSPO in two equations<a aria-hidden="true" class="anchor" href="#gspo-in-two-equations">#</a></h3>
 <p>GSPO [<a class="cite" href="#ref-6">6</a>] samples a group of <span class="math-inline">\(G\)</span> answers per problem. It gives each answer an <strong>advantage</strong>, a measure of how much better it did than its group.</p>
 <div class="math-display">\[A_j = \frac{r_j - \bar r}{\sigma_r + \delta} \tag{5}\]</div>

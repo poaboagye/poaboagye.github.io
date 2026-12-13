@@ -115,13 +115,16 @@ Megatron runs after the last update, and two saves.</p>
 </tr>
 </tbody>
 </table></div>
-<p>Three settings still differ from PocketRL’s Dense run:</p>
+<p>Five settings still differ from PocketRL’s Dense run:</p>
 <ul>
 <li><strong>The loss.</strong> I use GSPO with its KL term, and they use Dr. GRPO without one. Dr. GRPO is a variant of GRPO, the
 group-based method that GSPO also builds on.</li>
 <li><strong>A warm-up.</strong> My learning rate rises gradually over the first 5 updates.</li>
 <li><strong>The sequence cap.</strong> I cap prompt plus answer at 3,584 tokens, against their 4,096.</li>
+<li><strong>Weight decay.</strong> Mine is 0.1, and theirs is 0.</li>
+<li><strong>The trained weights.</strong> I train every weight, and they freeze the embeddings and the output head.</li>
 </ul>
+<p>The last two are in PocketRL’s code, and their paper mentions neither.</p>
 <p>Adam’s β2, the decay rate of its running average of squared gradients, is 0.95 in both runs.</p>
 </section><section class="sec"><div class="kicker">// § 04</div><h2 id="the-decision-rule-fixed-before-any-data">The decision rule, fixed before any data<a aria-hidden="true" class="anchor" href="#the-decision-rule-fixed-before-any-data">#</a></h2>
 <p>The measure is the gain in MATH-500 avg@8 at update 50, over my own reading of the base model. MATH-500 is a test set
