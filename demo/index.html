@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Meet Akontabu, my math reasoning model · Prince Osei Aboagye</title>
-<meta name="description" content="Ask Akontabu, my math reasoning model (Qwen2.5-Math-1.5B after 100 GSPO updates), a math problem. It runs on my own GPU.">
+<meta name="description" content="Ask Akontabu, my math reasoning model (Qwen2.5-Math-1.5B after 400 GSPO updates), a math problem. It runs on my own GPU.">
 <meta name="author" content="Prince Osei Aboagye">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Meet Akontabu, my math reasoning model">
-<meta property="og:description" content="Ask Akontabu, my math reasoning model (Qwen2.5-Math-1.5B after 100 GSPO updates), a math problem. It runs on my own GPU.">
+<meta property="og:description" content="Ask Akontabu, my math reasoning model (Qwen2.5-Math-1.5B after 400 GSPO updates), a math problem. It runs on my own GPU.">
 <meta property="og:url" content="https://poaboagye.github.io/demo/">
 <meta name="twitter:card" content="summary">
 <link rel="alternate" type="application/rss+xml" title="Prince Osei Aboagye" href="/feed.xml">
@@ -100,9 +100,9 @@ document.documentElement.setAttribute('data-theme',t)})();
   <div class="demo-head">
     <div class="kicker">// Meet Akontabu, my math reasoning model</div>
     <h1 class="demo-title">Ask it a math problem</h1>
-    <p class="demo-sub">Akontabu (Twi for mathematics) is Qwen2.5-Math-1.5B after the 100 GSPO updates of
-      <a href="/blog/14-control-run/">Part 14</a>, running on my own GPU. It shows its working and boxes the final
-      answer.</p>
+    <p class="demo-sub">Akontabu (Twi for mathematics) is Qwen2.5-Math-1.5B after 400 GSPO updates, from the control
+      run of <a href="/blog/14-control-run/">Part 14</a>, running on my own GPU. It shows its working and boxes the
+      final answer. The model is free to <a href="https://huggingface.co/paboagye/mini-deepseek-v4-control-qwen2.5-math-1.5b" target="_blank" rel="noopener">download from Hugging Face</a>.</p>
     <p class="demo-status" data-state="checking" role="status"><span class="dot"></span><span class="status-text">Checking whether the model is online…</span></p>
   </div>
   <div class="thread"></div>
@@ -122,8 +122,8 @@ document.documentElement.setAttribute('data-theme',t)})();
     <button type="button" data-q="How many positive divisors does $6!$ have?">Divisors of 6!</button>
     <button type="button" data-q="If $x + \frac{1}{x} = 5$, what is $x^2 + \frac{1}{x^2}$?">x + 1/x = 5</button>
   </div>
-  <p class="demo-note">It is a 1.5B model trained only on math, for 100 updates, and it gets about half of the
-    MATH-500 competition problems right, so check its work. Each question is answered on its own, without memory of
+  <p class="demo-note">It is a 1.5B model trained only on math, for 400 updates, and it gets about two in three of
+    the MATH-500 competition problems right, so check its work. Each question is answered on its own, without memory of
     earlier ones. When it writes Python, the “output” that follows is the model’s own response: nothing runs the code.
     Your question goes to my laptop to be answered and is not stored.</p>
 </section>
