@@ -212,7 +212,7 @@ since the absolute level depends on the model and settings.</p>
 </tbody>
 </table></div>
 <p>For scale, in my main run on 8×H100, the pretraining gradient norm fell from 4.76 to 0.10–0.26, with no NaN or
-skipped step. The MoE arms of the run’s balancing study peaked at 58.8 GiB allocated.
+skipped step. The balancing study’s MoE runs peaked at 58.8 GiB allocated.
 Megatron’s own spike detector, <code>--check-for-spiky-loss</code>, flags a loss above 10× the maximum of the first 100 steps
 and re-runs that step once.</p>
 <h3 id="gspo">GSPO<a aria-hidden="true" class="anchor" href="#gspo">#</a></h3>

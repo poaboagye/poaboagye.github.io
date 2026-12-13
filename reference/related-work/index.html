@@ -101,7 +101,7 @@ They reached bitwise sampler–learner parity.
 covers my two laptop bugs, a kernel difference and intermediate rounding. Both bugs were inside the learner, so the mapping
 is my interpretation.</li>
 <li><strong>Drift.</strong> My drift-by-staleness readings compare with the shape of their Figure 3.</li>
-<li><strong>Caveat.</strong> Figure 6 is one run per arm, launched a month apart.</li>
+<li><strong>Caveat.</strong> Figure 6 is one run per setup, launched a month apart.</li>
 </ul>
 </li>
 <li><strong>Sha (Zoey) Li, Off-Policy Corrections in LLM RL Training</strong> (blog, 2026-03-01).
@@ -207,12 +207,12 @@ are Llama 3.1 outputs.</li>
 (27 Nov 2026). The paper is <a href="https://arxiv.org/abs/2611.37942" rel="noopener" target="_blank">arXiv 2611.37942</a>, with code at
 <a href="https://github.com/dualverse-ai/pocketrl" rel="noopener" target="_blank">github.com/dualverse-ai/pocketrl</a>.
 <ul>
-<li><strong>The match.</strong> My control run matched its Dense arm on Qwen2.5-Math-1.5B at update 100 of Dense’s 700 (MATH-500 avg@8 53.95%
-against about 53.5%).</li>
+<li><strong>The match.</strong> My control run matched its Dense setup on Qwen2.5-Math-1.5B, with MATH-500 avg@8 of 53.95% against their
+published 53.40% at update 100. It stayed level at update 400 of Dense’s 700, with 62.82% against 61.56%.</li>
 <li><strong>Its metric.</strong> “We report avg@8, the fraction of correct answers across eight sampled answers per question at temperature 1,
 on six mathematics test sets”.</li>
 <li><strong>Caveats.</strong> It covers one model family and math only, and LoRA at its best rate matched PocketRL’s ActGRA method (68.8% vs 68.8%). Its
-claim that “Dense performs worse than ActGRA” compares a Dense arm run at one learning rate with a swept ActGRA. The paper’s
+claim that “Dense performs worse than ActGRA” compares Dense, run at one learning rate, with a swept ActGRA. The paper’s
 explanation for it is a stated hypothesis.</li>
 </ul>
 </li>

@@ -191,7 +191,7 @@ recomputation. The <span class="math-inline">\(6P_{\text{active}}\)</span> count
 </tbody>
 </table></div>
 <p><strong>Seen:</strong> the main pretraining run reached 194.7 TFLOP/s per GPU, an MFU of 19.7% by Megatron’s count and 17.7% by <span class="math-inline">\(6P_{\text{active}}\)</span>.
-The forced-even arm, perfectly balanced, spent 30.8% of its step in communication, above the 10% target. Its 3.04 s
+The forced-even run, perfectly balanced, spent 30.8% of its step in communication, above the 10% target. Its 3.04 s
 of all-to-all per step gives 3.96 ms per exchange only under an assumed 768 exchanges. The main run’s profile counted 1,152 per step.</p>
 <p>That profile, at steps 50–52, put GEMMs at 21.8% of the step, memory-bound kernels at 24.6% and communication at 45.3%.
 The <a href="/reference/performance/">performance page</a> has the full numbers.</p>
@@ -234,7 +234,7 @@ experts.</li>
 <tr>
 <td>Starved experts</td>
 <td>Experts under 1% of an even share</td>
-<td>Used here to read a collapse. The collapsed arms had 51–55 of 64</td>
+<td>Used here to read a collapse. The collapsed runs had 51–55 of 64</td>
 </tr>
 <tr>
 <td>Rogue experts</td>
@@ -253,7 +253,7 @@ experts.</li>
 </tr>
 <tr>
 <td>Load-balance throughput</td>
-<td>TFLOP/s against the forced-even arm</td>
+<td>TFLOP/s against the forced-even run</td>
 <td>The gap is the slowdown from imbalance</td>
 </tr>
 </tbody>
@@ -325,7 +325,7 @@ anything above 1.5 healthy. Seen: 1.349 → 1.377 through RL.</li>
 <td>Peak allocated memory</td>
 <td><code>max_memory_allocated()</code></td>
 <td>Below 70 GB</td>
-<td>58.8 GiB in the MoE study arms</td>
+<td>58.8 GiB in the MoE study runs</td>
 </tr>
 <tr>
 <td>Peak reserved memory</td>

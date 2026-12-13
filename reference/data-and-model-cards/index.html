@@ -517,7 +517,7 @@ sampled answers. Its <strong>avg@8</strong> is the share of all those sampled an
 </tr>
 <tr>
 <td>Intended use</td>
-<td>Research, as the difficulty-filtering arm, one of the two GSPO setups compared</td>
+<td>Research, as the difficulty-filtering run, one of the two GSPO setups compared</td>
 </tr>
 <tr>
 <td>Limitations</td>
@@ -525,7 +525,7 @@ sampled answers. Its <strong>avg@8</strong> is the share of all those sampled an
 </tr>
 </tbody>
 </table></div>
-<h3 id="control-run-qwen25-math-15b-after-my-gspo-updates-50-and-100">Control run: Qwen2.5-Math-1.5B after my GSPO (updates 50 and 100)<a aria-hidden="true" class="anchor" href="#control-run-qwen25-math-15b-after-my-gspo-updates-50-and-100">#</a></h3>
+<h3 id="control-run-qwen25-math-15b-after-my-gspo-updates-50-100-and-400">Control run: Qwen2.5-Math-1.5B after my GSPO (updates 50, 100 and 400)<a aria-hidden="true" class="anchor" href="#control-run-qwen25-math-15b-after-my-gspo-updates-50-100-and-400">#</a></h3>
 <div class="table-wrap"><table>
 <thead>
 <tr>
@@ -540,7 +540,7 @@ sampled answers. Its <strong>avg@8</strong> is the share of all those sampled an
 </tr>
 <tr>
 <td>Training</td>
-<td>My Megatron GSPO kept its own learning rate (1e-6), KL weight (0.01) and clipping. It took PocketRL’s batch shape, 16 prompts × 8 answers with one update per step. It used PocketRL’s 8,552 problems minus my 2% dev split, their prompt and a boxed-answer reward that grades the last answer inside <code>\boxed{}</code>. Training scored 0 for any answer unfinished after 3,000 new tokens, within a 3,584-token sequence cap</td>
+<td>My Megatron GSPO kept its own learning rate (1e-6), KL weight (0.01) and clipping. It took PocketRL’s batch shape, 16 prompts × 8 answers with one update per step. It used PocketRL’s 8,552 problems minus my 2% dev split, their prompt and a boxed-answer reward that grades the last answer inside <code>\boxed{}</code>. Training scored 0 for any answer unfinished after 3,000 new tokens, within a 3,584-token sequence cap. Updates 101 to 400 resumed from update 100 with the same settings and the next 4,800 problems. The optimizer state started fresh, so the 5-update warm-up repeated</td>
 </tr>
 <tr>
 <td>Evaluation, update 50</td>
@@ -551,20 +551,24 @@ sampled answers. Its <strong>avg@8</strong> is the share of all those sampled an
 <td>MATH-500 avg@8 53.95% (+32.17 points), greedy 68.8%, pass@8 84.0%. PocketRL’s six-set mean 23.21% (base 9.67%)</td>
 </tr>
 <tr>
+<td>Evaluation, update 400</td>
+<td>MATH-500 avg@8 62.82% (+8.88 points over update 100), greedy 68.4%, pass@8 87.6%. Six-set mean 27.16%. Served through vLLM, its log-probabilities differ from the trained model’s by 0.0045 nats per token on average</td>
+</tr>
+<tr>
 <td>Files</td>
-<td>Megatron’s single-file torch format. The update-50 file is 3.09 GB. SHA-256 78b2a203… (update 50) and b7ac66c3… (update 100). Optimizer states not kept</td>
+<td>Megatron’s single-file torch format. The update-50 file is 3.09 GB. SHA-256 78b2a203… (update 50), b7ac66c3… (update 100) and 47cadf04… (update 400). Update 400 is also in Hugging Face format (model.safetensors, 4ee48b69…). Optimizer states not published</td>
 </tr>
 <tr>
 <td>Download</td>
-<td><a href="https://huggingface.co/paboagye/mini-deepseek-v4-control-qwen2.5-math-1.5b" rel="noopener" target="_blank">huggingface.co/paboagye/mini-deepseek-v4-control-qwen2.5-math-1.5b</a>, Apache-2.0, both checkpoints with this card’s SHA-256 values</td>
+<td><a href="https://huggingface.co/paboagye/mini-deepseek-v4-control-qwen2.5-math-1.5b" rel="noopener" target="_blank">huggingface.co/paboagye/mini-deepseek-v4-control-qwen2.5-math-1.5b</a>, Apache-2.0, all three checkpoints with this card’s SHA-256 values. The demo serves update 400</td>
 </tr>
 <tr>
 <td>Intended use</td>
-<td>A check of my RL pipeline against PocketRL’s Dense arm, their run of this model with full Adam and fp32 (32-bit) master weights. It is not meant as a new math model</td>
+<td>A check of my RL pipeline against PocketRL’s Dense setup, their run of this model with full Adam and fp32 (32-bit) master weights. It is not meant as a new math model</td>
 </tr>
 <tr>
 <td>Limitations</td>
-<td>One seed and 100 updates, math only. On MATH-500, greedy accuracy carries about ±2 points of run-to-run noise</td>
+<td>One seed and 400 updates, with a restart at update 100, math only. On MATH-500, greedy accuracy carries about ±2 points of run-to-run noise</td>
 </tr>
 </tbody>
 </table></div>

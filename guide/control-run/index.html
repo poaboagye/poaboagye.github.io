@@ -63,7 +63,7 @@ pushes the model toward the answers that beat their group’s average. It measur
 with one ratio per whole answer, and clips that ratio.</p>
 <p>A KL penalty keeps the model close to its starting point, and gradient clipping scales the gradient down when its norm
 exceeds a limit. A grader is the code that marks each answer right or wrong.</p>
-<p>PocketRL’s Dense arm is the yardstick. An arm is one training setup in a study. Dense uses full Adam, the same
+<p>PocketRL’s Dense setup is the yardstick. Dense uses full Adam, the same
 optimizer as my pipeline.  My weights after updates 50 and 100 are on Hugging Face, at <a href="https://huggingface.co/paboagye/mini-deepseek-v4-control-qwen2.5-math-1.5b" rel="noopener" target="_blank">huggingface.co/paboagye/mini-deepseek-v4-control-qwen2.5-math-1.5b</a>.</p>
 <p>The run has ten stages, numbered C1 to C10 in the steps below:</p>
 <ol>
@@ -129,12 +129,13 @@ group-based method that GSPO also builds on.</li>
 </section><section class="sec"><div class="kicker">// § 04</div><h2 id="the-decision-rule-fixed-before-any-data">The decision rule, fixed before any data<a aria-hidden="true" class="anchor" href="#the-decision-rule-fixed-before-any-data">#</a></h2>
 <p>The measure is the gain in MATH-500 avg@8 at update 50, over my own reading of the base model. MATH-500 is a test set
 of 500 problems drawn from MATH. The score avg@8 is the share of right answers among 8 samples per problem
-(<a href="/guide/evaluation/">evaluation</a>). PocketRL’s Dense arm gained about 23 points by update 50 and about 31 by update 100,
+(<a href="/guide/evaluation/">evaluation</a>). PocketRL’s Dense setup gained about 23 points by update 50 and about 31 by update 100,
 read off their plots.</p>
+<p>Their published means, which I found later, give 22.69 and 31.52.</p>
 <div class="math-display">\[\Delta \ge \tfrac{1}{2}\,\Delta_{\text{Dense}} \;\Rightarrow\; \text{works},
 \qquad
 \Delta \le \tfrac{1}{4}\,\Delta_{\text{Dense}} \;\Rightarrow\; \text{loses something} \tag{1}\]</div>
-<p>Here <span class="math-inline">\(\Delta\)</span> is my gain in avg@8 points over my base reading, and <span class="math-inline">\(\Delta_{\text{Dense}}\)</span> is the Dense arm’s gain at
+<p>Here <span class="math-inline">\(\Delta\)</span> is my gain in avg@8 points over my base reading, and <span class="math-inline">\(\Delta_{\text{Dense}}\)</span> is Dense’s gain at
 the same update.</p>
 <p>In words: half the published gain or more means the pipeline works, and a quarter or less means it loses something.</p>
 <p>A gain in between means running on to update 100. At update 50, passing takes a gain of at least 11.5 points, and a
@@ -271,6 +272,30 @@ problems of the training kind held out from training:</p>
 <p>Copy the runs folder, the conversion record, the parity reports, the data manifest and the final weights to durable
 storage. Check the copy file by file, by checksum, before you shut the machine down.
 <a href="/guide/checkpoints/">The checkpoints guide</a> shows how.</p>
+<h3 id="c11-continue-to-update-400-optional">C11. Continue to update 400 (optional)<a aria-hidden="true" class="anchor" href="#c11-continue-to-update-400-optional">#</a></h3>
+<p>I continued the same run from update 100 to 400 (<a href="/blog/14-control-run/">Part 14</a>).
+The script <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/control_continue.sh" rel="noopener" target="_blank">code/scripts/control_continue.sh</a> does it on the machine of steps C1–C5:</p>
+<pre class="code" data-lang="bash"><code><span class="nb">cd</span><span class="w"> </span>/workspace/mini-deepseek-v4-public
+<span class="nb">source</span><span class="w"> </span>/workspace/env.sh
+<span class="nb">export</span><span class="w"> </span><span class="nv">WANDB_MODE</span><span class="o">=</span>offline
+hf<span class="w"> </span>download<span class="w"> </span>paboagye/mini-deepseek-v4-control-qwen2.5-math-1.5b<span class="w"> </span>--include<span class="w"> </span><span class="s2">"iter_0000100/*"</span><span class="w"> </span>--local-dir<span class="w"> </span>/workspace/hf_update100
+<span class="nv">FROM</span><span class="o">=</span>/workspace/hf_update100/iter_0000100<span class="w"> </span><span class="nv">STATE</span><span class="o">=</span>code/rl/control_state_update100.json<span class="w"> </span><span class="nv">TO_UPDATE</span><span class="o">=</span><span class="m">400</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span><span class="nv">SHA256</span><span class="o">=</span>b7ac66c3cf2b78dcb96c741f9cca8d84fcc1f33dfcc93f24ee89e4cccd62210e<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>bash<span class="w"> </span>code/scripts/control_continue.sh<span class="w"> </span>&gt;<span class="w"> </span>/workspace/runs/control_continue.log<span class="w"> </span><span class="m">2</span>&gt;<span class="p">&amp;</span><span class="m">1</span>
+</code></pre>
+<p>The script resumes at update 100 with the base model as the KL reference, and the data picks up at problem 1,600.
+The published checkpoint has no optimizer state, so Adam starts fresh and the 5-update warm-up repeats.</p>
+<p>It first scores the update-100 weights on MATH-500 again, as a check of the new machine. Its avg@8 should land within
+about 2 points of my 53.95%.  If you ran step C8 yourself, compare the two problem by problem:</p>
+<pre class="code" data-lang="bash"><code>python3<span class="w"> </span>code/scripts/analyze_control.py<span class="w"> </span><span class="nb">eval</span><span class="w"> </span>/workspace/runs/control_gspo/eval_results.jsonl<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>/workspace/runs/check_update100/eval_results.jsonl<span class="w"> </span>--before-eval<span class="w"> </span><span class="m">2</span><span class="w">      </span><span class="c1"># block 2 is update 100</span>
+</code></pre>
+<p>My new machine gave +0.62 points (SE 0.88), inside the noise.</p>
+<ul>
+<li><strong>Timing:</strong> updates 101 to 400 took 19,656 s (5.5 h) on one H100, including an evaluation and a save every 50 updates. The whole session, with setup and the checks, took about 6.9 h.</li>
+<li><strong>Stop rule:</strong> a watchdog stops training if an update averages fewer than 6 distinct texts per group of 8.</li>
+<li><strong>Expect:</strong> MATH-500 avg@8 near 62.82% at update 400 and greedy near 68–70%.</li>
+</ul>
 </section><section class="sec"><div class="kicker">// § 06</div><h2 id="what-to-expect">What to expect<a aria-hidden="true" class="anchor" href="#what-to-expect">#</a></h2>
 <p><strong>Setup to conversion:</strong> all 26 launch configurations passed setup’s flag check, which runs each launch’s flags
 through Megatron’s own argument checks. The data built in 4 s, with every SHA-256 checksum matched. The conversion
@@ -366,6 +391,7 @@ No grading hit its time limit, and one gradient spike, at update 36, was caught 
 <th>Base</th>
 <th>Update 50</th>
 <th>Update 100</th>
+<th>Update 400</th>
 </tr>
 </thead>
 <tbody>
@@ -374,18 +400,21 @@ No grading hit its time limit, and one gradient spike, at update 36, was caught 
 <td>21.77%</td>
 <td>41.42%</td>
 <td>53.95%</td>
+<td>62.82%</td>
 </tr>
 <tr>
 <td>Gain over base (paired)</td>
 <td>—</td>
 <td>+19.65 (SE 1.13, t 17.3)</td>
 <td>+32.17 (SE 1.41, t 22.9)</td>
+<td>+41.05 (SE 1.44, t 28.6)</td>
 </tr>
 <tr>
-<td>PocketRL Dense, read off its plot</td>
-<td>~22%</td>
-<td>~45%</td>
-<td>~53.5%</td>
+<td>PocketRL Dense, published means</td>
+<td>21.88%</td>
+<td>44.57%</td>
+<td>53.40%</td>
+<td>61.56%</td>
 </tr>
 </tbody>
 </table></div>
@@ -393,7 +422,7 @@ No grading hit its time limit, and one gradient spike, at update 36, was caught 
 is the gain divided by its SE.</p>
 <p>The gain at update 50 cleared the 11.5-point bar. So the pipeline works, and my weak base model explains my own small
 RL gain.
-By update 100 the gain was level with Dense’s.</p>
+By update 100 the gain was level with Dense’s, and after step C11 it was still level at update 400.</p>
 <p><strong>C9b, all six sets, avg@8:</strong></p>
 <div class="table-wrap"><table>
 <thead>
@@ -451,7 +480,8 @@ By update 100 the gain was level with Dense’s.</p>
 </table></div>
 <p>A p-value is the chance of a change at least this large, in either direction, if RL had changed nothing. The AIME
 sets have 30 problems each, so their gains are not significant.</p>
-<p>PocketRL’s Dense arm reads about 23% for the six-set mean at update 100, so my run is level there too.</p>
+<p>PocketRL’s Dense setup has a published six-set mean of 23.07% at update 100, so my run is level there too. At update 400
+mine is 27.16%, against their 27.82%.</p>
 <p><strong>The saved weights:</strong> evaluated on their own, they agreed with the run’s in-memory evaluation as closely as two
 evaluations of the same weights did. The counts were 9 changed answers against 5.</p>
 </section><section class="sec"><div class="kicker">// § 07</div><h2 id="check-that-it-worked">Check that it worked<a aria-hidden="true" class="anchor" href="#check-that-it-worked">#</a></h2>

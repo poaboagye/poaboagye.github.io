@@ -93,7 +93,7 @@ this guide.</p>
 <tr>
 <td>A laptop RTX 3060 (6 GB)</td>
 <td>GSPO on MiniMind’s 64M dense model, 300 steps</td>
-<td>about 75 min for Run 3b, and about 5 h for the four runs of arms A and B</td>
+<td>about 75 min for Run 3b, and about 5 h for the four runs of setups A and B</td>
 </tr>
 <tr>
 <td>One H100</td>
@@ -103,7 +103,7 @@ this guide.</p>
 <tr>
 <td>8×H100</td>
 <td>GSPO on the full model, 512 answers per step</td>
-<td>85 minutes of training per arm</td>
+<td>85 minutes of training per run</td>
 </tr>
 </tbody>
 </table></div>
@@ -113,9 +113,9 @@ scored, runs out of memory.</p>
 </section><section class="sec"><div class="kicker">// § 03</div><h2 id="phase-0-on-the-laptop">Phase 0 on the laptop<a aria-hidden="true" class="anchor" href="#phase-0-on-the-laptop">#</a></h2>
 <p>The laptop experiments found the numerical bugs that shaped everything after them. Run 3b repeats Run 3, an earlier
 laptop run, with seed 1 and every fix. Step 3 then runs on-policy GSPO, which samples every answer from the model
-being trained, in two arms that differ in learning rate. From <code>code/</code>, after <a href="/guide/setup/">the laptop setup</a>, run:</p>
+being trained, in two setups that differ in learning rate. From <code>code/</code>, after <a href="/guide/setup/">the laptop setup</a>, run:</p>
 <pre class="code" data-lang="bash"><code>bash<span class="w"> </span>scripts/run3b.sh<span class="w">                 </span><span class="c1"># Run 3b: GSPO on MiniMind's 64M dense SFT model, 300 steps, about 75 min</span>
-bash<span class="w"> </span>scripts/step3.sh<span class="w"> </span>ab<span class="w">              </span><span class="c1"># on-policy GSPO: arm A (1e-7, seeds 0 1 2) and arm B (3e-7); about 5 h</span>
+bash<span class="w"> </span>scripts/step3.sh<span class="w"> </span>ab<span class="w">              </span><span class="c1"># on-policy GSPO: setup A (1e-7, seeds 0 1 2) and setup B (3e-7); about 5 h</span>
 </code></pre>
 <p><strong>What the public repository lacks.</strong> Both scripts check their runs against my saved Phase 0 logs, which the public
 repository does not include. The script <code>run3b.sh</code> first runs 10 steps and compares them with my Run 2 log, from the

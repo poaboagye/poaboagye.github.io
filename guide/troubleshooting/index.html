@@ -218,7 +218,7 @@ machines, also changes what is slow.</p>
 </tr>
 <tr>
 <td>A claim rule used a chance of 1/20</td>
-<td>The arms, the variants under comparison, shared each seed’s initialization and data order. So the runs were paired, and the chance that all 3 pairs favour the predicted arm by luck is 1/8</td>
+<td>The setups under comparison shared each seed’s initialization and data order. So the runs were paired, and the chance that all 3 pairs favour the predicted setup by luck is 1/8</td>
 <td>The result was reported as descriptive, with no claim</td>
 <td>Laptop</td>
 </tr>
@@ -303,7 +303,7 @@ machines, also changes what is slow.</p>
 <tr>
 <td>An analysis crash looks like “condition not met”, and one failed run ends a whole batch</td>
 <td>Both used exit code 1, and there was no stop rule per run</td>
-<td>Exit code 3 for “not met”, and a failed run stops only its own arm</td>
+<td>Exit code 3 for “not met”, and a failed run stops only its own setup</td>
 <td>Laptop</td>
 </tr>
 <tr>
@@ -481,9 +481,9 @@ machines, also changes what is slow.</p>
 <td>Laptop</td>
 </tr>
 <tr>
-<td>Each 40-step study arm would write ~110 GB and start from the previous arm’s weights</td>
-<td>Megatron saves a checkpoint at the exit interval, and the arms shared <code>--save</code> and <code>--load</code></td>
-<td>Weights-only saves, each arm in its own folder</td>
+<td>Each 40-step study run would write ~110 GB and start from the previous run’s weights</td>
+<td>Megatron saves a checkpoint at the exit interval, and the runs shared <code>--save</code> and <code>--load</code></td>
+<td>Weights-only saves, each run in its own folder</td>
 <td>Laptop</td>
 </tr>
 <tr>
@@ -493,9 +493,9 @@ machines, also changes what is slow.</p>
 <td>Laptop</td>
 </tr>
 <tr>
-<td>Removing <code>--save</code> from the study arms, an earlier fix, would have lost MaxVio</td>
+<td>Removing <code>--save</code> from the study runs, an earlier fix, would have lost MaxVio</td>
 <td>Megatron writes the expert counts only under <code>--save</code>. MaxVio, computed from those counts, is the busiest expert’s load divided by the mean load, minus 1</td>
-<td>A separate save array for the study arms</td>
+<td>A separate save array for the study runs</td>
 <td>Laptop</td>
 </tr>
 <tr>
@@ -685,9 +685,9 @@ machines, also changes what is slow.</p>
 <td>Rehearsal</td>
 </tr>
 <tr>
-<td>The 40-step arms write no expert counts</td>
+<td>The 40-step runs write no expert counts</td>
 <td>Counts are written only at multiples of the interval, which was 100</td>
-<td>Every 10 steps for the arms</td>
+<td>Every 10 steps for the study runs</td>
 <td>Rehearsal</td>
 </tr>
 <tr>
@@ -697,7 +697,7 @@ machines, also changes what is slow.</p>
 <td>Rehearsal</td>
 </tr>
 <tr>
-<td>The overlap arm, which overlaps expert communication with computation, stops after 29 s, though the flag check passed</td>
+<td>The overlap run, which overlaps expert communication with computation, stops after 29 s, though the flag check passed</td>
 <td>Its check lives in the <code>TransformerConfig</code>, which the flag check did not build</td>
 <td>The flag check now builds the config</td>
 <td>Rehearsal</td>
@@ -913,7 +913,7 @@ machines, also changes what is slow.</p>
 <td>Main run</td>
 </tr>
 <tr>
-<td>The overlap arm runs out of memory at step 1 (78.8 of 79.2 GiB)</td>
+<td>Out of memory at step 1 in the overlap run (78.8 of 79.2 GiB)</td>
 <td>Overlap needs selective recomputation, which stores more activations, about 19 GB or more here</td>
 <td>Full recomputation, without overlap</td>
 <td>Main run</td>

@@ -268,7 +268,7 @@ validate_args and TransformerConfig OK (24 configs built)”.</p>
 <tr>
 <td>1</td>
 <td>every pretraining script runs</td>
-<td><code>EXTRA_ARGS="$DENSE_EXTRA" run r_dense bash $M/dense_baseline.sh</code>, then the MoE (mixture-of-experts) arms, the short runs of the router study in <a href="/guide/pretraining/">the pretraining guide</a></td>
+<td><code>EXTRA_ARGS="$DENSE_EXTRA" run r_dense bash $M/dense_baseline.sh</code>, then the MoE (mixture-of-experts) runs of the router study in <a href="/guide/pretraining/">the pretraining guide</a></td>
 <td>each starts, trains, and stops at its exit interval</td>
 </tr>
 <tr>
@@ -279,9 +279,9 @@ validate_args and TransformerConfig OK (24 configs built)”.</p>
 </tr>
 <tr>
 <td>14</td>
-<td>the time-limit safety net, and arms that save weights only</td>
+<td>the time-limit safety net, and runs that save weights only</td>
 <td><code>EXIT_MINS=2</code> on a pretraining run</td>
-<td>it saves and exits, and an arm’s folder holds <code>tokens_per_expert/</code> and a small checkpoint</td>
+<td>it saves and exits, and a run’s folder holds <code>tokens_per_expert/</code> and a small checkpoint</td>
 </tr>
 <tr>
 <td>10</td>

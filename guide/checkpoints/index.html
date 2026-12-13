@@ -86,7 +86,7 @@ pipeline on a public base model. The checksum checks run anywhere.</p>
 <td>89.46 GiB per save</td>
 </tr>
 <tr>
-<td>Router-study arms</td>
+<td>Router-study runs</td>
 <td>weights only, at the exit</td>
 <td>once</td>
 <td>about 14 GB</td>
@@ -115,7 +115,7 @@ pipeline on a public base model. The checksum checks run anywhere.</p>
 updates. Adam, the optimizer, keeps two running averages per weight, of the gradient and of its square. The expert
 counts record how many tokens each expert received.</p>
 <p>My model is a mixture of experts (MoE), in which each token passes through a few of many expert networks. The
-router-study arms were short runs that compared routers, the layers that pick each token’s experts. SFT is supervised
+router study’s short runs compared routers, the layers that pick each token’s experts. SFT is supervised
 fine-tuning, and GSPO (Group Sequence Policy Optimization) is the RL method I used.</p>
 <h3 id="sizes-before-you-run-out-of-disk">Sizes, before you run out of disk<a aria-hidden="true" class="anchor" href="#sizes-before-you-run-out-of-disk">#</a></h3>
 <div class="math-display">\[S_{\text{full}} \approx (2 + 12)\,P,
@@ -283,9 +283,9 @@ It differed on 0 of 200 problems.</p>
 <td><code>--exit-on-missing-checkpoint</code> on every load</td>
 </tr>
 <tr>
-<td>each 40-step study arm would write ~110 GB and the next arm would start from its weights (found in the code, before any run)</td>
-<td>Megatron also saves at the exit interval, and the arms shared <code>--load</code></td>
-<td>weights-only saves in each arm’s own folder</td>
+<td>each 40-step study run would write ~110 GB and the next run would start from its weights (found in the code, before any run)</td>
+<td>Megatron also saves at the exit interval, and the runs shared <code>--load</code></td>
+<td>weights-only saves in each run’s own folder</td>
 </tr>
 <tr>
 <td>a calibration run, one GSPO step to choose the learning rate, would write a full checkpoint at its exit (found in the code)</td>

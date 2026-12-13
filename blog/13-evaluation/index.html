@@ -222,7 +222,7 @@ The <a href="/reference/statistics-primer/">statistics primer</a> collects these
 <li><strong>More samples shrink the noise.</strong> For one problem, <span class="math-inline">\(c_x / n\)</span> has variance <span class="math-inline">\(p_x (1 - p_x) / n\)</span>. Going from 4 samples to 8 multiplies its standard deviation by <span class="math-inline">\(1/\sqrt{2}\)</span>, a cut of about 30%.</li>
 <li><strong>Greedy moves for reasons unrelated to the model,</strong> as the next section shows.</li>
 </ol>
-<p>Even pass@8 from 8 samples is noisy between passes. On the 8×H100 run’s subset, a second RL arm, GSPO-B, looked ahead of GSPO-A on greedy and behind it on pass@8. A whole-set pass with fresh samples did not reproduce it.</p>
+<p>Even pass@8 from 8 samples is noisy between passes. On the 8×H100 run’s subset, a second RL run, GSPO-B, looked ahead of GSPO-A on greedy and behind it on pass@8. A whole-set pass with fresh samples did not reproduce it.</p>
 <p>The SVAMP subset’s gain also shrank on the whole set, from +10.5 to +6 points.  Part of a subset’s large gain is the luck of the draw.</p>
 <p>The metrics answer different questions, so pick the main one before seeing the data. Several tests on one result also need a correction for multiple tests. <strong>Bonferroni’s correction</strong> multiplies each p-value by the number of tests. The pooled greedy and pass@8 tests make two here, so pass@8’s exact p of 0.0377 doubles to 0.075.</p>
 </section><section class="sec"><div class="kicker">// § 06</div><h2 id="noise-floors-the-same-weights-evaluated-twice">Noise floors: the same weights, evaluated twice<a aria-hidden="true" class="anchor" href="#noise-floors-the-same-weights-evaluated-twice">#</a></h2>
@@ -266,6 +266,7 @@ The <a href="/reference/statistics-primer/">statistics primer</a> collects these
 </table></div>
 <p>The paired tests find nothing between identical weights, as they should. But 60% of the greedy texts changed, and greedy accuracy carries about ±2 points of run-to-run noise.
 The avg@8 score averages that noise away.</p>
+<p>A second repeat, at update 400, showed the same pattern. Avg@8 moved by +0.38 points (SE 0.75), greedy by 2.0 points (McNemar p 0.053), and 194 of 500 greedy texts came out identical.</p>
 <p>The noise floor is also a yardstick. Evaluated separately, the saved update-100 checkpoint flipped 9 dev-split problems between right and wrong, against the run’s evaluation. It kept 75 of 166 texts identical.</p>
 <p>The in-memory repeat flipped 5 problems and kept 63 texts identical.
 So the saved checkpoint is the evaluated model, within the noise.</p>

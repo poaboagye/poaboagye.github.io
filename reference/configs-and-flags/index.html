@@ -74,7 +74,7 @@ document.documentElement.setAttribute('data-theme',t)})();
 <tr>
 <td><code>dense_baseline.sh</code>, <code>moe_forced_even.sh</code>, <code>moe_aux.sh</code>, <code>moe_v4router.sh</code>, <code>moe_v4_qb.sh</code>, <code>moe_overlap_test.sh</code>, <code>moe_nvlink_off.sh</code></td>
 <td>The balancing study</td>
-<td>Short runs, called arms, that compare routers and measure speed before pretraining. Each MoE arm runs 40 iterations. The dense baseline, the same model with a dense feed-forward network in place of each layer’s experts, runs 120</td>
+<td>Short runs that compare routers and measure speed before pretraining. Each MoE run lasts 40 iterations. The dense baseline, the same model with a dense feed-forward network in place of each layer’s experts, runs 120</td>
 </tr>
 <tr>
 <td><code>sft.sh</code> with <code>sft_common.sh</code></td>
@@ -412,7 +412,7 @@ document.documentElement.setAttribute('data-theme',t)})();
 </tbody>
 </table></div>
 <p>Every GPU holds a full copy of the attention and the router. The experts are split instead, and each expert’s optimizer state stays whole on its one GPU.</p>
-<p><strong>Activation recomputation</strong> saves memory by storing fewer activations, the intermediate values the backward pass needs, and recomputing the rest. Overlapping the experts’ all-to-all with compute (<code>--overlap-moe-expert-parallel-comm</code>) needs selective recomputation, which recomputes only the cheapest operations. It keeps more activations than full recomputation.  The balancing-study arm that tried it ran out of memory at its first step (78.8 of 79.2 GiB).</p>
+<p><strong>Activation recomputation</strong> saves memory by storing fewer activations, the intermediate values the backward pass needs, and recomputing the rest. Overlapping the experts’ all-to-all with compute (<code>--overlap-moe-expert-parallel-comm</code>) needs selective recomputation, which recomputes only the cheapest operations. It keeps more activations than full recomputation.  The balancing-study run that tried it ran out of memory at its first step (78.8 of 79.2 GiB).</p>
 </section><section class="sec"><div class="kicker">// § 07</div><h2 id="optimizer-schedule-and-precision-pretraining">Optimizer, schedule and precision (pretraining)<a aria-hidden="true" class="anchor" href="#optimizer-schedule-and-precision-pretraining">#</a></h2>
 <div class="table-wrap"><table>
 <thead>
@@ -527,7 +527,7 @@ document.documentElement.setAttribute('data-theme',t)})();
 <tr>
 <td><code>--save-tokens-per-expert-interval</code></td>
 <td>100</td>
-<td>Saves each expert’s token count every 100 steps (10 in the study arms). These give MaxVio, the busiest expert’s load minus the mean, divided by the mean. They also show dead experts, which get 0 tokens</td>
+<td>Saves each expert’s token count every 100 steps (10 in the study runs). These give MaxVio, the busiest expert’s load minus the mean, divided by the mean. They also show dead experts, which get 0 tokens</td>
 </tr>
 <tr>
 <td><code>--save-interval</code>, <code>--exit-duration-in-mins</code></td>
@@ -930,12 +930,12 @@ document.documentElement.setAttribute('data-theme',t)})();
 </tbody>
 </table></div>
 </section><section class="sec"><div class="kicker">// § 14</div><h2 id="distillation-and-4-bit-scripted-run-in-the-rehearsal-only">Distillation and 4-bit (scripted, run in the rehearsal only)<a aria-hidden="true" class="anchor" href="#distillation-and-4-bit-scripted-run-in-the-rehearsal-only">#</a></h2>
-<p><strong>Distillation</strong> (<code>distill.sh</code>) trains a small student model to match a larger teacher’s next-token distributions. The student is a 314M dense model (12 layers, hidden 1,024, FFN 4,096, 16 heads), trained from scratch. It trains in two arms, one with the teacher and one without, each for 400 steps of 256 × 4,096 tokens. That is about 420M tokens per arm, at a peak learning rate of 1e-3.</p>
-<p>The teacher arm’s loss, in ModelOpt’s form:</p>
+<p><strong>Distillation</strong> (<code>distill.sh</code>) trains a small student model to match a larger teacher’s next-token distributions. The student is a 314M dense model (12 layers, hidden 1,024, FFN 4,096, 16 heads), trained from scratch. It is trained twice, once with the teacher and once without, each for 400 steps of 256 × 4,096 tokens. That is about 420M tokens per run, at a peak learning rate of 1e-3.</p>
+<p>The teacher run’s loss, in ModelOpt’s form:</p>
 <div class="math-display">\[\mathcal{L}_{\text{KD}} = (1 - \alpha)\,\mathrm{CE} + \alpha\,\mathrm{KL}\left(p_{\text{teacher}} \,\|\, p_{\text{student}}\right) \tag{9}\]</div>
 <p>Here <span class="math-inline">\(\mathcal{L}_{\text{KD}}\)</span> is the student’s loss and <span class="math-inline">\(\mathrm{CE}\)</span> its cross-entropy on the data’s next tokens. The KL term compares the teacher’s next-token distribution, <span class="math-inline">\(p_{\text{teacher}}\)</span>, with the student’s, <span class="math-inline">\(p_{\text{student}}\)</span>. The weight is <span class="math-inline">\(\alpha = 0.5\)</span>, both terms are taken on the output logits at temperature 1, and the teacher is the pretrained MoE.</p>
 <p>In words: half next-token cross-entropy and half the divergence from the teacher’s next-token distribution.</p>
-<p>Adam’s update ignores a constant factor on the loss, except through gradient clipping. So this arm halves the clip threshold to 0.5, and in effect trains on CE + KL with the no-teacher arm’s clipping.</p>
+<p>Adam’s update ignores a constant factor on the loss, except through gradient clipping. So this run halves the clip threshold to 0.5, and in effect trains on CE + KL with the no-teacher run’s clipping.</p>
 <p><strong>4-bit</strong> (<code>qat_4bit.sh</code>) quantizes only the routed experts’ weights to INT4, 4-bit integers with one scale per block of 128 weights. Activations stay in bf16, so the scheme is W4A16 (4-bit weights, 16-bit activations). This takes 2,048 quantizers, one per expert linear layer: 16 layers × 64 experts × 2.</p>
 <p><strong>Quantization-aware distillation (QAD)</strong> then trains the 4-bit model against the frozen bf16 GSPO model as teacher, with a KL loss only. Its forward pass rounds the expert weights to 4-bit values, and its straight-through backward pass treats the rounding as the identity. It runs for one epoch of the SFT lines (35 steps).</p>
 </section><section class="sec"><div class="kicker">// § 15</div><h2 id="the-control-runs-model-family">The control run’s model family<a aria-hidden="true" class="anchor" href="#the-control-runs-model-family">#</a></h2>

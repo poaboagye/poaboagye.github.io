@@ -472,8 +472,8 @@ They de-risked the H100 run by testing the numerics, the GSPO trainer and the me
 </tr>
 <tr>
 <td>Distillation with MiniMind’s defaults made a student worse</td>
-<td>Held-out CE: MoE teacher 2.978, dense teacher 2.978, no teacher 2.940 (means). The MoE-teacher student is worse in 3 of 3 seeds, the dense-teacher one in 2 of 3. The likely cause, untested, is that the no-teacher arm has the full CE weight (alpha 1.0 vs 0.5)</td>
-<td>3 seeds per arm, paired (chance of 3 of 3 with no effect: 1/8)</td>
+<td>Held-out CE: MoE teacher 2.978, dense teacher 2.978, no teacher 2.940 (means). The MoE-teacher student is worse in 3 of 3 seeds, the dense-teacher one in 2 of 3. The likely cause, untested, is that the no-teacher setup has the full CE weight (alpha 1.0 vs 0.5)</td>
+<td>3 seeds per setup, paired (chance of 3 of 3 with no effect: 1/8)</td>
 <td><a href="/blog/12-distillation-and-4bit/">Part 12</a></td>
 </tr>
 <tr>
@@ -566,20 +566,20 @@ say nothing about the full model.</p>
 </tr>
 <tr>
 <td>A configured metric is not a recorded one</td>
-<td>The 40-iteration arms would have written no expert counts at interval 100 (8 records each at 10). TFLOP/s (trillions of floating-point operations per second) and step time reached the logged scalars only with <code>--log-timers-to-tensorboard</code> (21 → 27 TensorBoard tags)</td>
+<td>The 40-iteration runs would have written no expert counts at interval 100 (8 records each at 10). TFLOP/s (trillions of floating-point operations per second) and step time reached the logged scalars only with <code>--log-timers-to-tensorboard</code> (21 → 27 TensorBoard tags)</td>
 <td>Exact count</td>
 <td><a href="/blog/04-training-system/">Part 4</a></td>
 </tr>
 <tr>
 <td>Checking the arguments is not checking the config</td>
-<td>The overlap arm stopped after 29 s in TransformerConfig’s own checks. Now <code>check_flags.py</code> builds the config, and every main-run launch passes at expert parallelism 8 (the experts spread across 8 GPUs)</td>
+<td>The overlap run stopped after 29 s in TransformerConfig’s own checks. Now <code>check_flags.py</code> builds the config, and every main-run launch passes at expert parallelism 8 (the experts spread across 8 GPUs)</td>
 <td>Pass or fail</td>
 <td><a href="/blog/04-training-system/">Part 4</a></td>
 </tr>
 <tr>
-<td>The shrunk V4 arm’s balance gets worse within 40 iterations</td>
+<td>The shrunk V4 run’s balance gets worse within 40 iterations</td>
 <td>Layer 1 MaxVio 1.744 → 2.187 → 2.996 → 3.000 at steps 10–40 (layer 0: 0.578 → 1.674). Two experts were down to 0 and 14 tokens. The expert bias, a per-expert offset to the routing scores that the V4 rule shifts toward even load, moves at most 1e-3 per step. <em>(corrected 2026-11-26 from an approximate reading)</em></td>
-<td>One arm</td>
+<td>One run</td>
 <td><a href="/blog/06-pretraining/">Part 6</a></td>
 </tr>
 <tr>
@@ -676,7 +676,7 @@ say nothing about the full model.</p>
 </table></div>
 </section><section class="sec"><div class="kicker">// § 04</div><h2 id="stage-4-the-main-run-8h100-the-full-model">Stage 4: the main run (8×H100, the full model)<a aria-hidden="true" class="anchor" href="#stage-4-the-main-run-8h100-the-full-model">#</a></h2>
 <p>I took the full model, 6.86B parameters in total and 1.22B active per token, through every stage on one 8×H100 node.
-Every comparison here rests on one training run per arm.</p>
+Every comparison here rests on one training run per setup.</p>
 <div class="table-wrap"><table>
 <thead>
 <tr>
@@ -720,13 +720,13 @@ Every comparison here rests on one training run per arm.</p>
 <tr>
 <td>Difficulty filtering (GSPO-B) sped up learning on its own pool, with no clear held-out gain over GSPO-A</td>
 <td>418 of 1,905 problems were learnable. Training solve-rate trend t 5.4 (GSPO-A: 1.7). B vs A: greedy p = 0.31, pass@8 p = 0.22. B vs SFT: greedy 1.9% → 3.3% (p = 0.02), and whole ASDiv + SVAMP pass@8 12.6% → 19.1% (p &lt; 0.005)</td>
-<td>Paired McNemar, and a least-squares slope t on per-step solve rates (Welch t: B 4.24, A 1.68). One seed per arm</td>
+<td>Paired McNemar, and a least-squares slope t on per-step solve rates (Welch t: B 4.24, A 1.68). One seed per setup</td>
 <td><a href="/blog/09-rl-grpo-gspo/">Part 9</a></td>
 </tr>
 <tr>
 <td>In avg@8 (PocketRL’s metric), GSPO-A’s gain is clearer</td>
 <td>Six-set mean: SFT 1.46%, GSPO-A 2.04% (paired +0.58 points, p = 0.002), GSPO-B 1.73% (p = 0.11). Whole ASDiv + SVAMP: SFT 1.75% → GSPO-B 3.18% (p &lt; 0.001)</td>
-<td>Paired difference per problem with a sign-flip p (20,000 flips), one seed per arm</td>
+<td>Paired difference per problem with a sign-flip p (20,000 flips), one seed per setup</td>
 <td><a href="/blog/13-evaluation/">Part 13</a></td>
 </tr>
 <tr>
@@ -752,7 +752,7 @@ Every comparison here rests on one training run per arm.</p>
 </section><section class="sec"><div class="kicker">// § 05</div><h2 id="stage-5-the-control-run-one-h100-qwen25-math-15b">Stage 5: the control run (one H100, Qwen2.5-Math-1.5B)<a aria-hidden="true" class="anchor" href="#stage-5-the-control-run-one-h100-qwen25-math-15b">#</a></h2>
 <p>I wanted to know whether my small RL gain came from my weak base model or from my pipeline. Using PocketRL’s data, prompt and
 grader, I ran my Megatron GSPO code on Qwen2.5-Math-1.5B, with the decision rule fixed before any results. My settings stayed:
-GSPO’s sequence ratio, KL 0.01, full Adam as in PocketRL’s Dense arm, learning rate 1e-6 and gradient clipping 1.0. The batch
+GSPO’s sequence ratio, KL 0.01, full Adam as in PocketRL’s Dense setup, learning rate 1e-6 and gradient clipping 1.0. The batch
 shape was PocketRL’s: 16 prompts × 8 answers, one update per step and answers up to 3,000 tokens.</p>
 <p>The noise yardstick for MATH-500 comes from evaluating the same weights twice, which moved avg@8 by −0.33 points (SE 0.86).</p>
 <div class="table-wrap"><table>
@@ -791,7 +791,7 @@ shape was PocketRL’s: 16 prompts × 8 answers, one update per step and answers
 </tr>
 <tr>
 <td><strong>My pipeline works, so the base model explains my small gain</strong></td>
-<td>Update 50: MATH-500 avg@8 21.77% → 41.42%, <strong>+19.65 points</strong> (t 17.3, 95% bootstrap [+17.40, +21.93]). Greedy 33.6% → 65.4%. That is about 85% of PocketRL Dense’s +23 at the same point. Rule: ≥ 11.5 → PASS</td>
+<td>Update 50: MATH-500 avg@8 21.77% → 41.42%, <strong>+19.65 points</strong> (t 17.3, 95% bootstrap [+17.40, +21.93]). Greedy 33.6% → 65.4%. That is about 87% of PocketRL Dense’s +22.69 at the same point, from their published means. Rule: ≥ 11.5 → PASS</td>
 <td>Paired over 500 problems, rule fixed before the run</td>
 <td><a href="/blog/14-control-run/">Part 14</a></td>
 </tr>
@@ -802,8 +802,8 @@ shape was PocketRL’s: 16 prompts × 8 answers, one update per step and answers
 <td><a href="/blog/14-control-run/">Part 14</a></td>
 </tr>
 <tr>
-<td><strong>At update 100: level with PocketRL’s Dense arm</strong></td>
-<td>MATH-500 avg@8 21.77% → 53.95%, <strong>+32.17 points</strong> (t 22.9, 95% bootstrap [+29.45, +35.00]). Greedy 33.6% → 68.8%. Dense: about 22% → 53.5% (+31.5) at the same point, read off their plot. Updates 51–100 mostly sharpened sampling (avg@8 +12.5, greedy +3.4)</td>
+<td><strong>At update 100: level with PocketRL’s Dense setup</strong></td>
+<td>MATH-500 avg@8 21.77% → 53.95%, <strong>+32.17 points</strong> (t 22.9, 95% bootstrap [+29.45, +35.00]). Greedy 33.6% → 68.8%. Dense: 21.88% → 53.40% (+31.52) at the same point, their published means. Updates 51–100 mostly sharpened sampling (avg@8 +12.5, greedy +3.4)</td>
 <td>Paired over 500 problems</td>
 <td><a href="/blog/14-control-run/">Part 14</a></td>
 </tr>
@@ -827,7 +827,7 @@ shape was PocketRL’s: 16 prompts × 8 answers, one update per step and answers
 </tr>
 <tr>
 <td>PocketRL’s six test sets: level with Dense at update 100 too</td>
-<td>Six-set mean 9.67% → 23.21% (+13.54, t 15.2), against Dense’s about 23% at update 100 (their Fig. 4b). The gain is significant on MATH-500, AMC, Minerva and OlympiadBench. AIME shows no significant gain (30 problems each). My base matches theirs per set (9.7% vs 10.0%)</td>
+<td>Six-set mean 9.67% → 23.21% (+13.54, t 15.2), against Dense’s published 23.07% at update 100. The gain is significant on MATH-500, AMC, Minerva and OlympiadBench. AIME shows no significant gain (30 problems each). My base matches theirs per set (9.7% vs 10.0%)</td>
 <td>Per-set paired t. AIME has 30 problems per set</td>
 <td><a href="/blog/14-control-run/">Part 14</a></td>
 </tr>
@@ -843,15 +843,63 @@ shape was PocketRL’s: 16 prompts × 8 answers, one update per step and answers
 <td>Megatron’s re-run check</td>
 <td><a href="/blog/14-control-run/">Part 14</a></td>
 </tr>
+<tr>
+<td>A new machine reproduces update 100, before the continuation</td>
+<td>The update-100 weights on MATH-500 on the new machine: avg@8 53.95% → 54.57% (+0.62, SE 0.88, p 0.50). Greedy 68.8% → 67.4% (McNemar p 0.28)</td>
+<td>The first run’s repeat: −0.33 (SE 0.86)</td>
+<td><a href="/blog/14-control-run/">Part 14</a></td>
+</tr>
+<tr>
+<td><strong>Update 400: more training helped, still level with Dense</strong></td>
+<td>Updates 101–400 resumed from update 100, with a fresh optimizer and the warm-up repeated. MATH-500 avg@8 53.95% → 62.82%, <strong>+8.88 points</strong> (t 10.4, 95% bootstrap [+7.20, +10.55]). Dense: 53.40% → 61.56% (+8.16). Improved means the interval excludes 0, and level means within ±2 points</td>
+<td>Paired over 500 problems</td>
+<td><a href="/blog/14-control-run/">Part 14</a></td>
+</tr>
+<tr>
+<td>From update 100 to 400 the gain was mostly sharpening</td>
+<td>Greedy 68.8% → 68.4% (70.4% on a repeat). Problems with all 8 samples right 63 → 148. Reach: 23 problems newly reached, 9 lost</td>
+<td>Same weights twice: 12 newly reached, 13 lost</td>
+<td><a href="/blog/14-control-run/">Part 14</a></td>
+</tr>
+<tr>
+<td>Training kept improving, more slowly</td>
+<td>Solve rate 55.04% (updates 101–250) → 59.42% (251–400), Welch t 4.19. The trend was +0.028 points per update (t 4.70), against +0.36 in updates 1–100</td>
+<td>Welch t and least-squares slope</td>
+<td><a href="/blog/14-control-run/">Part 14</a></td>
+</tr>
+<tr>
+<td>Six test sets at update 400: close to Dense</td>
+<td>Six-set mean 23.21% → 27.16% (+3.94, t 5.9), against Dense’s 27.82%. Significant on MATH-500, AMC, Minerva and OlympiadBench. Both AIME sets +0.42 (30 problems each)</td>
+<td>Per-set paired t</td>
+<td><a href="/blog/14-control-run/">Part 14</a></td>
+</tr>
+<tr>
+<td>Evaluation noise at update 400</td>
+<td>The same weights evaluated twice: avg@8 +0.38 (SE 0.75, p 0.64). Greedy 68.4% vs 70.4%, with 194 of 500 greedy texts identical</td>
+<td>This row is the noise floor</td>
+<td><a href="/blog/13-evaluation/">Part 13</a></td>
+</tr>
+<tr>
+<td>The served update-400 model is the trained one</td>
+<td>Log-probabilities through vLLM differ by 0.0045 nats per token on average, with 1 of 28,496 tokens over 0.5. Greedy MATH-500 69.2% served against 68.4% in the run (McNemar p 0.60)</td>
+<td>Part 16’s limits (0.05 nats, 1%)</td>
+<td><a href="/blog/16-public-demo/">Part 16</a></td>
+</tr>
+<tr>
+<td>Demo-style questions: update 400 beats update 100</td>
+<td>DemoBench, 700 questions, greedy as typed: 68.7% → 77.7% (+86/−23, McNemar p &lt; 0.001). Loops 4.4% → 0.7%. Bare equations 80.0% → 99.3%</td>
+<td>Paired McNemar</td>
+<td><a href="/blog/16-public-demo/">Part 16</a></td>
+</tr>
 </tbody>
 </table></div>
 </section><section class="sec"><div class="kicker">// § 06</div><h2 id="what-these-results-do-not-show">What these results do not show<a aria-hidden="true" class="anchor" href="#what-these-results-do-not-show">#</a></h2>
 <ul>
-<li><strong>Seeds.</strong> Every H100 comparison rests on one run per arm. Only the laptop studies had three seeds: the on-policy GSPO tests
-and the distillation arms.</li>
+<li><strong>Seeds.</strong> Every H100 comparison rests on one run per setup. Only the laptop studies had three seeds: the on-policy GSPO tests
+and the distillation setups.</li>
 <li><strong>Final-answer graders.</strong> The laptop graders read only the final number, so “accuracy” there means a right final answer. It says
 nothing about the working.</li>
-<li><strong>Plot readings.</strong> I read PocketRL’s curve values (Dense at updates 50 and 100) off their figures.</li>
+<li><strong>Plot readings.</strong> Only the update-50 pass bar used a value read off PocketRL’s plot, a gain of about 23 points. Their published means give 22.69 and a bar of 11.35, which changes no verdict.</li>
 <li><strong>Greedy noise.</strong> On MATH-500 in the control run, greedy accuracy moved by about ±2 points between two evaluations of the same weights. The avg@8 metric
 averaged it away.</li>
 </ul>

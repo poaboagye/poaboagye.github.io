@@ -60,6 +60,7 @@ Pretraining ran 1,240 steps on 2.6B tokens to a validation loss of 3.046 (perple
 Reinforcement learning (RL) with GSPO then raised held-out pass@8 only from 10.5% to 13.2% (paired p = 0.038).</p>
 <p>I then ran the same RL code on Qwen2.5-Math-1.5B in the batch shape of PocketRL, a recent paper with a similar recipe.
 With my own learning rate, KL weight and gradient clipping, it took MATH-500 avg@8 from 21.77% to 53.95% in 100 updates.
+Continuing to update 400 took it to 62.82%, against 61.56% for PocketRL’s matching setup.
 That is level with PocketRL’s published curve, so my RL pipeline works, and my model’s weak base explains its small gain.</p>
 <p class="pc-links"><a href="https://github.com/poaboagye/mini-deepseek-v4-public/" rel="noopener" target="_blank">Code on GitHub</a><a href="/reference/data-and-model-cards/#datasets-at-a-glance">Data card</a><a href="/reference/data-and-model-cards/#my-checkpoints">Model card</a><a href="/reference/results/">Results</a><a href="/guide/setup/">Setup</a><a href="/reference/">Reference</a><a href="/guide/">Guide</a><a href="/demo/">Meet Akontabu, my math reasoning model</a></p>
 </section><section class="sec learn"><div class="kicker">// § 01</div><h2 id="what-youll-learn">What you’ll learn<a aria-hidden="true" class="anchor" href="#what-youll-learn">#</a></h2>
@@ -89,14 +90,14 @@ That is level with PocketRL’s published curve, so my RL pipeline works, and my
 <li><strong>The model</strong> (<a href="/blog/02-the-model/">Part 2</a>). It is a 16-layer decoder with hidden size 2048, rotary position embeddings of base 500,000 and the Llama 3.2 tokenizer’s 128,256-token vocabulary.   Its 32 query heads share 4 key-value groups, and each feed-forward block holds 64 routed experts, 8 per token, with no always-on shared expert.  From DeepSeek V4 it keeps the router’s scores, normalized queries and keys, and a SwiGLU clamped at 10.</li>
 <li><strong>What it leaves out.</strong> The rest of DeepSeek’s recent machinery, from V2 to V4.1, stays out: MLA, mHC, CSA/HCA, DSA, multi-token prediction, Engram and the FP4 KV cache.  The routed scaling, the factor on the gate weights, is DeepSeek-V3’s 2.5 at top-8, where V4-Flash uses 1.5 at top-6.  <a href="/blog/02-the-model/">Part 2</a> explains each one and why.</li>
 <li><strong>The training system</strong> (<a href="/blog/04-training-system/">Part 4</a>). I used Megatron-LM, NVIDIA’s library for training large transformers, at the pinned commit d6316eb45, with my patch adding GSPO’s loss and several fixes.  Each layer’s 64 experts are split 8 ways across the GPUs, and every other weight is replicated and trained data-parallel.  Tokens reach their experts through an all-to-all exchange, and training runs in bf16 with Megatron’s distributed optimizer, which splits the optimizer state across GPUs.</li>
-<li><strong>The router study, B1</strong> (<a href="/blog/06-pretraining/">Part 6</a>). Short 40-step runs, one per recipe and each called an arm, compared ways of keeping the experts evenly loaded.  By step 10, every recipe had collapsed, with each layer sending every token to the same 8 experts.  A rule written before I tested the fixes chose DeepSeek V4’s scores with quantile balancing, the only arm clearly recovering by step 40.</li>
+<li><strong>The router study, B1</strong> (<a href="/blog/06-pretraining/">Part 6</a>). Short 40-step runs, one per recipe, compared ways of keeping the experts evenly loaded.  By step 10, every recipe had collapsed, with each layer sending every token to the same 8 experts.  A rule written before I tested the fixes chose DeepSeek V4’s scores with quantile balancing, the only run clearly recovering by step 40.</li>
 <li><strong>Pretraining, B2</strong> (<a href="/blog/06-pretraining/">Part 6</a>). It ran 1,240 steps, each of 512 sequences of 4,096 tokens, for 2.6B tokens in 4.09 hours at 194.7 TFLOP/s per GPU.  The base model, the pretrained model before any fine-tuning, scored 0 on every test set because its answers looped to the ~1,500-token stop.</li>
 <li><strong>SFT, B4</strong> (<a href="/blog/07-sft/">Part 7</a>). Supervised fine-tuning taught the answer format, but it did not teach arithmetic.  I kept step 175 of a 6-epoch run, at validation loss 0.748. On GSM8K it scored 2.0% greedy and 12.0% pass@8.</li>
 <li><strong>GSPO, B5</strong> (<a href="/blog/09-rl-grpo-gspo/">Part 9</a>, <a href="/blog/10-rl-system/">Part 10</a>). The main RL run, GSPO-A, ran 45 steps, each of 16 problems × 32 answers, on the curriculum’s medium tier.  Held-out pass@8 rose from 10.5% to 13.2%, and the six-set avg@8 from 1.46% to 2.04% (p = 0.002).</li>
 <li><strong>Evaluation</strong> (<a href="/blog/13-evaluation/">Part 13</a>). From SFT on, every model was scored on the same problems three ways, greedy, pass@8 and avg@8, with paired tests between models.</li>
 <li><strong>Serving, B6</strong> (<a href="/blog/11-serving/">Part 11</a>). Megatron’s inference engine, the code that generates text, served the RL model at 68.3 ms per token for one request. With 512 requests on 8 GPUs, it reached 1,731 tokens/s.</li>
 <li><strong>Distillation and 4-bit training</strong> (<a href="/blog/12-distillation-and-4bit/">Part 12</a>). Distillation trains a student model to match a teacher’s output probabilities, and 4-bit training teaches a model to work with 4-bit weights. Both ran end to end on the one-H100 rehearsal, a dry run of every stage with shrunk models. I then cut both from the main run for time.</li>
-<li><strong>The control run</strong> (<a href="/blog/14-control-run/">Part 14</a>). The same GSPO code on Qwen2.5-Math-1.5B with PocketRL’s data, prompt, grader and batch shape, on one H100.</li>
+<li><strong>The control run</strong> (<a href="/blog/14-control-run/">Part 14</a>). The same GSPO code on Qwen2.5-Math-1.5B with PocketRL’s data, prompt, grader and batch shape, on one H100.  I later continued it from update 100 to 400.</li>
 </ol>
 </section><section class="sec"><div class="kicker">// § 04</div><h2 id="what-happened-in-five-steps">What happened, in five steps<a aria-hidden="true" class="anchor" href="#what-happened-in-five-steps">#</a></h2>
 <p><strong>1. The laptop.</strong> Before touching an H100, I tested the RL loop on a laptop RTX 3060 (6 GB) with MiniMind, a 64M-parameter dense model (no experts).  The trainer’s score for an answer depended on which other answers shared its batch, so GSPO’s ratio was wrong before any learning happened.</p>
@@ -109,7 +110,7 @@ That is level with PocketRL’s published curve, so my RL pipeline works, and my
 <p>On 8 GPUs, GSPO’s first update was not exactly on-policy. Its median absolute log-ratio was 4.9e-3, where one GPU gives exactly 0.  Through RL the router held steady, with its z-loss, a measure of the size of its logits, moving from 25.3 to 25.9.</p>
 <p><strong>4. The doubt.</strong> PocketRL, a recent paper with a similar recipe, gained far more, taking its 7B model from 13.4% to 43.0% six-set avg@8.  So my small gain could be the fault of my model or of my pipeline.</p>
 <p><strong>5. The control run.</strong> On one H100, I ran my RL code on Qwen2.5-Math-1.5B, the smaller base model PocketRL also trains. The code kept my pipeline’s learning rate, KL weight and gradient clipping, and the GSPO paper’s ratio clip.</p>
-<p>The pass line, written before the run, was a MATH-500 avg@8 gain of at least 11.5 points by update 50.  It passed with +19.65 points, and by update 100 it reached 53.95%, level with PocketRL’s matching arm at about 53.5%.</p>
+<p>The pass line, written before the run, was a MATH-500 avg@8 gain of at least 11.5 points by update 50.  It passed with +19.65 points, and by update 100 it reached 53.95%, level with PocketRL’s matching setup at 53.40%.  At update 400 it stood at 62.82% against their 61.56%, still level.</p>
 <p><strong>What it means.</strong> RL mostly sharpens what a model can already do some of the time.  Qwen’s base solved 69.6% of MATH-500 in at least one of 8 samples, but only 21.8% of its samples were right.  My SFT model got none of 16 tries right on 78% of its medium-tier training problems, so RL had little to sharpen.</p>
 </section><section class="sec"><div class="kicker">// § 05</div><h2 id="results-at-a-glance">Results at a glance<a aria-hidden="true" class="anchor" href="#results-at-a-glance">#</a></h2>
 <p>The table below gives each stage’s key result, a noise yardstick for it, and the part that explains it. A noise yardstick shows how much a number moves by chance alone, when nothing real has changed. It comes from a confidence interval, a repeated measurement or a control with nothing to learn. The <a href="/reference/results/">All results</a> page lists every result with its source.</p>
@@ -142,7 +143,7 @@ That is level with PocketRL’s published curve, so my RL pipeline works, and my
 <td><a href="/blog/15-lessons/">Part 15</a></td>
 </tr>
 <tr>
-<td>Router study, 40-step arms (8×H100)</td>
+<td>Router study, 40-step runs (8×H100)</td>
 <td>Every recipe at MaxVio 7.0, the maximum, in all 16 layers, with only quantile balancing recovering (5.19 at step 40)</td>
 <td>Forced-even routing reads 0.009–0.011, the measurement’s floor (one seed)</td>
 <td><a href="/blog/06-pretraining/">Part 6</a></td>
@@ -214,9 +215,21 @@ That is level with PocketRL’s published curve, so my RL pipeline works, and my
 <td><a href="/blog/14-control-run/">Part 14</a></td>
 </tr>
 <tr>
+<td>Control run continued to update 400 (one H100)</td>
+<td>MATH-500 avg@8 53.95% → 62.82% (+8.88, t 10.4, 95% interval [+7.20, +10.55]), against Dense’s 61.56%. Greedy 68.8% → 68.4%, six-set mean 23.21% → 27.16%</td>
+<td>Same weights twice at update 400: avg@8 +0.38 (SE 0.75)</td>
+<td><a href="/blog/14-control-run/">Part 14</a></td>
+</tr>
+<tr>
 <td>Public demo, update 100 served with vLLM (laptop RTX 3060)</td>
 <td>MATH-500 avg@8 53.55% through the server, against the run’s 53.95%. With batching, the last of 32 people asking at once waited 0.40 s for a first word, against 212 s without</td>
 <td>Served against trained: −0.40 points (SE 0.89, p 0.67). One load test per setting</td>
+<td><a href="/blog/16-public-demo/">Part 16</a></td>
+</tr>
+<tr>
+<td>Public demo, update 400 served (laptop RTX 3060)</td>
+<td>A mean log-probability gap of 0.0045 nats per token to the trained model, and greedy MATH-500 at 69.2%. On 700 demo-style questions, 77.7% as typed, against 68.7% for update 100</td>
+<td>Served against trained, greedy: 68.4% → 69.2% (McNemar p 0.60)</td>
 <td><a href="/blog/16-public-demo/">Part 16</a></td>
 </tr>
 </tbody>
@@ -224,8 +237,8 @@ That is level with PocketRL’s published curve, so my RL pipeline works, and my
 <p>How to read it:</p>
 <ul>
 <li><strong>p</strong> is a paired test’s p-value, the chance of a difference at least this large if nothing had changed. It says nothing about the size of the gain. The t and z values give the effect in units of its standard error (SE).</li>
-<li><strong>One seed, one run.</strong> Unless a row says otherwise, I ran each arm once. The yardstick then covers the evaluation’s noise, and only more seeds would show training luck.</li>
-<li><strong>About.</strong> PocketRL’s curves are read off its plots, so its numbers carry a “~” in the parts that use them.</li>
+<li><strong>One seed, one run.</strong> Unless a row says otherwise, I ran each setup once. The yardstick then covers the evaluation’s noise, and only more seeds would show training luck.</li>
+<li><strong>PocketRL’s numbers</strong> are their published means of three seeds. Only Part 14’s pass bar, fixed before I found them, used a value read off their plot.</li>
 </ul>
 </section><section class="sec"><div class="kicker">// § 06</div><h2 id="how-to-read-the-series">How to read the series<a aria-hidden="true" class="anchor" href="#how-to-read-the-series">#</a></h2>
 <div class="table-wrap"><table>
@@ -347,7 +360,7 @@ That is level with PocketRL’s published curve, so my RL pipeline works, and my
 <tr>
 <td>One H100 (80 GB)</td>
 <td>Every stage with shrunk models (the rehearsal), and the control run on Qwen2.5-Math-1.5B</td>
-<td>The rehearsal took 5.6 h, and the control run about 4.1 h</td>
+<td>The rehearsal took 5.6 h and the control run about 4.1 h, then 6.9 h more to continue it to update 400</td>
 <td><a href="/blog/14-control-run/">Part 14</a></td>
 </tr>
 <tr>
@@ -388,7 +401,7 @@ That is level with PocketRL’s published curve, so my RL pipeline works, and my
 <p>where <span class="math-inline">\(j\)</span> runs over the <span class="math-inline">\(E\)</span> experts of one layer, and each load <span class="math-inline">\(L_j\)</span> is counted over a batch. <span class="math-inline">\(\bar{L}\)</span> is the average load, the even share each expert would get if the load were perfectly balanced.</p>
 <p>In words: MaxVio is how much more work the busiest expert gets than that even share, where 0 is perfect balance.</p>
 <p>If every token picks the same <span class="math-inline">\(k\)</span> of <span class="math-inline">\(E\)</span> experts, MaxVio reaches its maximum, <span class="math-inline">\(E/k - 1 = 64/8 - 1 = 7\)</span>. My V4 and auxiliary-loss routers hit it in all 16 layers by step 10.</p>
-<p><strong>Auxiliary loss and the expert bias.</strong> Two classic ways to balance the load. An auxiliary loss adds a small penalty for uneven loads to the training loss, and my aux-loss arm used a coefficient of 1e-3.  DeepSeek’s expert bias instead nudges each expert’s selection score by a fixed step after every training step:</p>
+<p><strong>Auxiliary loss and the expert bias.</strong> Two classic ways to balance the load. An auxiliary loss adds a small penalty for uneven loads to the training loss, and my aux-loss run used a coefficient of 1e-3.  DeepSeek’s expert bias instead nudges each expert’s selection score by a fixed step after every training step:</p>
 <div class="math-display">\[b_j \leftarrow b_j + u \, \operatorname{sign}(\bar{L} - L_j) \tag{4}\]</div>
 <p>where <span class="math-inline">\(b_j\)</span> is expert <span class="math-inline">\(j\)</span>’s bias, a number added to its score only when the router picks the <span class="math-inline">\(k\)</span> experts. It changes which experts are chosen and leaves the gate weights alone.  <span class="math-inline">\(u\)</span> is the fixed step, and <span class="math-inline">\(\operatorname{sign}\)</span> turns the difference into plus or minus one, or 0 at a tie. <span class="math-inline">\(L_j\)</span> and <span class="math-inline">\(\bar{L}\)</span> are as in equation (3).</p>
 <p>In words: after every step, each under-loaded expert’s bias rises by <span class="math-inline">\(u\)</span> and each over-loaded expert’s bias falls by <span class="math-inline">\(u\)</span>.</p>
@@ -500,7 +513,7 @@ python3<span class="w"> </span>code/scripts/analyze_control.py<span class="w"> <
 <li><a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/rl/curriculum_env_medium.yaml" rel="noopener" target="_blank">code/rl/curriculum_env_medium.yaml</a>: the main run’s RL tier.</li>
 <li><a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/rl/control_env.yaml" rel="noopener" target="_blank">code/rl/control_env.yaml</a>: the control run’s data and reward.</li>
 </ul>
-<p><strong>Results to expect.</strong> My numbers are in the results table above. For the control run, expect MATH-500 avg@8 near 53.95% at update 100.  Two evaluations of the same weights differed by 0.33 points of avg@8, and gave 68.8% against 67.0% greedy, so read smaller gaps as noise.</p>
+<p><strong>Results to expect.</strong> My numbers are in the results table above. For the control run, expect MATH-500 avg@8 near 53.95% at update 100 and 62.82% at update 400.  Two evaluations of the same weights differed by 0.33 points of avg@8, and gave 68.8% against 67.0% greedy, so read smaller gaps as noise.</p>
 <p><strong>Code.</strong> <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/megatron/gspo.sh" rel="noopener" target="_blank">code/scripts/megatron/gspo.sh</a>, <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/rl/rewards.py" rel="noopener" target="_blank">code/rl/rewards.py</a>, <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/scripts/analyze_control.py" rel="noopener" target="_blank">code/scripts/analyze_control.py</a> and <a href="https://github.com/poaboagye/mini-deepseek-v4-public/blob/main/code/patches/megatron-d6316eb45.patch" rel="noopener" target="_blank">code/patches/megatron-d6316eb45.patch</a>. The <a href="/guide/">Guide</a> has every command in order.</p>
 </section><section class="sec takeaways"><div class="kicker">// § 10</div><h2 id="what-to-take-away">What to take away<a aria-hidden="true" class="anchor" href="#what-to-take-away">#</a></h2>
 <ul>

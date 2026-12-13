@@ -59,9 +59,9 @@ numbers, here weights, in fewer bits. The project’s main model is a mixture of
 sends every token to 8 of 64 small feed-forward networks, the routed experts.</p>
 <ul>
 <li><strong>Distillation:</strong> train a 314M-parameter dense student from scratch twice, on the same data in the same order. A
-dense model sends every token through all its weights. The control arm uses the plain next-token loss, and the
-teacher arm also matches the predictions of the frozen pretrained MoE. Then compare their losses on held-out text,
-which neither arm trains on.</li>
+dense model sends every token through all its weights. The no-teacher run uses the plain next-token loss, and the
+teacher run also matches the predictions of the frozen pretrained MoE. Then compare their losses on held-out text,
+which neither run trains on.</li>
 <li><strong>4-bit:</strong> quantize the routed experts’ weights in the final reinforcement-learning (RL) model to 4 bits in one pass,
 with post-training quantization (PTQ). Then train the 4-bit model for a short while to match the original model in
 bf16, a 16-bit floating-point format. That step is quantization-aware distillation (QAD). Finally, compare all
@@ -87,7 +87,7 @@ nothing about how well the methods work on my model.</p>
 <tbody>
 <tr>
 <td>A laptop RTX 3060 (6 GB)</td>
-<td>MiniMind distillation, 3 arms × 3 seeds</td>
+<td>MiniMind distillation, 3 setups × 3 seeds</td>
 <td>about 2 h with the MoE-versus-dense slices</td>
 </tr>
 <tr>
@@ -110,20 +110,20 @@ is a library for quantization and distillation.</p>
 feed-forward network (FFN), which transforms each token on its own, has an inner width of 4,096. It has 16 attention
 heads of 64 dimensions in 4 key-value groups, so every 4 heads share their keys and values. That makes 314M
 parameters, 131M of them in the tied embedding, one matrix shared by the input and output layers.</p>
-<p>Both arms train for 400 steps of 256 rows × 4,096 tokens, 420M tokens in all. They start from the same initial
+<p>Both runs train for 400 steps of 256 rows × 4,096 tokens, 420M tokens in all. They start from the same initial
 weights and see the data in the same order.
 The teacher is the pretrained base model from before supervised fine-tuning (SFT) and RL. Its weights stay frozen.</p>
-<p>The teacher arm trains on this loss:</p>
+<p>The teacher run trains on this loss:</p>
 <div class="math-display">\[\mathcal{L}_{\text{kd}} = \tfrac{1}{2}\left( \mathrm{CE}(y, p_S) + \mathrm{KL}(p_T \,\|\, p_S) \right) \tag{1}\]</div>
-<p>where <span class="math-inline">\(\mathcal{L}_{\text{kd}}\)</span> is the teacher arm’s loss, <span class="math-inline">\(y\)</span> the true next token, and <span class="math-inline">\(p_S\)</span> and <span class="math-inline">\(p_T\)</span> the student’s
+<p>where <span class="math-inline">\(\mathcal{L}_{\text{kd}}\)</span> is the teacher run’s loss, <span class="math-inline">\(y\)</span> the true next token, and <span class="math-inline">\(p_S\)</span> and <span class="math-inline">\(p_T\)</span> the student’s
 and the teacher’s next-token distributions. The cross-entropy <span class="math-inline">\(\mathrm{CE}(y, p_S) = -\log p_S(y)\)</span> is the negative
 log-probability that the student gives the true token. The Kullback–Leibler (KL) divergence <span class="math-inline">\(\mathrm{KL}(p_T \| p_S)\)</span>
 measures how far the student’s distribution is from the teacher’s, and is zero when they match. Both terms use
 temperature 1, so the logits, the raw scores for each vocabulary token, enter the softmax undivided.</p>
 <p>In words: the student learns from the real next token and from the teacher’s whole distribution, half and half.</p>
-<p>The control arm uses cross-entropy alone. ModelOpt halves the sum of the two terms, so I halve the teacher arm’s
+<p>The no-teacher run uses cross-entropy alone. ModelOpt halves the sum of the two terms, so I halve the teacher run’s
 gradient-clip threshold too, to 0.5. That threshold is the gradient norm above which clipping scales the gradient
-down. With both halved, the two arms clip alike.</p>
+down. With both halved, the two runs clip alike.</p>
 <h3 id="commands-8h100">Commands (8×H100)<a aria-hidden="true" class="anchor" href="#commands-8h100">#</a></h3>
 <pre class="code" data-lang="bash"><code><span class="nb">export</span><span class="w"> </span><span class="nv">DISTILL_DIR</span><span class="o">=</span>/workspace/distill<span class="w"> </span><span class="nv">TEACHER_CKPT</span><span class="o">=</span>/workspace/ckpt/pretrain
 <span class="nv">DISTILL_ARM</span><span class="o">=</span>ce<span class="w"> </span>run<span class="w"> </span>distill_ce<span class="w"> </span>bash<span class="w"> </span><span class="nv">$M</span>/distill.sh
@@ -131,11 +131,11 @@ down. With both halved, the two arms clip alike.</p>
 <span class="k">for</span><span class="w"> </span>a<span class="w"> </span><span class="k">in</span><span class="w"> </span>ce<span class="w"> </span>kd<span class="w"> </span>teacher<span class="p">;</span><span class="w"> </span><span class="k">do</span><span class="w"> </span><span class="nv">DISTILL_STAGE</span><span class="o">=</span><span class="nb">eval</span><span class="w"> </span><span class="nv">DISTILL_ARM</span><span class="o">=</span><span class="nv">$a</span><span class="w"> </span>run<span class="w"> </span>distill_eval_<span class="nv">$a</span><span class="w"> </span>bash<span class="w"> </span><span class="nv">$M</span>/distill.sh<span class="p">;</span><span class="w"> </span><span class="k">done</span>
 grep<span class="w"> </span>-h<span class="w"> </span><span class="s2">"validation loss"</span><span class="w"> </span>/workspace/runs/distill_eval_*.log
 </code></pre>
-<p><strong>Look for:</strong> both arms finish all 400 steps. If the teacher arm hits its 25-minute limit first, compare the arms at
-its last step, using the control arm’s validation curve.
+<p><strong>Look for:</strong> both runs finish all 400 steps. If the teacher run hits its 25-minute limit first, compare the runs at
+its last step, using the no-teacher run’s validation curve.
 <strong>Compare:</strong> each student’s “lm loss” (cross-entropy at temperature 1) and “logits distillation loss”
 (KL(teacher ‖ student)). Also compare the teacher’s own cross-entropy.</p>
-<p><strong>Memory.</strong> The teacher arm keeps full-vocabulary logits in fp32, a 32-bit floating-point format. It therefore runs at
+<p><strong>Memory.</strong> The teacher run keeps full-vocabulary logits in fp32, a 32-bit floating-point format. It therefore runs at
 micro-batch 2, meaning two rows per GPU in each forward pass. One row’s logits take:</p>
 <div class="math-display">\[M_{\text{logits}} = L \times V \times 4\ \text{bytes} \tag{2}\]</div>
 <p>where <span class="math-inline">\(M_{\text{logits}}\)</span> is the memory that one row’s logits take in one tensor, <span class="math-inline">\(L\)</span> the sequence length in tokens,
@@ -204,11 +204,11 @@ that reason.</p>
 </thead>
 <tbody>
 <tr>
-<td>Distillation, teacher arm</td>
+<td>Distillation, teacher run</td>
 <td>student cross-entropy 7.808, KL to the teacher 0.215</td>
 </tr>
 <tr>
-<td>Distillation, control arm</td>
+<td>Distillation, no-teacher run</td>
 <td>student cross-entropy 7.828, KL to the teacher 0.293</td>
 </tr>
 <tr>
@@ -233,7 +233,7 @@ that reason.</p>
 </tr>
 </tbody>
 </table></div>
-<p>The teacher arm ended closer to the teacher than the control arm did. Working plumbing should give that result on any
+<p>The teacher run ended closer to the teacher than the no-teacher run did. Working plumbing should give that result on any
 model, so it is no evidence that distillation helps mine.</p>
 <p>DeepSeek-V4’s expert-bias rule adds a per-expert bias to the routing scores, used only to choose each token’s experts.
 After every update, it raises the bias of under-loaded experts and lowers that of over-loaded ones, by a fixed step of
@@ -248,7 +248,7 @@ to about 4%.</p>
 model. It should not recompute them.</p>
 </section><section class="sec"><div class="kicker">// § 06</div><h2 id="what-the-laptop-measured">What the laptop measured<a aria-hidden="true" class="anchor" href="#what-the-laptop-measured">#</a></h2>
 <p>From the repository’s <code>code/</code> folder, <code>bash scripts/moe_distill.sh</code> runs the Phase 0 study. It first trains a dense
-student from scratch, in 3 arms of 3 seeds each. The arms use an MoE teacher, a dense teacher and no teacher. Then it
+student from scratch, in 3 setups of 3 seeds each. The setups use an MoE teacher, a dense teacher and no teacher. Then it
 compares MoE and dense models on short pretraining and SFT slices.</p>
 <ul>
 <li>
@@ -256,8 +256,8 @@ compares MoE and dense models on short pretraining and SFT slices.</p>
 cross-entropy was 2.978 with either teacher, against 2.940 with none.</p>
 </li>
 <li>
-<p><strong>Cross-entropy weight.</strong> The no-teacher arm also put full weight on the cross-entropy term, 1.0 against 0.5. That
-is a possible cause, though the 0.5 scales the teacher arms’ whole loss, and Adam mostly cancels such a factor. I did
+<p><strong>Cross-entropy weight.</strong> The no-teacher setup also put full weight on the cross-entropy term, 1.0 against 0.5. That
+is a possible cause, though the 0.5 scales the teacher setups’ whole loss, and Adam mostly cancels such a factor. I did
 not test it.</p>
 </li>
 <li>
@@ -271,7 +271,7 @@ cancels. The factor survives only through clipping and through <span class="math
 dividing by zero.</p>
 </section><section class="sec"><div class="kicker">// § 07</div><h2 id="check-that-it-worked">Check that it worked<a aria-hidden="true" class="anchor" href="#check-that-it-worked">#</a></h2>
 <ul>
-<li><strong>Same start.</strong> Both student arms run the same number of steps from the same initial weights.</li>
+<li><strong>Same start.</strong> Both students train for the same number of steps from the same initial weights.</li>
 <li><strong>Quantizer count.</strong> The PTQ log shows exactly the expected number of enabled expert weight quantizers, and nothing
 else is quantized.</li>
 <li><strong>The bf16 reference.</strong> The bf16 evaluation’s KL reads 0, a sign that the three models differ only in their weights.</li>

@@ -75,6 +75,10 @@ document.documentElement.setAttribute('data-theme',t)})();
 .demo.started .examples { display: none; }
 .examples button { font-family: var(--font-mono); font-size: 12.5px; color: var(--ink-2); background: transparent; border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px; cursor: pointer; }
 .examples button:hover { border-color: var(--accent); color: var(--accent-2); }
+.composer-actions { display: flex; align-items: center; gap: 8px; flex: none; }
+.new-chat { display: none; font-family: var(--font-mono); font-size: 12.5px; color: var(--ink-2); background: transparent; border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px; cursor: pointer; }
+.new-chat:hover { border-color: var(--accent); color: var(--accent-2); }
+.demo.started .new-chat { display: inline-block; }
 .demo-note { color: var(--ink-3); font-size: 15px; line-height: 1.55; margin: 18px auto 0; max-width: 64ch; text-align: center; }
 .demo.started .demo-note { text-align: left; margin-left: 0; }
 </style>
@@ -112,7 +116,7 @@ document.documentElement.setAttribute('data-theme',t)})();
     <textarea id="question" rows="2" maxlength="2000" placeholder="Type a problem in words. You can write math as $x^2 + 1$."></textarea>
     <div class="composer-row">
       <span class="hint">Enter to send · Shift+Enter for a new line</span>
-      <button class="send" type="submit" aria-label="Solve" disabled>↑</button>
+      <div class="composer-actions"><button class="new-chat" type="button" aria-label="Start a new chat">New chat</button><button class="send" type="submit" aria-label="Solve" disabled>↑</button></div>
     </div>
   </form>
   <p class="disclaimer">Akontabu can make mistakes, so check its answers.</p>
@@ -122,7 +126,7 @@ document.documentElement.setAttribute('data-theme',t)})();
     <button type="button" data-q="How many positive divisors does $6!$ have?">Divisors of 6!</button>
     <button type="button" data-q="If $x + \frac{1}{x} = 5$, what is $x^2 + \frac{1}{x^2}$?">x + 1/x = 5</button>
   </div>
-  <p class="demo-note">It is a 1.5B model trained only on math, for 400 updates, and it gets about two in three of
+  <p class="demo-note">It is a 1.5B model trained only on math, for 400 RL updates. It gets about seven in ten of
     the MATH-500 competition problems right, so check its work. Each question is answered on its own, without memory of
     earlier ones. When it writes Python, the “output” that follows is the model’s own response: nothing runs the code.
     Your question goes to my laptop to be answered and is not stored.</p>
@@ -146,6 +150,7 @@ window.addEventListener("DOMContentLoaded", function () {
   "use strict";
   var demo = document.querySelector(".demo"), thread = demo.querySelector(".thread");
   var form = demo.querySelector(".composer"), box = form.querySelector("textarea"), send = form.querySelector(".send");
+  var head = demo.querySelector(".demo-head"), newChat = form.querySelector(".new-chat");
   var statusEl = demo.querySelector(".demo-status");
   var api = demo.dataset.api || "", modelUrl = demo.dataset.model || "";
   var running = null;   // the AbortController of the answer being written
@@ -234,7 +239,8 @@ window.addEventListener("DOMContentLoaded", function () {
       render(out, raw || "");
       if (msg) foot.innerHTML += '<span class="turn-err">' + escapeHtml(msg) + "</span>";
       running = null;
-      turn.appendChild(statusEl);   // the live status, under the latest answer
+      if (turn.isConnected) turn.appendChild(statusEl);   // the live status, under the latest answer
+      else head.appendChild(statusEl);                    // the chat was cleared while this answer was written
       statusEl.hidden = false;
       send.classList.remove("stop"); send.textContent = "↑"; send.setAttribute("aria-label", "Solve"); canSend();
       checkHealth();
@@ -297,6 +303,16 @@ window.addEventListener("DOMContentLoaded", function () {
   box.addEventListener("input", function () { box.style.height = "auto"; box.style.height = Math.min(box.scrollHeight, 240) + "px"; canSend(); });
   box.addEventListener("keydown", function (e) {
     if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); form.requestSubmit(); }
+  });
+  newChat.addEventListener("click", function () {   // back to the start: no turns, the examples, the status on top
+    if (running) running.abort();
+    head.appendChild(statusEl);
+    statusEl.hidden = false;
+    thread.innerHTML = "";
+    demo.classList.remove("started");
+    box.value = ""; box.style.height = ""; canSend();
+    window.scrollTo({top: 0, behavior: "smooth"});
+    if (!(window.matchMedia && matchMedia("(pointer: coarse)").matches)) box.focus();
   });
   demo.querySelectorAll(".examples button").forEach(function (b) {
     b.addEventListener("click", function () { if (running) return; box.value = b.dataset.q; canSend(); form.requestSubmit(); });

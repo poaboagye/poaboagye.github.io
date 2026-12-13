@@ -124,9 +124,9 @@ send and receive buffers:</p>
 <p>At 2 GB, NVLink carries about 30 times the all-to-all bandwidth of the path without it.
 The planned training run with NVLink off never ran, so this table is the communication lesson.</p>
 </section><section class="sec"><div class="kicker">// § 02</div><h2 id="pretraining-throughput">Pretraining throughput<a aria-hidden="true" class="anchor" href="#pretraining-throughput">#</a></h2>
-<h3 id="the-balancing-study-40-steps-per-moe-arm">The balancing study (40 steps per MoE arm)<a aria-hidden="true" class="anchor" href="#the-balancing-study-40-steps-per-moe-arm">#</a></h3>
-<p>The balancing study ran one short pretraining job per setup, or <strong>arm</strong>, to compare ways of keeping the experts’ load even.
-Every arm shares the model, data order, optimizer and seed. The table gives medians over iterations 11–40 (11–120 for the
+<h3 id="the-balancing-study-40-steps-per-moe-run">The balancing study (40 steps per MoE run)<a aria-hidden="true" class="anchor" href="#the-balancing-study-40-steps-per-moe-run">#</a></h3>
+<p>The balancing study ran one short pretraining job per setup to compare ways of keeping the experts’ load even.
+Every run shares the model, data order, optimizer and seed. The table gives medians over iterations 11–40 (11–120 for the
 dense model).</p>
 <p><strong>MFU</strong>, model FLOPs utilization, is the share of the GPU’s peak arithmetic that went into the model’s own FLOPs. It leaves
 out extra work such as recomputation.  The table gives it two ways, one from
@@ -137,7 +137,7 @@ in use when it ran out.</p>
 <div class="table-wrap"><table>
 <thead>
 <tr>
-<th>Arm</th>
+<th>Run</th>
 <th>Step time</th>
 <th>TFLOP/s per GPU</th>
 <th>MFU (Megatron / 6·P_active)</th>
@@ -281,7 +281,7 @@ and the V4 row from NVIDIA Nsight Systems (nsys).</p>
 <div class="table-wrap"><table>
 <thead>
 <tr>
-<th>Arm</th>
+<th>Run</th>
 <th>Communication</th>
 <th>GEMMs</th>
 <th>All-to-all per step</th>

@@ -133,7 +133,7 @@ So the next step is a stronger base, pretrained with math in the mix, before any
 <td>At 2 GB messages, 341 GB/s with NVLink and 11.4 GB/s without</td>
 </tr>
 <tr>
-<td>The communication-overlap arm</td>
+<td>The communication-overlap run</td>
 <td>Run it, and skip it if it fails</td>
 <td>Out of memory at its first step, at 78.8 of 79.2 GiB</td>
 </tr>
@@ -144,7 +144,7 @@ So the next step is a stronger base, pretrained with math in the mix, before any
 </tr>
 </tbody>
 </table></div>
-<p>The rehearsal had also shown the router collapse in miniature. Its shrunk V4 arm reached a MaxVio of 3.000, the maximum for top-2 of 8 experts, by step 40.  I decided to keep the 40-step arms and report the trajectory. At full size, the V4 and aux-loss routers hit their maximum, 7.0, in all 16 layers by step 10.</p>
+<p>The rehearsal had also shown the router collapse in miniature. Its shrunk V4 run reached a MaxVio of 3.000, the maximum for top-2 of 8 experts, by step 40.  I decided to keep the 40-step runs and report the trajectory. At full size, the V4 and aux-loss routers hit their maximum, 7.0, in all 16 layers by step 10.</p>
 <p>Other faults that only the real node could show:</p>
 <ul>
 <li><strong>A false NVLink failure.</strong> The NVLink check failed with NVLink present. Here <code>grep -q</code> exits at its first match, so <code>nvidia-smi</code> dies writing to the closed pipe. Then <code>pipefail</code> fails the pipeline with exit 141.</li>
@@ -164,7 +164,7 @@ So the next step is a stronger base, pretrained with math in the mix, before any
 <li><strong>A miscalibrated check.</strong> My converter’s greedy-text test failed, with 11 of 20 openings agreeing where 16 were needed. A log-prob test passed at 0.034 nats per token.</li>
 </ul>
 <p><strong>Its verdict:</strong> the pipeline works. MATH-500 avg@8, the share of 8 sampled answers that are right, gained 19.65 points by update 50, against a pass line of 11.5.</p>
-<p><strong>What came after:</strong> the model from this stage now answers the public’s questions in <a href="/demo/">a demo</a> served from the Stage 1 laptop (<a href="/blog/16-public-demo/">Part 16</a>).</p>
+<p><strong>What came after:</strong> I continued the same run to update 400, where it stayed level with PocketRL’s Dense setup at 62.82% against 61.56%.  That model now answers the public’s questions in <a href="/demo/">a demo</a> served from the Stage 1 laptop (<a href="/blog/16-public-demo/">Part 16</a>).</p>
 </section><section class="sec"><div class="kicker">// § 03</div><h2 id="the-top-failures">The top failures<a aria-hidden="true" class="anchor" href="#the-top-failures">#</a></h2>
 <p>I chose these twelve failures because each could have sunk a run or a result. <a href="/guide/troubleshooting/">Troubleshooting</a> has the full list, every one as symptom, cause and fix.</p>
 <div class="table-wrap"><table>
@@ -355,7 +355,7 @@ So the next step is a stronger base, pretrained with math in the mix, before any
 <li><strong>Judge routers on the recipe’s own timescale.</strong> In a comparison from the MoE handbook, every router of this recipe starts collapsed. Most recover over about 100 steps, while the sign-rule bias router stayed flat.  A 40-step health bar was too early.</li>
 <li><strong>Keep training data in RAM or on local disk from the first run.</strong> On network storage, a reader that opens a file per record is limited by open and close latency, and bandwidth hardly matters.</li>
 <li><strong>Read the step time over many steps before calling a run healthy.</strong> The stalled baseline’s first samples, 7.3 s per step, looked fine.</li>
-<li><strong>Evaluate with avg@k, more samples per problem and several seeds.</strong> The avg@8 score found GSPO-A’s gain at a p-value of 0.002, where pass@8 gave 0.038.  My GSPO-A against GSPO-B verdict rests on one run per arm.</li>
+<li><strong>Evaluate with avg@k, more samples per problem and several seeds.</strong> The avg@8 score found GSPO-A’s gain at a p-value of 0.002, where pass@8 gave 0.038.  My GSPO-A against GSPO-B verdict rests on one run of each.</li>
 <li><strong>Treat every third-party default as untrusted.</strong> A model’s <code>generation_config.json</code>, a grader without timeouts and a flag that passes Megatron’s checks each failed only once a run was under way.</li>
 </ol>
 </section><section class="sec"><div class="kicker">// § 07</div><h2 id="whats-next">What’s next<a aria-hidden="true" class="anchor" href="#whats-next">#</a></h2>
@@ -384,11 +384,11 @@ So the next step is a stronger base, pretrained with math in the mix, before any
 <p>At <span class="math-inline">\(x = 20\%\)</span>, that is 1.25×.</p>
 <p>I measured <span class="math-inline">\(x\)</span> only in part, so the shorter sequences and CUDA graphs come first.  After them come Megatron’s own in-flight rollouts, which need only a config change, and then an asynchronous stack with rollout routing replay.</p>
 <p>Neither vLLM nor SGLang supports my exact router as it stands. Any routing difference between engine and trainer then becomes a sampler–learner gap.  Routing replay records the engine’s expert choices and reuses them in training.</p>
-<p><strong>Also on the list:</strong> several seeds per RL arm, a Dr. GRPO arm beside GSPO, and difficulty filtering at a larger scale. So is rejection-sampling SFT, fine-tuning on the model’s own correct answers.</p>
+<p><strong>Also on the list:</strong> several seeds per RL setup, a Dr. GRPO run beside GSPO, and difficulty filtering at a larger scale. So is rejection-sampling SFT, fine-tuning on the model’s own correct answers.</p>
 </section><section class="sec"><div class="kicker">// § 08</div><h2 id="what-this-project-does-not-show">What this project does not show<a aria-hidden="true" class="anchor" href="#what-this-project-does-not-show">#</a></h2>
 <ul>
-<li><strong>Training luck.</strong> Each RL arm of the main run ran once, and the control run ran once.</li>
-<li><strong>PocketRL’s exact curve.</strong> Its Dense arm’s values at updates 50 and 100 are read off its plots.</li>
+<li><strong>Training luck.</strong> Each RL setup of the main run ran once, and the control run ran once.</li>
+<li><strong>Dense beyond update 400.</strong> My control run stopped at 400 of Dense’s 700 updates, so whether it keeps pace to their 64.5% is untested.</li>
 <li><strong>Full-size distillation and 4-bit results.</strong> Both ran only on shrunk models, and the 4-bit models’ accuracy was not measured.</li>
 <li><strong>The laptop bug’s exact size.</strong> Its diagnostic’s output was not saved, and its mask included positions after each answer’s end.</li>
 </ul>
