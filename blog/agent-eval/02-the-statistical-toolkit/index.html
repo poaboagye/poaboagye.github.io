@@ -1,0 +1,867 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The statistical toolkit: what to report and why · Prince Osei Aboagye</title>
+<meta name="description" content="Standard errors and Wilson intervals show how far to trust one agent&#39;s score, and paired differences compare two agents on the same tasks. The post also covers clustered tasks, power analysis, the z-test and resampling, with worked examples and three scripts you can run.">
+<meta name="author" content="Prince Osei Aboagye">
+<meta property="og:type" content="website">
+<meta property="og:title" content="The statistical toolkit: what to report and why">
+<meta property="og:description" content="Standard errors and Wilson intervals show how far to trust one agent&#39;s score, and paired differences compare two agents on the same tasks. The post also covers clustered tasks, power analysis, the z-test and resampling, with worked examples and three scripts you can run.">
+<meta property="og:url" content="https://poaboagye.github.io/blog/agent-eval/02-the-statistical-toolkit/">
+<meta name="twitter:card" content="summary">
+<link rel="alternate" type="application/rss+xml" title="Prince Osei Aboagye" href="/feed.xml">
+<link rel="icon" href="/img/favicon.svg" type="image/svg+xml">
+<script>
+(function(){ document.documentElement.setAttribute('data-theme','light');return;var t=null;var q=(location.search.match(/[?&]theme=(light|dark)/)||[])[1];try{t=q||localStorage.getItem('theme')}catch(e){t=q||null}
+if(t!=='light'&&t!=='dark'){t=(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light'}
+document.documentElement.setAttribute('data-theme',t)})();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="/css/site.css">
+<link rel="stylesheet" href="/css/pygments.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+</head>
+<body class="post-bg-msai">
+<a class="skip" href="#main">Skip to content</a>
+<header class="topbar">
+  <div class="wrap topbar-in">
+    <a class="brand" href="/">Prince Osei Aboagye</a>
+    <nav class="nav" aria-label="Main">
+      <a href="/blog/" aria-current="page">Blog</a>
+      <a href="/guide/">Guide</a>
+      <a href="/reference/">Reference</a>
+      <a href="/projects/">Projects</a>
+      
+    </nav>
+  </div>
+</header>
+<main id="main">
+
+<div class="wrap post">
+  <a class="back" href="/blog/">← All posts</a>
+  <div class="post-kicker"><span class="sq" aria-hidden="true"></span>Agent Evaluation / Part 02<span class="dot">·</span>Dec 2026</div>
+  <h1 class="post-title">The statistical toolkit<span class="accent">what to report and why</span></h1>
+  <p class="spoiler"><span class="sp-label">Spoiler:</span> Report every score with its standard error, an interval and n, pair the tasks when comparing agents, and run a power analysis first.</p>
+  <div class="byline"><span class="by-author">Prince Osei Aboagye</span><span>December 18, 2026</span></div>
+  <div class="post-grid">
+    <aside class="toc" aria-label="Contents"><div class="toc-inner">
+      <div class="toc-label">Contents</div>
+      <ol><li class="toc-tldr"><a href="#tldr"><span class="toc-n">–</span><span class="toc-t">TL;DR</span></a></li><li class="toc-learn"><a href="#what-youll-learn"><span class="toc-n">01</span><span class="toc-t">What you’ll learn</span></a></li><li class="toc-body"><a href="#what-to-report-with-every-score"><span class="toc-n">02</span><span class="toc-t">What to report with every score</span></a></li><li class="toc-body"><a href="#comparing-two-agents-use-paired-differences"><span class="toc-n">03</span><span class="toc-t">Comparing two agents: use paired differences</span></a></li><li class="toc-body"><a href="#clustered-standard-errors-when-tasks-arent-independent"><span class="toc-n">04</span><span class="toc-t">Clustered standard errors: when tasks aren’t independent</span></a></li><li class="toc-body"><a href="#power-analysis-can-my-eval-even-detect-this"><span class="toc-n">05</span><span class="toc-t">Power analysis: can my eval even detect this?</span></a></li><li class="toc-body"><a href="#significance-testing-is-this-difference-real"><span class="toc-n">06</span><span class="toc-t">Significance testing: is this difference real?</span></a></li><li class="toc-body"><a href="#resampling-reducing-variance-when-agents-are-non-deterministic"><span class="toc-n">07</span><span class="toc-t">Resampling: reducing variance when agents are non-deterministic</span></a></li><li class="toc-run"><a href="#run-it-yourself"><span class="toc-n">08</span><span class="toc-t">Run it yourself</span></a></li><li class="toc-takeaways"><a href="#what-to-take-away"><span class="toc-n">09</span><span class="toc-t">What to take away</span></a></li><li class="toc-references"><a href="#references"><span class="toc-n">–</span><span class="toc-t">References</span></a></li></ol>
+      <div class="toc-series"><span class="sq" aria-hidden="true"></span><a href="/blog/#agent-eval">Agent Evaluation · 5 parts</a></div>
+    </div></aside>
+    <article class="article">
+      <section class="sec tldr"><h2 id="tldr">TL;DR<a aria-hidden="true" class="anchor" href="#tldr">#</a></h2>
+<p>Report every agent score with its standard error (SE), a 95% confidence interval and the number of tasks, n.
+For success rates I’d use the Wilson interval, because the usual formula gives an impossible [94.1%, 101.9%] for 49 successes in 50.</p>
+<p>Pairing two agents task by task made an illustrative gain of 3 percentage points (pp) significant, because its SE fell by 36%.
+Clustered tasks need clustered SEs, which Miller reports as 1.88 times the naive SE on MGSM [<a class="cite" href="#ref-1">1</a>].
+Before running, check the minimum detectable effect, which is 4.5pp for 500 independent tasks at an 85% base rate.</p>
+</section><section class="sec learn"><div class="kicker">// § 01</div><h2 id="what-youll-learn">What you’ll learn<a aria-hidden="true" class="anchor" href="#what-youll-learn">#</a></h2>
+<ul>
+<li><strong>What to report with every score,</strong> and why I’d default to the Wilson interval.</li>
+<li><strong>How pairing two agents on the same tasks</strong> cancels their shared task difficulty.</li>
+<li><strong>How clustered tasks</strong> shrink the effective sample size.</li>
+<li><strong>How to run a power analysis</strong> for three designs.</li>
+<li><strong>When a z-test fits,</strong> what a p-value says, and when reruns pay off.</li>
+</ul>
+</section><section class="sec"><div class="kicker">// § 02</div><h2 id="what-to-report-with-every-score">What to report with every score<a aria-hidden="true" class="anchor" href="#what-to-report-with-every-score">#</a></h2>
+<p>Each method in this post solves one specific problem. I’ll start with what you should report every time, then move to the cases that need more.</p>
+<p>The minimum is the score, its standard error, a confidence interval and the sample size. A score with no uncertainty attached tells the reader very little. On a made-up 500-task benchmark:</p>
+<ul>
+<li><strong>Wrong:</strong> “Our agent scores 85% on the benchmark.”</li>
+<li><strong>Right:</strong> “Our agent scores 85.0% on the benchmark (SE = 1.6%, 95% CI [81.9%, 88.1%], n = 500 tasks).”</li>
+</ul>
+<p>The confidence interval (CI) gives the reader the range in which the agent’s true performance plausibly lies. That is its success rate on all the tasks the benchmark samples from. If another team reports 87% on the same benchmark and the two intervals overlap, that’s a warning that the difference may not be real.</p>
+<h3 id="standard-error-how-noisy-is-this-number">Standard error: how noisy is this number?<a aria-hidden="true" class="anchor" href="#standard-error-how-noisy-is-this-number">#</a></h3>
+<p>The standard error (SE) measures how much your estimate would move around if you repeated the experiment. It tells you how far to trust a single number. For a task success rate, it is</p>
+<div class="math-display">\[\operatorname{SE}(\hat p) = \sqrt{\frac{\hat p\,(1 - \hat p)}{n}} \tag{1}\]</div>
+<p>where <span class="math-inline">\(\hat p\)</span> is the observed success rate, the share of the <span class="math-inline">\(n\)</span> tasks that the agent solved.</p>
+<p>In words: a success rate is noisiest near 50% and gets more precise with more tasks.</p>
+<p>Other metrics give each task a score. Examples are trajectory quality (a grade for the agent’s full sequence of steps), F1 (precision and recall combined) and NDCG (a ranking score). Their SE comes from the spread of the per-task scores:</p>
+<div class="math-display">\[\operatorname{SE}(\bar s) = \frac{1}{\sqrt{n}} \sqrt{\frac{1}{n - 1} \sum_{i=1}^{n} (s_i - \bar s)^2} \tag{2}\]</div>
+<p>where <span class="math-inline">\(s_i\)</span> is task <span class="math-inline">\(i\)</span>’s score and <span class="math-inline">\(\bar s\)</span> the mean score.</p>
+<p>In words: the sample standard deviation of the per-task scores, divided by <span class="math-inline">\(\sqrt{n}\)</span>.</p>
+<p>For the made-up benchmark, <span class="math-inline">\(\operatorname{SE} = \sqrt{0.85 \times 0.15 / 500} = \sqrt{0.000255} = 0.016\)</span>, or 1.6%.
+The 95% interval is <span class="math-inline">\(85.0\% \pm 1.96 \times 1.6\%\)</span>, which gives [81.9%, 88.1%].
+The middle 95% of a normal distribution lies within 1.96 standard deviations of its mean.</p>
+<p>The SE shrinks in proportion to <span class="math-inline">\(1/\sqrt{n}\)</span>, so halving it takes 4x the data:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Tasks, n</th>
+<th>SE at 85% success</th>
+<th>Reads as</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>100</td>
+<td>3.6%</td>
+<td>very noisy</td>
+</tr>
+<tr>
+<td>500</td>
+<td>1.6%</td>
+<td>decent</td>
+</tr>
+<tr>
+<td>2,000</td>
+<td>0.8%</td>
+<td>precise</td>
+</tr>
+<tr>
+<td>10,000</td>
+<td>0.36%</td>
+<td>very precise</td>
+</tr>
+</tbody>
+</table></div>
+<p>A score of 85% on 100 tasks and one on 10,000 tasks are very different claims, and the SE is what shows it.</p>
+<h3 id="why-the-naive-interval-breaks">Why the naive interval breaks<a aria-hidden="true" class="anchor" href="#why-the-naive-interval-breaks">#</a></h3>
+<p>For pass/fail metrics such as task success rate, use the <strong>Wilson interval</strong> instead of the naive (Wald) confidence formula. The naive interval for a proportion is</p>
+<div class="math-display">\[\hat p \pm z \sqrt{\frac{\hat p\,(1 - \hat p)}{n}} \tag{3}\]</div>
+<p>where <span class="math-inline">\(z\)</span> sets the confidence level, 1.96 for 95%.</p>
+<p>In words: a window of <span class="math-inline">\(z\)</span> standard errors on each side of the observed rate.</p>
+<p>This formula assumes the outcomes are <strong>symmetric</strong> around your estimate, a bell curve centered at <span class="math-inline">\(\hat p\)</span>. That works in the middle (<span class="math-inline">\(\hat p \approx 0.5\)</span>). Near 0% or 100% the real distribution is squeezed against the boundary, and the naive formula doesn’t know the boundary is there.</p>
+<p>So it draws a symmetric window that runs past the boundary. At 98% success on 50 tasks, the window is <span class="math-inline">\(0.98 \pm 1.96 \times \sqrt{0.98 \times 0.02 / 50} = 0.98 \pm 0.039\)</span>, or [94.1%, 101.9%].
+No agent can solve 101.9% of its tasks, yet the formula pretends there’s a right tail past 100%.</p>
+<h3 id="how-wilson-fixes-it">How Wilson fixes it<a aria-hidden="true" class="anchor" href="#how-wilson-fixes-it">#</a></h3>
+<p>The Wilson interval starts from a different question. The naive formula takes the observed rate and draws a symmetric window around it. Wilson asks: “for which values of the true proportion would my observed data not be surprising?” The answer always stays inside [0, 1].</p>
+<div class="math-display">\[\frac{\hat p + \dfrac{z^2}{2n} \pm z \sqrt{\dfrac{\hat p\,(1 - \hat p)}{n} + \dfrac{z^2}{4n^2}}}{1 + \dfrac{z^2}{n}} \tag{4}\]</div>
+<p>where <span class="math-inline">\(\hat p\)</span>, <span class="math-inline">\(n\)</span> and <span class="math-inline">\(z\)</span> are as in equation (3).</p>
+<p>In words: the true rates under which the observed count would not be surprising.</p>
+<p>In effect, the interval is centered on a <strong>shrunken</strong> value, your observed rate pulled slightly toward 0.5:</p>
+<div class="math-display">\[\tilde p = \frac{n \hat p + z^2/2}{n + z^2} \tag{5}\]</div>
+<p>where <span class="math-inline">\(\tilde p\)</span> is the Wilson center.</p>
+<p>In words: the observed rate after adding <span class="math-inline">\(z^2/2 \approx 1.92\)</span> successes and as many failures.</p>
+<p>With <span class="math-inline">\(\hat p = 0.98\)</span>, <span class="math-inline">\(n = 50\)</span> and <span class="math-inline">\(z = 1.96\)</span>, the center is <span class="math-inline">\((50 \times 0.98 + 1.92)/(50 + 3.84) = 50.92/53.84 = 0.946\)</span>.
+The interval is now centered lower, which keeps the upper bound from overshooting.</p>
+<p>The pull is <strong>small when n is large</strong>, because with a lot of data the formula trusts your estimate. It’s <strong>large when n is small</strong>, because with little data it hedges:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Observed rate</th>
+<th>n</th>
+<th>Wilson center, equation (5)</th>
+<th>Pull</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0.98</td>
+<td>10,000</td>
+<td>0.9798</td>
+<td>barely moved, lots of data</td>
+</tr>
+<tr>
+<td>0.98</td>
+<td>50</td>
+<td>0.946</td>
+<td>noticeable</td>
+</tr>
+<tr>
+<td>0.90</td>
+<td>20</td>
+<td>0.836</td>
+<td>big, with little data</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="wald-and-wilson-side-by-side">Wald and Wilson side by side<a aria-hidden="true" class="anchor" href="#wald-and-wilson-side-by-side">#</a></h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Observed rate</th>
+<th>n</th>
+<th>Wald, equation (3)</th>
+<th>Wilson, equation (4)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>98%</td>
+<td>50</td>
+<td>[94.1%, 101.9%]</td>
+<td>[89.5%, 99.6%]</td>
+</tr>
+<tr>
+<td>50%</td>
+<td>50</td>
+<td>[36.1%, 63.9%]</td>
+<td>[36.6%, 63.4%]</td>
+</tr>
+</tbody>
+</table></div>
+<p>At 98%, the Wald interval overshoots 100%, which makes no sense. Wilson respects the boundary and is asymmetric, stretching 8.5pp below 98% and only 1.6pp above.
+At 50% the two are almost identical, because Wilson only matters near the boundaries.</p>
+<figure class="fig"><div class="fig-card"><svg aria-label="Wald and Wilson 95% intervals at n = 50, with Wald crossing 0% and 100% near the ends" height="452" role="img" viewbox="0 0 760 452" width="760" xmlns="http://www.w3.org/2000/svg"><text class="ch-title" font-size="21" x="0" y="30">Near 0% and 100%, the Wald interval leaves the possible range</text><text font-size="13.5" x="0" y="52">95% intervals for k successes out of n = 50 tasks, zoomed in on each end of the range</text><line class="s2" stroke-width="1.6" x1="4.0" x2="4.0" y1="68" y2="81"></line><line class="s2" stroke-width="1.6" x1="1.0" x2="7.0" y1="68" y2="68"></line><line class="s2" stroke-width="1.6" x1="1.0" x2="7.0" y1="81" y2="81"></line><text class="ch-strong" font-size="13" x="14.0" y="80">Wald</text><line class="s1" stroke-width="1.6" x1="72.8" x2="72.8" y1="68" y2="81"></line><line class="s1" stroke-width="1.6" x1="69.8" x2="75.8" y1="68" y2="68"></line><line class="s1" stroke-width="1.6" x1="69.8" x2="75.8" y1="81" y2="81"></line><text class="ch-strong" font-size="13" x="82.8" y="80">Wilson</text><circle class="s0" cx="156.0" cy="75.5" r="2.6"></circle><text class="ch-strong" font-size="13" x="166.0" y="80">observed rate</text><g transform="translate(0,52)"><text class="ch-strong" font-size="13" x="10" y="60">Near 0%</text><line class="ch-grid" stroke-width="1" x1="64.0" x2="360.0" y1="301.8" y2="301.8"></line><text font-size="13" text-anchor="end" x="54.0" y="306.2">0%</text><line class="ch-grid" stroke-width="1" x1="64.0" x2="360.0" y1="237.2" y2="237.2"></line><text font-size="13" text-anchor="end" x="54.0" y="241.8">10%</text><line class="ch-grid" stroke-width="1" x1="64.0" x2="360.0" y1="172.8" y2="172.8"></line><text font-size="13" text-anchor="end" x="54.0" y="177.2">20%</text><line class="ch-grid" stroke-width="1" x1="64.0" x2="360.0" y1="108.2" y2="108.2"></line><text font-size="13" text-anchor="end" x="54.0" y="112.8">30%</text><text font-size="13" text-anchor="middle" x="83.3" y="356.0">0%</text><text font-size="13" text-anchor="middle" x="134.8" y="356.0">4%</text><text font-size="13" text-anchor="middle" x="186.3" y="356.0">8%</text><text font-size="13" text-anchor="middle" x="237.7" y="356.0">12%</text><text font-size="13" text-anchor="middle" x="289.2" y="356.0">16%</text><text font-size="13" text-anchor="middle" x="340.7" y="356.0">20%</text><line class="ch-axis" stroke-width="1" x1="64.0" x2="360.0" y1="334.0" y2="334.0"></line><rect class="ch-band" height="32.2" width="296.0" x="64.0" y="301.8"></rect><text class="" font-size="13" text-anchor="end" x="354.9" y="322.4">impossible: below 0%</text><line class="s2" stroke-width="1.6" x1="77.9" x2="77.9" y1="301.8" y2="301.8"></line><line class="s2" stroke-width="1.6" x1="74.9" x2="80.9" y1="301.8" y2="301.8"></line><line class="s2" stroke-width="1.6" x1="74.9" x2="80.9" y1="301.8" y2="301.8"></line><line class="s2" stroke-width="1.6" x1="103.6" x2="103.6" y1="313.9" y2="263.8"></line><line class="s2" stroke-width="1.6" x1="100.6" x2="106.6" y1="313.9" y2="313.9"></line><line class="s2" stroke-width="1.6" x1="100.6" x2="106.6" y1="263.8" y2="263.8"></line><line class="s2" stroke-width="1.6" x1="129.4" x2="129.4" y1="311.0" y2="240.9"></line><line class="s2" stroke-width="1.6" x1="126.4" x2="132.4" y1="311.0" y2="311.0"></line><line class="s2" stroke-width="1.6" x1="126.4" x2="132.4" y1="240.9" y2="240.9"></line><line class="s2" stroke-width="1.6" x1="155.1" x2="155.1" y1="305.5" y2="220.6"></line><line class="s2" stroke-width="1.6" x1="152.1" x2="158.1" y1="305.5" y2="305.5"></line><line class="s2" stroke-width="1.6" x1="152.1" x2="158.1" y1="220.6" y2="220.6"></line><line class="s2" stroke-width="1.6" x1="180.9" x2="180.9" y1="298.7" y2="201.6"></line><line class="s2" stroke-width="1.6" x1="177.9" x2="183.9" y1="298.7" y2="298.7"></line><line class="s2" stroke-width="1.6" x1="177.9" x2="183.9" y1="201.6" y2="201.6"></line><line class="s2" stroke-width="1.6" x1="206.6" x2="206.6" y1="290.9" y2="183.6"></line><line class="s2" stroke-width="1.6" x1="203.6" x2="209.6" y1="290.9" y2="290.9"></line><line class="s2" stroke-width="1.6" x1="203.6" x2="209.6" y1="183.6" y2="183.6"></line><line class="s2" stroke-width="1.6" x1="232.3" x2="232.3" y1="282.4" y2="166.3"></line><line class="s2" stroke-width="1.6" x1="229.3" x2="235.3" y1="282.4" y2="282.4"></line><line class="s2" stroke-width="1.6" x1="229.3" x2="235.3" y1="166.3" y2="166.3"></line><line class="s2" stroke-width="1.6" x1="258.1" x2="258.1" y1="273.5" y2="149.4"></line><line class="s2" stroke-width="1.6" x1="255.1" x2="261.1" y1="273.5" y2="273.5"></line><line class="s2" stroke-width="1.6" x1="255.1" x2="261.1" y1="149.4" y2="149.4"></line><line class="s2" stroke-width="1.6" x1="283.8" x2="283.8" y1="264.1" y2="133.0"></line><line class="s2" stroke-width="1.6" x1="280.8" x2="286.8" y1="264.1" y2="264.1"></line><line class="s2" stroke-width="1.6" x1="280.8" x2="286.8" y1="133.0" y2="133.0"></line><line class="s2" stroke-width="1.6" x1="309.6" x2="309.6" y1="254.3" y2="117.0"></line><line class="s2" stroke-width="1.6" x1="306.6" x2="312.6" y1="254.3" y2="254.3"></line><line class="s2" stroke-width="1.6" x1="306.6" x2="312.6" y1="117.0" y2="117.0"></line><line class="s2" stroke-width="1.6" x1="335.3" x2="335.3" y1="244.3" y2="101.2"></line><line class="s2" stroke-width="1.6" x1="332.3" x2="338.3" y1="244.3" y2="244.3"></line><line class="s2" stroke-width="1.6" x1="332.3" x2="338.3" y1="101.2" y2="101.2"></line><line class="s1" stroke-width="1.6" x1="88.7" x2="88.7" y1="301.8" y2="255.7"></line><line class="s1" stroke-width="1.6" x1="85.7" x2="91.7" y1="301.8" y2="301.8"></line><line class="s1" stroke-width="1.6" x1="85.7" x2="91.7" y1="255.7" y2="255.7"></line><line class="s1" stroke-width="1.6" x1="114.4" x2="114.4" y1="299.5" y2="234.1"></line><line class="s1" stroke-width="1.6" x1="111.4" x2="117.4" y1="299.5" y2="299.5"></line><line class="s1" stroke-width="1.6" x1="111.4" x2="117.4" y1="234.1" y2="234.1"></line><line class="s1" stroke-width="1.6" x1="140.2" x2="140.2" y1="294.6" y2="214.9"></line><line class="s1" stroke-width="1.6" x1="137.2" x2="143.2" y1="294.6" y2="294.6"></line><line class="s1" stroke-width="1.6" x1="137.2" x2="143.2" y1="214.9" y2="214.9"></line><line class="s1" stroke-width="1.6" x1="165.9" x2="165.9" y1="288.5" y2="197.1"></line><line class="s1" stroke-width="1.6" x1="162.9" x2="168.9" y1="288.5" y2="288.5"></line><line class="s1" stroke-width="1.6" x1="162.9" x2="168.9" y1="197.1" y2="197.1"></line><line class="s1" stroke-width="1.6" x1="191.7" x2="191.7" y1="281.4" y2="180.2"></line><line class="s1" stroke-width="1.6" x1="188.7" x2="194.7" y1="281.4" y2="281.4"></line><line class="s1" stroke-width="1.6" x1="188.7" x2="194.7" y1="180.2" y2="180.2"></line><line class="s1" stroke-width="1.6" x1="217.4" x2="217.4" y1="273.7" y2="164.0"></line><line class="s1" stroke-width="1.6" x1="214.4" x2="220.4" y1="273.7" y2="273.7"></line><line class="s1" stroke-width="1.6" x1="214.4" x2="220.4" y1="164.0" y2="164.0"></line><line class="s1" stroke-width="1.6" x1="243.1" x2="243.1" y1="265.5" y2="148.2"></line><line class="s1" stroke-width="1.6" x1="240.1" x2="246.1" y1="265.5" y2="265.5"></line><line class="s1" stroke-width="1.6" x1="240.1" x2="246.1" y1="148.2" y2="148.2"></line><line class="s1" stroke-width="1.6" x1="268.9" x2="268.9" y1="256.9" y2="132.8"></line><line class="s1" stroke-width="1.6" x1="265.9" x2="271.9" y1="256.9" y2="256.9"></line><line class="s1" stroke-width="1.6" x1="265.9" x2="271.9" y1="132.8" y2="132.8"></line><line class="s1" stroke-width="1.6" x1="294.6" x2="294.6" y1="248.0" y2="117.8"></line><line class="s1" stroke-width="1.6" x1="291.6" x2="297.6" y1="248.0" y2="248.0"></line><line class="s1" stroke-width="1.6" x1="291.6" x2="297.6" y1="117.8" y2="117.8"></line><line class="s1" stroke-width="1.6" x1="320.4" x2="320.4" y1="238.7" y2="103.1"></line><line class="s1" stroke-width="1.6" x1="317.4" x2="323.4" y1="238.7" y2="238.7"></line><line class="s1" stroke-width="1.6" x1="317.4" x2="323.4" y1="103.1" y2="103.1"></line><line class="s1" stroke-width="1.6" x1="346.1" x2="346.1" y1="229.2" y2="88.7"></line><line class="s1" stroke-width="1.6" x1="343.1" x2="349.1" y1="229.2" y2="229.2"></line><line class="s1" stroke-width="1.6" x1="343.1" x2="349.1" y1="88.7" y2="88.7"></line><circle class="s0" cx="83.3" cy="301.8" r="2.4"></circle><circle class="s0" cx="109.0" cy="288.9" r="2.4"></circle><circle class="s0" cx="134.8" cy="275.9" r="2.4"></circle><circle class="s0" cx="160.5" cy="263.1" r="2.4"></circle><circle class="s0" cx="186.3" cy="250.1" r="2.4"></circle><circle class="s0" cx="212.0" cy="237.2" r="2.4"></circle><circle class="s0" cx="237.7" cy="224.4" r="2.4"></circle><circle class="s0" cx="263.5" cy="211.4" r="2.4"></circle><circle class="s0" cx="289.2" cy="198.5" r="2.4"></circle><circle class="s0" cx="315.0" cy="185.7" r="2.4"></circle><circle class="s0" cx="340.7" cy="172.8" r="2.4"></circle><text class="ch-strong" font-size="13" text-anchor="start" x="64.0" y="129.5">At 1 of 50 (2%):</text><text class="" font-size="13" text-anchor="start" x="64.0" y="145.7">Wald [−1.9%, 5.9%]</text><text class="" font-size="13" text-anchor="start" x="64.0" y="161.8">Wilson [0.4%, 10.5%]</text></g><g transform="translate(388,52)"><text class="ch-strong" font-size="13" x="10" y="60">Near 100%</text><line class="ch-grid" stroke-width="1" x1="64.0" x2="360.0" y1="301.8" y2="301.8"></line><text font-size="13" text-anchor="end" x="54.0" y="306.2">70%</text><line class="ch-grid" stroke-width="1" x1="64.0" x2="360.0" y1="237.2" y2="237.2"></line><text font-size="13" text-anchor="end" x="54.0" y="241.8">80%</text><line class="ch-grid" stroke-width="1" x1="64.0" x2="360.0" y1="172.8" y2="172.8"></line><text font-size="13" text-anchor="end" x="54.0" y="177.2">90%</text><line class="ch-grid" stroke-width="1" x1="64.0" x2="360.0" y1="108.2" y2="108.2"></line><text font-size="13" text-anchor="end" x="54.0" y="112.8">100%</text><text font-size="13" text-anchor="middle" x="83.3" y="356.0">80%</text><text font-size="13" text-anchor="middle" x="134.8" y="356.0">84%</text><text font-size="13" text-anchor="middle" x="186.3" y="356.0">88%</text><text font-size="13" text-anchor="middle" x="237.7" y="356.0">92%</text><text font-size="13" text-anchor="middle" x="289.2" y="356.0">96%</text><text font-size="13" text-anchor="middle" x="340.7" y="356.0">100%</text><line class="ch-axis" stroke-width="1" x1="64.0" x2="360.0" y1="334.0" y2="334.0"></line><rect class="ch-band" height="32.2" width="296.0" x="64.0" y="76.0"></rect><text class="" font-size="13" text-anchor="start" x="69.1" y="97.9">impossible: above 100%</text><line class="s2" stroke-width="1.6" x1="77.9" x2="77.9" y1="308.8" y2="165.7"></line><line class="s2" stroke-width="1.6" x1="74.9" x2="80.9" y1="308.8" y2="308.8"></line><line class="s2" stroke-width="1.6" x1="74.9" x2="80.9" y1="165.7" y2="165.7"></line><line class="s2" stroke-width="1.6" x1="103.6" x2="103.6" y1="293.0" y2="155.7"></line><line class="s2" stroke-width="1.6" x1="100.6" x2="106.6" y1="293.0" y2="293.0"></line><line class="s2" stroke-width="1.6" x1="100.6" x2="106.6" y1="155.7" y2="155.7"></line><line class="s2" stroke-width="1.6" x1="129.4" x2="129.4" y1="277.0" y2="145.9"></line><line class="s2" stroke-width="1.6" x1="126.4" x2="132.4" y1="277.0" y2="277.0"></line><line class="s2" stroke-width="1.6" x1="126.4" x2="132.4" y1="145.9" y2="145.9"></line><line class="s2" stroke-width="1.6" x1="155.1" x2="155.1" y1="260.6" y2="136.5"></line><line class="s2" stroke-width="1.6" x1="152.1" x2="158.1" y1="260.6" y2="260.6"></line><line class="s2" stroke-width="1.6" x1="152.1" x2="158.1" y1="136.5" y2="136.5"></line><line class="s2" stroke-width="1.6" x1="180.9" x2="180.9" y1="243.7" y2="127.6"></line><line class="s2" stroke-width="1.6" x1="177.9" x2="183.9" y1="243.7" y2="243.7"></line><line class="s2" stroke-width="1.6" x1="177.9" x2="183.9" y1="127.6" y2="127.6"></line><line class="s2" stroke-width="1.6" x1="206.6" x2="206.6" y1="226.4" y2="119.1"></line><line class="s2" stroke-width="1.6" x1="203.6" x2="209.6" y1="226.4" y2="226.4"></line><line class="s2" stroke-width="1.6" x1="203.6" x2="209.6" y1="119.1" y2="119.1"></line><line class="s2" stroke-width="1.6" x1="232.3" x2="232.3" y1="208.4" y2="111.3"></line><line class="s2" stroke-width="1.6" x1="229.3" x2="235.3" y1="208.4" y2="208.4"></line><line class="s2" stroke-width="1.6" x1="229.3" x2="235.3" y1="111.3" y2="111.3"></line><line class="s2" stroke-width="1.6" x1="258.1" x2="258.1" y1="189.4" y2="104.5"></line><line class="s2" stroke-width="1.6" x1="255.1" x2="261.1" y1="189.4" y2="189.4"></line><line class="s2" stroke-width="1.6" x1="255.1" x2="261.1" y1="104.5" y2="104.5"></line><line class="s2" stroke-width="1.6" x1="283.8" x2="283.8" y1="169.1" y2="99.0"></line><line class="s2" stroke-width="1.6" x1="280.8" x2="286.8" y1="169.1" y2="169.1"></line><line class="s2" stroke-width="1.6" x1="280.8" x2="286.8" y1="99.0" y2="99.0"></line><line class="s2" stroke-width="1.6" x1="309.6" x2="309.6" y1="146.2" y2="96.1"></line><line class="s2" stroke-width="1.6" x1="306.6" x2="312.6" y1="146.2" y2="146.2"></line><line class="s2" stroke-width="1.6" x1="306.6" x2="312.6" y1="96.1" y2="96.1"></line><line class="s2" stroke-width="1.6" x1="335.3" x2="335.3" y1="108.2" y2="108.2"></line><line class="s2" stroke-width="1.6" x1="332.3" x2="338.3" y1="108.2" y2="108.2"></line><line class="s2" stroke-width="1.6" x1="332.3" x2="338.3" y1="108.2" y2="108.2"></line><line class="s1" stroke-width="1.6" x1="88.7" x2="88.7" y1="321.3" y2="180.8"></line><line class="s1" stroke-width="1.6" x1="85.7" x2="91.7" y1="321.3" y2="321.3"></line><line class="s1" stroke-width="1.6" x1="85.7" x2="91.7" y1="180.8" y2="180.8"></line><line class="s1" stroke-width="1.6" x1="114.4" x2="114.4" y1="306.9" y2="171.3"></line><line class="s1" stroke-width="1.6" x1="111.4" x2="117.4" y1="306.9" y2="306.9"></line><line class="s1" stroke-width="1.6" x1="111.4" x2="117.4" y1="171.3" y2="171.3"></line><line class="s1" stroke-width="1.6" x1="140.2" x2="140.2" y1="292.2" y2="162.0"></line><line class="s1" stroke-width="1.6" x1="137.2" x2="143.2" y1="292.2" y2="292.2"></line><line class="s1" stroke-width="1.6" x1="137.2" x2="143.2" y1="162.0" y2="162.0"></line><line class="s1" stroke-width="1.6" x1="165.9" x2="165.9" y1="277.2" y2="153.1"></line><line class="s1" stroke-width="1.6" x1="162.9" x2="168.9" y1="277.2" y2="277.2"></line><line class="s1" stroke-width="1.6" x1="162.9" x2="168.9" y1="153.1" y2="153.1"></line><line class="s1" stroke-width="1.6" x1="191.7" x2="191.7" y1="261.8" y2="144.5"></line><line class="s1" stroke-width="1.6" x1="188.7" x2="194.7" y1="261.8" y2="261.8"></line><line class="s1" stroke-width="1.6" x1="188.7" x2="194.7" y1="144.5" y2="144.5"></line><line class="s1" stroke-width="1.6" x1="217.4" x2="217.4" y1="246.0" y2="136.3"></line><line class="s1" stroke-width="1.6" x1="214.4" x2="220.4" y1="246.0" y2="246.0"></line><line class="s1" stroke-width="1.6" x1="214.4" x2="220.4" y1="136.3" y2="136.3"></line><line class="s1" stroke-width="1.6" x1="243.1" x2="243.1" y1="229.8" y2="128.6"></line><line class="s1" stroke-width="1.6" x1="240.1" x2="246.1" y1="229.8" y2="229.8"></line><line class="s1" stroke-width="1.6" x1="240.1" x2="246.1" y1="128.6" y2="128.6"></line><line class="s1" stroke-width="1.6" x1="268.9" x2="268.9" y1="212.9" y2="121.5"></line><line class="s1" stroke-width="1.6" x1="265.9" x2="271.9" y1="212.9" y2="212.9"></line><line class="s1" stroke-width="1.6" x1="265.9" x2="271.9" y1="121.5" y2="121.5"></line><line class="s1" stroke-width="1.6" x1="294.6" x2="294.6" y1="195.1" y2="115.4"></line><line class="s1" stroke-width="1.6" x1="291.6" x2="297.6" y1="195.1" y2="195.1"></line><line class="s1" stroke-width="1.6" x1="291.6" x2="297.6" y1="115.4" y2="115.4"></line><line class="s1" stroke-width="1.6" x1="320.4" x2="320.4" y1="175.9" y2="110.5"></line><line class="s1" stroke-width="1.6" x1="317.4" x2="323.4" y1="175.9" y2="175.9"></line><line class="s1" stroke-width="1.6" x1="317.4" x2="323.4" y1="110.5" y2="110.5"></line><line class="s1" stroke-width="1.6" x1="346.1" x2="346.1" y1="154.3" y2="108.3"></line><line class="s1" stroke-width="1.6" x1="343.1" x2="349.1" y1="154.3" y2="154.3"></line><line class="s1" stroke-width="1.6" x1="343.1" x2="349.1" y1="108.3" y2="108.3"></line><circle class="s0" cx="83.3" cy="237.2" r="2.4"></circle><circle class="s0" cx="109.0" cy="224.4" r="2.4"></circle><circle class="s0" cx="134.8" cy="211.4" r="2.4"></circle><circle class="s0" cx="160.5" cy="198.5" r="2.4"></circle><circle class="s0" cx="186.3" cy="185.7" r="2.4"></circle><circle class="s0" cx="212.0" cy="172.8" r="2.4"></circle><circle class="s0" cx="237.7" cy="159.8" r="2.4"></circle><circle class="s0" cx="263.5" cy="147.0" r="2.4"></circle><circle class="s0" cx="289.2" cy="134.0" r="2.4"></circle><circle class="s0" cx="315.0" cy="121.2" r="2.4"></circle><circle class="s0" cx="340.7" cy="108.2" r="2.4"></circle><text class="ch-strong" font-size="13" text-anchor="end" x="360.0" y="258.5">At 49 of 50 (98%):</text><text class="" font-size="13" text-anchor="end" x="360.0" y="274.7">Wald [94.1%, 101.9%]</text><text class="" font-size="13" text-anchor="end" x="360.0" y="290.8">Wilson [89.5%, 99.6%]</text></g><text class="ch-strong" font-size="13.5" text-anchor="middle" x="406.0" y="440">Observed success rate</text></svg></div><figcaption><span class="fig-no">Figure 1.</span> Near 0% and 100% the Wald interval runs past the boundary, and the Wilson interval stays inside it. Both 95% intervals at n = 50. Source: equations (3) and (4).</figcaption></figure>
+<h3 id="when-wilson-matters-in-agent-evaluation">When Wilson matters in agent evaluation<a aria-hidden="true" class="anchor" href="#when-wilson-matters-in-agent-evaluation">#</a></h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Scenario</th>
+<th>Use Wilson?</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Overall success rate = 85%, n = 500</td>
+<td>Either works: both give similar CIs</td>
+</tr>
+<tr>
+<td>Per-category rate = 98%, n = 50 (easy tasks)</td>
+<td><strong>Yes</strong>: naive overshoots 100%</td>
+</tr>
+<tr>
+<td>Per-category rate = 5%, n = 40 (failure-prone tasks)</td>
+<td><strong>Yes</strong>: naive undershoots 0%</td>
+</tr>
+<tr>
+<td>Hallucination rate = 0.5%, n = 2,000</td>
+<td><strong>Yes</strong>: near 0%, only 10 events observed</td>
+</tr>
+</tbody>
+</table></div>
+<p>Wilson is generally at least as good as the naive interval and clearly better near the boundaries. Agent evaluation involves a lot of small categories with extreme success rates, so I’d make Wilson the default. <a href="/blog/agent-eval/03-problems-that-are-easy-to-miss/">Part 03</a> shows how an aggregate score can hide a weak category.</p>
+<p>In Python, the library route is <code>statsmodels.stats.proportion.proportion_confint(count, nobs, method='wilson')</code>, with <code>count</code> successes out of <code>nobs</code> tasks. The first script in Run it yourself computes it directly.</p>
+<h3 id="bootstrap-intervals-for-complex-metrics">Bootstrap intervals for complex metrics<a aria-hidden="true" class="anchor" href="#bootstrap-intervals-for-complex-metrics">#</a></h3>
+<p>For more complex metrics, such as trajectory quality scores, weighted step-level metrics or NDCG-style rankings, use <strong>bootstrap confidence intervals</strong>. The bootstrap doesn’t assume any particular distribution. It does assume the trajectories are independent, so with clustered tasks (covered below), resample whole clusters. For 500 evaluated trajectories:</p>
+<ol>
+<li>Resample 500 trajectories <em>with replacement</em>, so one can be drawn more than once.</li>
+<li>Compute the metric on the resample.</li>
+<li>Repeat 1,000 times.</li>
+<li>Take the 2.5th and 97.5th percentiles of the 1,000 values. That’s your 95% CI.</li>
+</ol>
+<p>The same recipe handles the variable-length trajectories of <a href="/blog/agent-eval/01-why-agent-evaluation-is-harder/">Part 01</a>, whose standard error is hard to work out analytically. Miller calls the bootstrap “unnecessary unless a complicated sampling scheme or estimator is being used” [<a class="cite" href="#ref-1">1</a>].
+For a plain mean of per-task scores, equation (2) is enough.</p>
+</section><section class="sec"><div class="kicker">// § 03</div><h2 id="comparing-two-agents-use-paired-differences">Comparing two agents: use paired differences<a aria-hidden="true" class="anchor" href="#comparing-two-agents-use-paired-differences">#</a></h2>
+<p>When you compare Agent A and Agent B on the same task set, don’t compare the two aggregate scores as if they were independent. Compute the <strong>per-task difference</strong> and analyze that.</p>
+<p>The reason is that both agents tend to find the same tasks easy and the same tasks hard. Task difficulty is noise the two share. It inflates the variance of an unpaired comparison and cancels out of a paired one.</p>
+<p>In this illustrative example on 500 tasks, each task’s paired difference is +1, −1 or 0. A result is significant at the 5% level when its 95% interval excludes zero.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th></th>
+<th>Unpaired</th>
+<th>Paired (same 500 tasks)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Agent A</td>
+<td>85.0% (SE 1.6%)</td>
+<td>85.0%</td>
+</tr>
+<tr>
+<td>Agent B</td>
+<td>88.0% (SE 1.5%)</td>
+<td>88.0%</td>
+</tr>
+<tr>
+<td>Difference</td>
+<td>+3.0pp</td>
+<td>+3.0pp</td>
+</tr>
+<tr>
+<td>SE of the difference</td>
+<td><span class="math-inline">\(\sqrt{1.6^2 + 1.5^2} = 2.19\text{pp}\)</span></td>
+<td>1.4pp</td>
+</tr>
+<tr>
+<td>95% CI</td>
+<td>3.0 ± 1.96 × 2.19 = [−1.3, +7.3]</td>
+<td>3.0 ± 1.96 × 1.4 = [+0.3, +5.7]</td>
+</tr>
+<tr>
+<td>Verdict</td>
+<td>includes zero, not significant</td>
+<td>excludes zero, significant (p ≈ 0.032)</td>
+</tr>
+</tbody>
+</table></div>
+<p>The paired analysis gave a 36% smaller standard error with no additional data.
+The same +3.0pp improvement went from “indistinguishable from noise” to “statistically significant”.
+The only change was that the analysis used the fact that both agents ran on the same tasks.</p>
+<h3 id="why-pairing-reduces-variance">Why pairing reduces variance<a aria-hidden="true" class="anchor" href="#why-pairing-reduces-variance">#</a></h3>
+<p>Treat the two agents as independent, and the variance of the difference between their mean scores is</p>
+<div class="math-display">\[\operatorname{Var}_{\text{unpaired}} = \frac{\operatorname{Var}(s_A) + \operatorname{Var}(s_B)}{n} \tag{6}\]</div>
+<p>where <span class="math-inline">\(s_A\)</span> and <span class="math-inline">\(s_B\)</span> are the agents’ per-task scores, <span class="math-inline">\(\operatorname{Var}\)</span> is the variance across tasks and <span class="math-inline">\(n\)</span> is the number of tasks.</p>
+<p>In words: the two agents’ noise adds up.</p>
+<p>Pairing the tasks subtracts the part they share:</p>
+<div class="math-display">\[\operatorname{Var}_{\text{paired}} = \frac{\operatorname{Var}(s_A) + \operatorname{Var}(s_B) - 2 \operatorname{Cov}(s_A, s_B)}{n} \tag{7}\]</div>
+<p>where the covariance <span class="math-inline">\(\operatorname{Cov}(s_A, s_B)\)</span> measures how the two agents’ scores move together across tasks. Divided by both standard deviations, it gives their correlation <span class="math-inline">\(\rho_{AB}\)</span>, between −1 and 1.</p>
+<p>In words: the paired variance is the unpaired one minus <span class="math-inline">\(2 \operatorname{Cov}(s_A, s_B)/n\)</span>.</p>
+<p>Because the agents agree on which tasks are easy and hard, their scores have positive covariance, <span class="math-inline">\(\operatorname{Cov}(s_A, s_B) &gt; 0\)</span>. The stronger the correlation between the two agents’ per-task scores, the larger the reduction. When their score variances are similar, the variance of the difference shrinks by a fraction equal to that correlation, so <span class="math-inline">\(\operatorname{Var}_{\text{paired}} \approx (1 - \rho_{AB}) \operatorname{Var}_{\text{unpaired}}\)</span>:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Correlation <span class="math-inline">\(\rho_{AB}\)</span></th>
+<th>Typical pair</th>
+<th>Variance</th>
+<th>Standard error</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0.0</td>
+<td>completely unrelated agents</td>
+<td>no reduction</td>
+<td>no reduction</td>
+</tr>
+<tr>
+<td>0.5</td>
+<td>moderately similar agents</td>
+<td>50% smaller</td>
+<td>about 29% smaller</td>
+</tr>
+<tr>
+<td>0.9</td>
+<td>two checkpoints of the same model</td>
+<td>90% smaller</td>
+<td>about 68% smaller</td>
+</tr>
+</tbody>
+</table></div>
+<p>For agents the correlation is usually strong, because both agents work from the same task description, tools and environment. In the worked example above, a correlation of about 0.6 between the two agents’ per-task outcomes is what reduced the standard error by 36%.</p>
+<p>If both agents ran on the same tasks, pairing costs nothing, so use it. Miller gives both formulas and recommends “using the paired version of the standard error estimate wherever practicable” [<a class="cite" href="#ref-1">1</a>].</p>
+<figure class="fig"><div class="fig-card"><svg aria-label="Paired SE of the difference falling from 2.19pp to 0.77pp as ρ_AB rises from 0 to 0.88" height="420" role="img" viewbox="0 0 760 420" width="760" xmlns="http://www.w3.org/2000/svg"><text class="ch-title" font-size="21" x="0" y="30">Pairing shrinks the SE as two agents' scores correlate</text><text font-size="13.5" x="0" y="52">Per-agent SEs of 1.6pp and 1.5pp at n = 500 (illustrative)</text><line class="s1" stroke-width="2.4" x1="0" x2="20" y1="75.5" y2="75.5"></line><text class="ch-strong" font-size="13" x="28" y="80">paired SE</text><text class="ch-strong" font-size="13" x="10" y="110">SE of the difference (pp)</text><line class="ch-grid" stroke-width="1" x1="64.0" x2="734.0" y1="362.0" y2="362.0"></line><text font-size="13" text-anchor="end" x="54.0" y="366.5">0</text><line class="ch-grid" stroke-width="1" x1="64.0" x2="734.0" y1="316.6" y2="316.6"></line><text font-size="13" text-anchor="end" x="54.0" y="321.1">0.5</text><line class="ch-grid" stroke-width="1" x1="64.0" x2="734.0" y1="271.2" y2="271.2"></line><text font-size="13" text-anchor="end" x="54.0" y="275.7">1</text><line class="ch-grid" stroke-width="1" x1="64.0" x2="734.0" y1="225.8" y2="225.8"></line><text font-size="13" text-anchor="end" x="54.0" y="230.3">1.5</text><line class="ch-grid" stroke-width="1" x1="64.0" x2="734.0" y1="180.5" y2="180.5"></line><text font-size="13" text-anchor="end" x="54.0" y="185.0">2</text><line class="ch-grid" stroke-width="1" x1="64.0" x2="734.0" y1="135.1" y2="135.1"></line><text font-size="13" text-anchor="end" x="54.0" y="139.6">2.5</text><text font-size="13" text-anchor="middle" x="64.0" y="384.0">0</text><text font-size="13" text-anchor="middle" x="198.0" y="384.0">0.2</text><text font-size="13" text-anchor="middle" x="332.0" y="384.0">0.4</text><text font-size="13" text-anchor="middle" x="466.0" y="384.0">0.6</text><text font-size="13" text-anchor="middle" x="600.0" y="384.0">0.8</text><text font-size="13" text-anchor="middle" x="734.0" y="384.0">1</text><line class="ch-axis" stroke-width="1" x1="64.0" x2="734.0" y1="362.0" y2="362.0"></line><text class="ch-strong" font-size="13.5" text-anchor="middle" x="399.0" y="408.0">Correlation of the two agents' per-task scores (ρ_AB)</text><line class="s0" stroke-dasharray="5 5" stroke-width="1.3" x1="64.0" x2="734.0" y1="162.9" y2="162.9"></line><text class="" font-size="13" text-anchor="start" x="77.4" y="155.7">unpaired: 2.19</text><line class="s3" stroke-dasharray="5 5" stroke-width="1.3" x1="64.0" x2="734.0" y1="223.1" y2="223.1"></line><text class="" font-size="13" text-anchor="start" x="77.4" y="237.6">below 1.53pp, the CI of a +3.0pp gain excludes zero</text><polyline class="line s1" fill="none" points="64.0,162.9 69.9,163.8 75.8,164.7 81.7,165.6 87.6,166.5 93.4,167.3 99.3,168.2 105.2,169.1 111.1,170.0 117.0,170.9 122.9,171.9 128.8,172.8 134.7,173.7 140.6,174.6 146.5,175.6 152.3,176.5 158.2,177.4 164.1,178.4 170.0,179.3 175.9,180.3 181.8,181.2 187.7,182.2 193.6,183.2 199.5,184.1 205.4,185.1 211.2,186.1 217.1,187.1 223.0,188.1 228.9,189.1 234.8,190.1 240.7,191.1 246.6,192.1 252.5,193.2 258.4,194.2 264.2,195.2 270.1,196.3 276.0,197.3 281.9,198.4 287.8,199.5 293.7,200.5 299.6,201.6 305.5,202.7 311.4,203.8 317.3,204.9 323.1,206.0 329.0,207.1 334.9,208.3 340.8,209.4 346.7,210.5 352.6,211.7 358.5,212.8 364.4,214.0 370.3,215.2 376.2,216.4 382.0,217.6 387.9,218.8 393.8,220.0 399.7,221.2 405.6,222.5 411.5,223.7 417.4,225.0 423.3,226.3 429.2,227.6 435.0,228.9 440.9,230.2 446.8,231.5 452.7,232.8 458.6,234.2 464.5,235.5 470.4,236.9 476.3,238.3 482.2,239.7 488.1,241.2 493.9,242.6 499.8,244.1 505.7,245.6 511.6,247.1 517.5,248.6 523.4,250.1 529.3,251.7 535.2,253.3 541.1,254.9 546.9,256.5 552.8,258.2 558.7,259.9 564.6,261.6 570.5,263.3 576.4,265.1 582.3,266.9 588.2,268.8 594.1,270.7 600.0,272.6 605.8,274.6 611.7,276.6 617.6,278.6 623.5,280.7 629.4,282.9 635.3,285.1 641.2,287.4 647.1,289.8 653.0,292.2" stroke-width="2.2"></polyline><line class="s0" stroke-dasharray="5 5" stroke-width="1.3" x1="653.0" x2="653.0" y1="362.0" y2="126.0"></line><text class="" font-size="13" text-anchor="end" x="646.3" y="334.8">pass/fail scores at 85% and 88% can't correlate above 0.88</text><circle class="s1" cx="462.0" cy="235.0" r="5.0"></circle><text class="ch-strong" font-size="13" text-anchor="end" x="445.9" y="269.4">worked example: ρ_AB ≈ 0.6, SE 1.40</text></svg></div><figcaption><span class="fig-no">Figure 2.</span> The more two agents agree on which tasks are hard, the smaller the SE of their difference. SE of the difference against their correlation <span class="math-inline">\(\rho_{AB}\)</span>, for illustrative per-agent SEs of 1.6pp and 1.5pp at n = 500. Pass/fail scores at 85% and 88% can’t correlate above 0.88. Source: equations (6) and (7).</figcaption></figure>
+</section><section class="sec"><div class="kicker">// § 04</div><h2 id="clustered-standard-errors-when-tasks-arent-independent">Clustered standard errors: when tasks aren’t independent<a aria-hidden="true" class="anchor" href="#clustered-standard-errors-when-tasks-arent-independent">#</a></h2>
+<p>Agent benchmarks often have grouped structure because of how their tasks are created. I’ll call each group a cluster. Common sources of clustering:</p>
+<ul>
+<li><strong>Shared repositories:</strong> 20 coding tasks from the same repo. If the agent can’t find its way around that codebase, all 20 fail.</li>
+<li><strong>Conversation templates:</strong> 15 customer support tasks generated from the same intent template.</li>
+<li><strong>Seed queries:</strong> 10 variations of the same search query with swapped parameters.</li>
+<li><strong>Synthetic data pipelines:</strong> hundreds of tasks generated by an LLM from a small set of seed prompts.</li>
+<li><strong>Shared user intents:</strong> tasks that test the same underlying capability (for example, “find and replace across files”) in different surface forms.</li>
+</ul>
+<p>Tasks in a group tend to succeed or fail together. If the agent can’t handle Repository X’s build system, it fails all 20 tasks from that repo. Those 20 results carry about as much information as 1.</p>
+<p>A naive standard error treats every task as independent. That makes the SE too small and makes differences look more significant than they are.</p>
+<h3 id="how-clustering-inflates-the-standard-error">How clustering inflates the standard error<a aria-hidden="true" class="anchor" href="#how-clustering-inflates-the-standard-error">#</a></h3>
+<p>Miller’s clustered standard error, his Eq. 4, adds a term for the correlation inside each cluster [<a class="cite" href="#ref-1">1</a>]:</p>
+<div class="math-display">\[\begin{aligned}
+\operatorname{SE}^2_{\text{clustered}} = {} &amp; \operatorname{SE}^2_{\text{naive}} \\
+&amp; + \frac{1}{n^2} \sum_{c} \sum_{i} \sum_{j \neq i} (s_{i,c} - \bar s)(s_{j,c} - \bar s)
+\end{aligned} \tag{8}\]</div>
+<p>where <span class="math-inline">\(c\)</span> indexes the clusters (for example, a task’s repository) and <span class="math-inline">\(i\)</span> and <span class="math-inline">\(j\)</span> index tasks within cluster <span class="math-inline">\(c\)</span>. <span class="math-inline">\(s_{i,c}\)</span> is the score of task <span class="math-inline">\(i\)</span> in cluster <span class="math-inline">\(c\)</span>, and <span class="math-inline">\(\bar s\)</span> the overall mean score. <span class="math-inline">\(\operatorname{SE}_{\text{naive}}\)</span> is equation (1) or (2), which Miller calls the CLT standard error, after the central limit theorem.</p>
+<p>In words: the naive variance plus how much each pair of tasks in a cluster moves together.</p>
+<p>The second term is the <strong>cross-term</strong>, which captures correlation within a cluster. If tasks in a cluster tend to succeed or fail together, the term is large and positive, and the SE grows.</p>
+<p>If tasks within a cluster are uncorrelated, the cross-term is about zero and the clustered SE matches the naive one. Clustering then doesn’t matter, because all tasks are effectively independent. If they are perfectly correlated, each cluster counts as one observation, so the effective n is the number of clusters. Ten variants of the same task then make one data point.</p>
+<p>Between these extremes, the intracluster correlation (ICC), written <span class="math-inline">\(\rho\)</span>, measures how alike two tasks from one cluster are, from 0 to 1. For equal clusters of <span class="math-inline">\(m\)</span> tasks, the cross-term is about <span class="math-inline">\((m - 1)\rho\)</span> times <span class="math-inline">\(\operatorname{SE}^2_{\text{naive}}\)</span>. That leaves <span class="math-inline">\(n_{\text{eff}} = n / (1 + (m - 1)\rho)\)</span> effective tasks, the formula <a href="/blog/agent-eval/04-a-practical-framework/">Part 04</a> uses for planning.</p>
+<p>Take an illustrative benchmark of 500 tasks from 50 independent scenarios of 10 variants each, with a within-scenario correlation of 0.5.
+The naive SE treats all 500 as independent and gives 1.6% at 85% success.
+The correlation leaves <span class="math-inline">\(500 / (1 + 9 \times 0.5) \approx 91\)</span> effective tasks, and the clustered SE is <span class="math-inline">\(1.597\% \times \sqrt{5.5} \approx 3.7\%\)</span>.
+The naive SE is 2.3 times too narrow.</p>
+<p>The effect is large on real evals. Miller reports these standard errors for Anthropic models [<a class="cite" href="#ref-1">1</a>], and MGSM’s size comes from the benchmark’s own paper [<a class="cite" href="#ref-2">2</a>]:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Benchmark</th>
+<th>Naive (CLT) SE</th>
+<th>Clustered SE</th>
+<th>Ratio</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>MGSM: 250 math problems × 10 languages = 2,500 questions</td>
+<td>0.86%</td>
+<td>1.62%</td>
+<td>1.88</td>
+</tr>
+<tr>
+<td>DROP: grouped passages with several questions each, scored by F1</td>
+<td>0.44 F1 points</td>
+<td>1.34 F1 points</td>
+<td>3.05</td>
+</tr>
+</tbody>
+</table></div>
+<p>A result that looks “highly significant” with the naive SE can stop being significant with the clustered SE. A 3x multiplier, as on DROP, means the effective sample size is roughly 1/9th of what the question count suggests.</p>
+<p>This is a common mistake in agent evaluation. Benchmark creators generate variations to increase the sample size, such as translated versions, parameter swaps and template-based generation. The variations are correlated, though, so the effective sample size shrinks toward the number of <em>independent seed tasks</em>.</p>
+</section><section class="sec"><div class="kicker">// § 05</div><h2 id="power-analysis-can-my-eval-even-detect-this">Power analysis: can my eval even detect this?<a aria-hidden="true" class="anchor" href="#power-analysis-can-my-eval-even-detect-this">#</a></h2>
+<p>Power analysis asks: if Agent B is truly 3pp better than Agent A, how likely is my evaluation to detect it?</p>
+<p>The usual target is 80% power, meaning an 80% chance of detecting an improvement that is really there. Well below that, you’re flipping coins. The numbers below are for one agent against a known target, at an 85% base rate, the expected baseline success rate:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Task set</th>
+<th>Independent units</th>
+<th>Power for a true 3pp gain</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>500 independent tasks</td>
+<td>500</td>
+<td>47%, a coin flip that misses the gain about half the time</td>
+</tr>
+<tr>
+<td>500 tasks in 50 perfectly correlated clusters</td>
+<td>50</td>
+<td>9%, almost useless</td>
+</tr>
+<tr>
+<td>1,000 independent tasks</td>
+<td>1,000</td>
+<td>76%, just short of the target</td>
+</tr>
+<tr>
+<td>2,000 independent tasks</td>
+<td>2,000</td>
+<td>96%, solid</td>
+</tr>
+</tbody>
+</table></div>
+<p>The quantity to know is the <strong>Minimum Detectable Effect (MDE)</strong>: the smallest improvement your eval can reliably detect at 80% power.</p>
+<h3 id="four-variables-fix-three-solve-for-the-fourth">Four variables: fix three, solve for the fourth<a aria-hidden="true" class="anchor" href="#four-variables-fix-three-solve-for-the-fourth">#</a></h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Symbol</th>
+<th>Name</th>
+<th>Meaning</th>
+<th>Usual value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><span class="math-inline">\(n\)</span></td>
+<td>sample size</td>
+<td>number of independent tasks</td>
+<td></td>
+</tr>
+<tr>
+<td><span class="math-inline">\(\delta\)</span></td>
+<td>effect size</td>
+<td>how big the real improvement is</td>
+<td></td>
+</tr>
+<tr>
+<td><span class="math-inline">\(\alpha\)</span></td>
+<td>significance level</td>
+<td>false-positive rate</td>
+<td>0.05</td>
+</tr>
+<tr>
+<td><span class="math-inline">\(1 - \beta\)</span></td>
+<td>power</td>
+<td>chance of detecting the effect</td>
+<td>0.80</td>
+</tr>
+</tbody>
+</table></div>
+<p>Fix any three and the fourth follows. Solving for <span class="math-inline">\(\delta\)</span> gives the MDE:</p>
+<div class="math-display">\[\delta = (z_{\alpha/2} + z_\beta)\,\frac{\sigma}{\sqrt{n}} \tag{9}\]</div>
+<p>where <span class="math-inline">\(z_{\alpha/2} = 1.96\)</span> for a two-sided test at <span class="math-inline">\(\alpha = 0.05\)</span>, which counts a change in either direction. <span class="math-inline">\(z_\beta = 0.842\)</span> gives 80% power, and <span class="math-inline">\(\sigma = \sqrt{p(1 - p)}\)</span> for a pass/fail metric with base rate <span class="math-inline">\(p\)</span>. Count only <em>independent</em> tasks in <span class="math-inline">\(n\)</span>, or clusters if the tasks are clustered.</p>
+<p>In words: the smallest true gain you can expect to catch is about 2.8 standard errors.</p>
+<p>Solving for <span class="math-inline">\(n\)</span> gives the sample size:</p>
+<div class="math-display">\[n = \frac{(z_{\alpha/2} + z_\beta)^2 \, \sigma^2}{\delta^2} \tag{10}\]</div>
+<p>with the symbols of equation (9).</p>
+<p>In words: halving the effect you want to detect takes four times the tasks.</p>
+<p>Solving for the power gives the formula behind the table above:</p>
+<div class="math-display">\[1 - \beta \approx \Phi\!\left( \frac{\delta \sqrt{n}}{\sigma} - z_{\alpha/2} \right) \tag{11}\]</div>
+<p>where <span class="math-inline">\(\Phi\)</span> is the standard normal cumulative distribution function. The approximation ignores the tiny chance of a significant result in the wrong direction.</p>
+<p>In words: power is the chance that the measured gain clears the significance threshold.</p>
+<p>For 500 independent tasks at an 85% base rate, <span class="math-inline">\(\sigma = \sqrt{0.85 \times 0.15} = 0.357\)</span>.
+The MDE is then <span class="math-inline">\(2.802 \times 0.357 / \sqrt{500} = 2.802 \times 0.357 / 22.36 = 0.045\)</span>, or 4.5pp.</p>
+<p>So with 500 tasks at an 85% base rate, I can detect differences of 4.5pp or more with 80% power.
+At the same settings, the MDE falls with the number of tasks:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Tasks, n</th>
+<th>MDE</th>
+<th>Good for</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>100</td>
+<td>10.0pp</td>
+<td>only large regressions</td>
+</tr>
+<tr>
+<td>500</td>
+<td>4.5pp</td>
+<td>major improvements</td>
+</tr>
+<tr>
+<td>1,000</td>
+<td>3.2pp</td>
+<td>iteration</td>
+</tr>
+<tr>
+<td>5,000</td>
+<td>1.4pp</td>
+<td>fine-grained comparison</td>
+</tr>
+</tbody>
+</table></div>
+<p>Two agents on separate task sets multiply these MDEs by <span class="math-inline">\(\sqrt{2}\)</span>, and pairing can win that back.</p>
+<figure class="fig"><div class="fig-card"><svg aria-label="Power against the number of tasks for a true 3pp gain at an 85% base rate, with the 80% target marked" height="420" role="img" viewbox="0 0 760 420" width="760" xmlns="http://www.w3.org/2000/svg"><text class="ch-title" font-size="21" x="0" y="30">A 3pp gain at an 85% base rate needs over 1,000 tasks</text><text font-size="13.5" x="0" y="52">Power of the single-proportion test (α = 0.05, two-sided) for a true 3pp gain</text><line class="s1" stroke-width="2.4" x1="0" x2="20" y1="75.5" y2="75.5"></line><text class="ch-strong" font-size="13" x="28" y="80">power</text><text class="ch-strong" font-size="13" x="10" y="110">Power (%)</text><line class="ch-grid" stroke-width="1" x1="64.0" x2="734.0" y1="362.0" y2="362.0"></line><text font-size="13" text-anchor="end" x="54.0" y="366.5">0%</text><line class="ch-grid" stroke-width="1" x1="64.0" x2="734.0" y1="319.1" y2="319.1"></line><text font-size="13" text-anchor="end" x="54.0" y="323.6">20%</text><line class="ch-grid" stroke-width="1" x1="64.0" x2="734.0" y1="276.2" y2="276.2"></line><text font-size="13" text-anchor="end" x="54.0" y="280.7">40%</text><line class="ch-grid" stroke-width="1" x1="64.0" x2="734.0" y1="233.3" y2="233.3"></line><text font-size="13" text-anchor="end" x="54.0" y="237.8">60%</text><line class="ch-grid" stroke-width="1" x1="64.0" x2="734.0" y1="190.4" y2="190.4"></line><text font-size="13" text-anchor="end" x="54.0" y="194.9">80%</text><line class="ch-grid" stroke-width="1" x1="64.0" x2="734.0" y1="147.5" y2="147.5"></line><text font-size="13" text-anchor="end" x="54.0" y="152.0">100%</text><text font-size="13" text-anchor="middle" x="64.0" y="384.0">50</text><text font-size="13" text-anchor="middle" x="177.4" y="384.0">100</text><text font-size="13" text-anchor="middle" x="290.9" y="384.0">200</text><text font-size="13" text-anchor="middle" x="440.8" y="384.0">500</text><text font-size="13" text-anchor="middle" x="554.2" y="384.0">1,000</text><text font-size="13" text-anchor="middle" x="667.6" y="384.0">2,000</text><text font-size="13" text-anchor="middle" x="734.0" y="384.0">3,000</text><line class="ch-axis" stroke-width="1" x1="64.0" x2="734.0" y1="362.0" y2="362.0"></line><text class="ch-strong" font-size="13.5" text-anchor="middle" x="399.0" y="408.0">Number of independent tasks (log scale)</text><line class="s0" stroke-dasharray="5 5" stroke-width="1.3" x1="64.0" x2="734.0" y1="190.4" y2="190.4"></line><text font-size="12.5" text-anchor="end" x="730.0" y="183.4">80% target</text><polyline class="line s1" fill="none" points="64.0,343.6 67.4,343.3 70.7,343.1 74.0,342.9 77.4,342.7 80.8,342.5 84.1,342.3 87.5,342.0 90.8,341.8 94.1,341.5 97.5,341.3 100.9,341.1 104.2,340.8 107.5,340.5 110.9,340.3 114.2,340.0 117.6,339.7 121.0,339.4 124.3,339.2 127.6,338.9 131.0,338.6 134.4,338.3 137.7,338.0 141.0,337.7 144.4,337.3 147.8,337.0 151.1,336.7 154.5,336.3 157.8,336.0 161.1,335.6 164.5,335.3 167.9,334.9 171.2,334.5 174.5,334.1 177.9,333.8 181.2,333.4 184.6,332.9 188.0,332.5 191.3,332.1 194.7,331.7 198.0,331.2 201.3,330.8 204.7,330.3 208.0,329.9 211.4,329.4 214.8,328.9 218.1,328.4 221.5,327.9 224.8,327.4 228.2,326.9 231.5,326.3 234.8,325.8 238.2,325.2 241.5,324.6 244.9,324.1 248.3,323.5 251.6,322.9 255.0,322.2 258.3,321.6 261.7,321.0 265.0,320.3 268.3,319.6 271.7,319.0 275.0,318.3 278.4,317.5 281.8,316.8 285.1,316.1 288.5,315.3 291.8,314.6 295.2,313.8 298.5,313.0 301.8,312.2 305.2,311.3 308.5,310.5 311.9,309.6 315.2,308.7 318.6,307.8 322.0,306.9 325.3,306.0 328.7,305.0 332.0,304.1 335.3,303.1 338.7,302.1 342.0,301.0 345.4,300.0 348.8,298.9 352.1,297.9 355.5,296.7 358.8,295.6 362.2,294.5 365.5,293.3 368.8,292.1 372.2,290.9 375.5,289.7 378.9,288.5 382.2,287.2 385.6,285.9 389.0,284.6 392.3,283.3 395.7,281.9 399.0,280.6 402.3,279.2 405.7,277.8 409.0,276.3 412.4,274.9 415.8,273.4 419.1,271.9 422.5,270.4 425.8,268.8 429.2,267.3 432.5,265.7 435.8,264.1 439.2,262.5 442.5,260.8 445.9,259.2 449.2,257.5 452.6,255.8 456.0,254.1 459.3,252.3 462.7,250.6 466.0,248.8 469.3,247.0 472.7,245.2 476.1,243.4 479.4,241.6 482.8,239.8 486.1,237.9 489.4,236.1 492.8,234.2 496.2,232.3 499.5,230.4 502.8,228.5 506.2,226.6 509.5,224.7 512.9,222.8 516.2,220.9 519.6,219.0 523.0,217.1 526.3,215.2 529.7,213.3 533.0,211.4 536.3,209.5 539.7,207.6 543.0,205.7 546.4,203.9 549.8,202.0 553.1,200.2 556.5,198.4 559.8,196.6 563.2,194.8 566.5,193.0 569.8,191.3 573.2,189.5 576.5,187.8 579.9,186.2 583.2,184.5 586.6,182.9 590.0,181.3 593.3,179.8 596.7,178.2 600.0,176.8 603.3,175.3 606.7,173.9 610.0,172.5 613.4,171.2 616.8,169.9 620.1,168.6 623.5,167.4 626.8,166.2 630.2,165.1 633.5,164.0 636.8,162.9 640.2,161.9 643.5,161.0 646.9,160.0 650.2,159.1 653.6,158.3 657.0,157.5 660.3,156.7 663.7,156.0 667.0,155.3 670.3,154.7 673.7,154.1 677.0,153.5 680.4,153.0 683.8,152.5 687.1,152.0 690.5,151.6 693.8,151.2 697.2,150.8 700.5,150.5 703.8,150.2 707.2,149.9 710.5,149.6 713.9,149.4 717.2,149.2 720.6,149.0 724.0,148.8 727.3,148.6 730.7,148.5 734.0,148.3" stroke-width="2.2"></polyline><circle class="s1" cx="64.0" cy="343.6" r="5.0"></circle><circle class="s1" cx="440.8" cy="261.7" r="5.0"></circle><circle class="s1" cx="554.2" cy="199.6" r="5.0"></circle><circle class="s1" cx="667.6" cy="155.2" r="5.0"></circle><text class="ch-strong" font-size="13" text-anchor="start" x="75.3" y="332.0">50: 9%</text><text class="ch-strong" font-size="13" text-anchor="start" x="452.1" y="280.5">500: 47%</text><text class="ch-strong" font-size="13" text-anchor="end" x="542.9" y="173.2">1,000: 76%</text><text class="ch-strong" font-size="13" text-anchor="middle" x="667.6" y="141.0">2,000: 96%</text><line class="s0" stroke-dasharray="5 5" stroke-width="1.3" x1="571.6" x2="571.6" y1="362.0" y2="126.0"></line><text class="ch-strong" font-size="13" text-anchor="start" x="579.1" y="314.8">1,112 tasks for 80%</text></svg></div><figcaption><span class="fig-no">Figure 3.</span> A 3pp gain at an 85% base rate needs more than 1,000 independent tasks for 80% power. Power of the single-proportion test by number of tasks. Source: equation (11).</figcaption></figure>
+<h3 id="three-designs-three-mde-formulas">Three designs, three MDE formulas<a aria-hidden="true" class="anchor" href="#three-designs-three-mde-formulas">#</a></h3>
+<p>The MDE depends on what you’re comparing. The formula above is for a <strong>single-proportion</strong> test, which asks whether one agent’s success rate differs from a known target. Agent evaluation usually involves one of three designs:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Design</th>
+<th>Example</th>
+<th>MDE</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1. One agent vs. a known target</td>
+<td>“Is our agent’s success rate different from 80%?”</td>
+<td><span class="math-inline">\(\delta_1\)</span></td>
+</tr>
+<tr>
+<td>2. Two agents, independent task sets</td>
+<td>Agent A ran on 500 tasks and Agent B on a different 500</td>
+<td><span class="math-inline">\(\delta_2\)</span></td>
+</tr>
+<tr>
+<td>3. Two agents, same tasks (paired)</td>
+<td>Both agents ran on the same 500 tasks</td>
+<td><span class="math-inline">\(\delta_3\)</span></td>
+</tr>
+</tbody>
+</table></div>
+<div class="math-display">\[\begin{aligned}
+\delta_1 &amp;= (z_{\alpha/2} + z_\beta)\,\frac{\sigma}{\sqrt{n}} \\
+\delta_2 &amp;= (z_{\alpha/2} + z_\beta)\,\sigma \sqrt{\frac{1}{n_A} + \frac{1}{n_B}} \\
+\delta_3 &amp;= (z_{\alpha/2} + z_\beta)\,\frac{\sigma_D}{\sqrt{n}}
+\end{aligned} \tag{12}\]</div>
+<p>where <span class="math-inline">\(n_A\)</span> and <span class="math-inline">\(n_B\)</span> are the two task-set sizes in design 2. In design 3, <span class="math-inline">\(\sigma_D\)</span> is the standard deviation of the per-task differences <span class="math-inline">\(D_i = s_{B,i} - s_{A,i}\)</span>. Here <span class="math-inline">\(s_{A,i}\)</span> and <span class="math-inline">\(s_{B,i}\)</span> are the two agents’ scores on task <span class="math-inline">\(i\)</span>.</p>
+<p>In words: each design multiplies the same 2.8 by the noise of its own comparison.</p>
+<p>Design 2 needs more tasks because task difficulty can’t cancel out. Design 3, the paired one, is almost always what you want for agent evaluation. It gives a <strong>smaller MDE</strong> than design 2 with as many tasks per agent, which is the pairing effect seen from the planning side.</p>
+<p>Miller’s power formula assumes this paired design and adds a term for the variance across repeated runs of each task [<a class="cite" href="#ref-1">1</a>].</p>
+<p>Many published agent benchmarks have a few hundred tasks [<a class="cite" href="#ref-3">3</a>], and some have fewer than 100. τ-bench’s airline domain, for example, has 50 [<a class="cite" href="#ref-4">4</a>].
+At n = 100 the MDE is usually large even with a paired analysis, so only big improvements show up.</p>
+<p>If a paper claims a 2pp improvement on a 300-task benchmark, be skeptical unless it reports a paired analysis. By equation (9) at an 85% base rate, the MDE at n = 300 is about 5.8pp.</p>
+<p><strong>Run the power analysis before the eval.</strong> If the MDE is larger than the improvement you expect, the run will use up compute and still not answer your question. <a href="/blog/agent-eval/04-a-practical-framework/">Part 04</a> makes this the first step of its framework.</p>
+</section><section class="sec"><div class="kicker">// § 06</div><h2 id="significance-testing-is-this-difference-real">Significance testing: is this difference real?<a aria-hidden="true" class="anchor" href="#significance-testing-is-this-difference-real">#</a></h2>
+<p>When you split traffic 50/50 between two agent versions (an A/B test), each sees <em>different</em> tasks, so there is nothing to pair.
+The question is the same as before: “Is the improvement real or could it happen by chance?” For two independent samples like these, the standard tool is the two-proportion z-test. If both agents ran on the same tasks, use the paired analysis instead, because it’s more powerful.</p>
+<h3 id="the-two-proportion-z-test">The two-proportion z-test<a aria-hidden="true" class="anchor" href="#the-two-proportion-z-test">#</a></h3>
+<div class="math-display">\[\begin{gathered}
+Z = \frac{\hat p_B - \hat p_A}{\operatorname{SE}}, \qquad \bar p = \frac{\hat p_A n_A + \hat p_B n_B}{n_A + n_B}, \\
+\operatorname{SE} = \sqrt{\bar p\,(1 - \bar p) \left( \frac{1}{n_A} + \frac{1}{n_B} \right)}
+\end{gathered} \tag{13}\]</div>
+<p>where <span class="math-inline">\(\hat p_A\)</span> and <span class="math-inline">\(\hat p_B\)</span> are the success rates of agents A and B on <span class="math-inline">\(n_A\)</span> and <span class="math-inline">\(n_B\)</span> tasks, and <span class="math-inline">\(\bar p\)</span> is the pooled rate. The two-sided p-value is <span class="math-inline">\(2\,(1 - \Phi(\lvert Z \rvert))\)</span>, with <span class="math-inline">\(\Phi\)</span> as in equation (11).</p>
+<p>In words: the gap between the two rates, in standard errors computed as if both agents shared one success rate.</p>
+<p>In an illustrative A/B test:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Step</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Agent A (baseline)</td>
+<td>82.0% on 500 tasks</td>
+</tr>
+<tr>
+<td>Agent B (new)</td>
+<td>87.0% on 500 different tasks</td>
+</tr>
+<tr>
+<td>Observed lift</td>
+<td>+5.0pp</td>
+</tr>
+<tr>
+<td>Pooled rate <span class="math-inline">\(\bar p\)</span></td>
+<td><span class="math-inline">\((0.82 \times 500 + 0.87 \times 500) / 1000 = 0.845\)</span></td>
+</tr>
+<tr>
+<td>SE</td>
+<td><span class="math-inline">\(\sqrt{0.845 \times 0.155 \times (1/500 + 1/500)} = \sqrt{0.1310 \times 0.004} = \sqrt{0.000524} = 2.29\%\)</span></td>
+</tr>
+<tr>
+<td><span class="math-inline">\(Z\)</span></td>
+<td><span class="math-inline">\(0.05 / 0.0229 = 2.18\)</span></td>
+</tr>
+<tr>
+<td>p-value</td>
+<td>≈ 0.029, below 0.05</td>
+</tr>
+</tbody>
+</table></div>
+<p>That is statistically significant at α = 0.05.</p>
+<h3 id="what-the-p-value-means">What the p-value means<a aria-hidden="true" class="anchor" href="#what-the-p-value-means">#</a></h3>
+<p>The p-value is the probability of a gap at least this large, in either direction, if the agents truly don’t differ. So p &lt; 0.05 means that probability is under 5%.
+It doesn’t give the chance that Agent B is better, though p &lt; 0.05 is often misread as a 95% chance of exactly that.  I read p-values like this:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>p-value</th>
+<th>How to read it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>below 0.001</td>
+<td>very strong evidence that the difference is real</td>
+</tr>
+<tr>
+<td>below 0.05</td>
+<td>evidence, but check that it survives a Bonferroni correction</td>
+</tr>
+<tr>
+<td>above 0.05</td>
+<td>you can’t conclude there’s a difference, which isn’t the same as “no difference”</td>
+</tr>
+</tbody>
+</table></div>
+<p>The Bonferroni correction, a stricter threshold for testing many things at once, is in <a href="/blog/agent-eval/03-problems-that-are-easy-to-miss/#many-tests-inflate-false-positives">Part 03</a>.</p>
+</section><section class="sec"><div class="kicker">// § 07</div><h2 id="resampling-reducing-variance-when-agents-are-non-deterministic">Resampling: reducing variance when agents are non-deterministic<a aria-hidden="true" class="anchor" href="#resampling-reducing-variance-when-agents-are-non-deterministic">#</a></h2>
+<p>Agents are non-deterministic. Run the same coding agent on the same bug-fix task three times, and it might succeed twice and fail once. The task-level score (0.67) is then itself noisy.</p>
+<p>Running each task <span class="math-inline">\(K\)</span> times and averaging reduces this <strong>within-task variance</strong>. <a href="/blog/agent-eval/01-why-agent-evaluation-is-harder/">Part 01</a> covers where the randomness comes from, and why Miller advises against lowering the temperature to remove it. In this post’s notation, Miller’s variance for the overall score estimate is [<a class="cite" href="#ref-1">1</a>]</p>
+<div class="math-display">\[\operatorname{Var}(\hat\mu) = \frac{1}{n} \left( \sigma^2_{\text{between}} + \frac{\sigma^2_{\text{within}}}{K} \right) \tag{14}\]</div>
+<p>where <span class="math-inline">\(\hat\mu\)</span> is the benchmark score, <span class="math-inline">\(n\)</span> the number of tasks and <span class="math-inline">\(K\)</span> the runs per task. <span class="math-inline">\(\sigma^2_{\text{between}}\)</span> is the variance across tasks (some tasks are harder), fixed for a given benchmark. <span class="math-inline">\(\sigma^2_{\text{within}}\)</span> is the variance within a task across runs, from agent non-determinism. Miller writes them as <span class="math-inline">\(\operatorname{Var}(x)\)</span> and <span class="math-inline">\(\operatorname{E}[\sigma_i^2]\)</span>.</p>
+<p>In words: more runs per task shrink only the run-to-run part of the noise.</p>
+<p>Increasing <span class="math-inline">\(K\)</span> shrinks the <span class="math-inline">\(\sigma^2_{\text{within}}/K\)</span> term but does nothing to <span class="math-inline">\(\sigma^2_{\text{between}}\)</span>, which is why the returns diminish. Miller notes that more runs have little effect once <span class="math-inline">\(\sigma^2_{\text{within}}/K\)</span> is much smaller than <span class="math-inline">\(\sigma^2_{\text{between}}\)</span> [<a class="cite" href="#ref-1">1</a>].</p>
+<p>In an illustrative example, a coding agent runs on 500 tasks with <span class="math-inline">\(\sigma^2_{\text{between}} = 0.06\)</span> and <span class="math-inline">\(\sigma^2_{\text{within}} = 0.04\)</span>:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th><span class="math-inline">\(K\)</span></th>
+<th>Variance, equation (14)</th>
+<th>SE</th>
+<th>Drop in SE vs. <span class="math-inline">\(K=1\)</span></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>(0.06 + 0.04/1) / 500 = 0.10/500 = 0.000200</td>
+<td>1.41%</td>
+<td></td>
+</tr>
+<tr>
+<td>2</td>
+<td>(0.06 + 0.04/2) / 500 = 0.08/500 = 0.000160</td>
+<td>1.26%</td>
+<td>11%</td>
+</tr>
+<tr>
+<td>4</td>
+<td>(0.06 + 0.04/4) / 500 = 0.07/500 = 0.000140</td>
+<td>1.18%</td>
+<td>16%</td>
+</tr>
+<tr>
+<td>10</td>
+<td>(0.06 + 0.04/10) / 500 = 0.064/500 = 0.000128</td>
+<td>1.13%</td>
+<td>20%</td>
+</tr>
+<tr>
+<td>∞</td>
+<td>0.06/500 = 0.000120</td>
+<td>1.10%</td>
+<td>23%</td>
+</tr>
+</tbody>
+</table></div>
+<p>The most that resampling can remove depends on the ratio <span class="math-inline">\(\sigma^2_{\text{within}} / (\sigma^2_{\text{between}} + \sigma^2_{\text{within}})\)</span>, here 0.04/0.10, or 40% of the variance.
+For agents with a lot of within-task variance (tool failures, branching decisions, flaky environments), the gain can be large. For an agent that is mostly deterministic, <span class="math-inline">\(K &gt; 1\)</span> adds cost and very little precision.</p>
+<h3 id="derivation-a-fixed-budget-favors-more-tasks">Derivation: a fixed budget favors more tasks<a aria-hidden="true" class="anchor" href="#derivation-a-fixed-budget-favors-more-tasks">#</a></h3>
+<p>Miller doesn’t discuss a fixed budget, but his formula settles the question. With a budget of <span class="math-inline">\(R\)</span> total runs you can afford <span class="math-inline">\(n = R/K\)</span> tasks. Substituting that into equation (14), we get</p>
+<div class="math-display">\[\begin{aligned}
+\operatorname{Var}(\hat\mu) &amp;= \frac{K}{R} \left( \sigma^2_{\text{between}} + \frac{\sigma^2_{\text{within}}}{K} \right) \\
+&amp;= \frac{K \, \sigma^2_{\text{between}} + \sigma^2_{\text{within}}}{R}
+\end{aligned} \tag{15}\]</div>
+<p>where <span class="math-inline">\(R = nK\)</span> is the total number of agent runs the budget pays for.</p>
+<p>In words: at a fixed budget, each extra run per task adds <span class="math-inline">\(\sigma^2_{\text{between}}/R\)</span> to the variance.</p>
+<p>The variance only grows with <span class="math-inline">\(K\)</span>. With the example’s variances and a budget of 500 runs, <span class="math-inline">\(K=1\)</span> on 500 tasks gives an SE of 1.41%.
+The same 500 runs spent as <span class="math-inline">\(K=5\)</span> on 100 tasks give <span class="math-inline">\(\sqrt{(5 \times 0.06 + 0.04)/500} \approx 2.6\%\)</span>.</p>
+<p>If total compute is fixed and you can still add new tasks, <strong>more tasks at <span class="math-inline">\(K=1\)</span></strong> beats fewer tasks at <span class="math-inline">\(K=5\)</span>.
+Resampling is worth it when the benchmark is fixed, so that every task is already in use and reruns are the only option left. It also helps when you need a stable per-task score to diagnose failures.</p>
+</section><section class="sec run"><div class="kicker">// § 08</div><h2 id="run-it-yourself">Run it yourself<a aria-hidden="true" class="anchor" href="#run-it-yourself">#</a></h2>
+<p><strong>What you need.</strong> Python 3 with numpy and scipy, and no GPU. I ran the scripts with Python 3.12.3, numpy 1.26.4 and scipy 1.17.1.  None needs statsmodels.</p>
+<p><strong>Run it.</strong> Save the three scripts below as <code>wilson.py</code>, <code>paired.py</code> and <code>mde.py</code>, then run:</p>
+<pre class="code" data-lang="bash"><code>python3<span class="w"> </span>-m<span class="w"> </span>venv<span class="w"> </span>.venv<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>.<span class="w"> </span>.venv/bin/activate
+pip<span class="w"> </span>install<span class="w"> </span>numpy<span class="w"> </span>scipy
+python3<span class="w"> </span>wilson.py<span class="w">   </span><span class="c1"># equations (3) and (4)</span>
+python3<span class="w"> </span>paired.py<span class="w">   </span><span class="c1"># equations (1), (6) and (7) on made-up tasks</span>
+python3<span class="w"> </span>mde.py<span class="w">      </span><span class="c1"># equations (9), (10) and (11)</span>
+</code></pre>
+<p><strong>1. A Wilson interval</strong> (<code>wilson.py</code>):</p>
+<pre class="code" data-lang="python"><code><span class="kn">import</span> <span class="nn">math</span>
+
+<span class="n">Z</span> <span class="o">=</span> <span class="mf">1.96</span>  <span class="c1"># two-sided 95%</span>
+
+
+<span class="k">def</span> <span class="nf">wald_interval</span><span class="p">(</span><span class="n">successes</span><span class="p">,</span> <span class="n">n</span><span class="p">,</span> <span class="n">z</span><span class="o">=</span><span class="n">Z</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Equation (3): symmetric around the observed rate, so it can leave [0, 1]."""</span>
+    <span class="n">p</span> <span class="o">=</span> <span class="n">successes</span> <span class="o">/</span> <span class="n">n</span>
+    <span class="n">half</span> <span class="o">=</span> <span class="n">z</span> <span class="o">*</span> <span class="n">math</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">p</span> <span class="o">*</span> <span class="p">(</span><span class="mi">1</span> <span class="o">-</span> <span class="n">p</span><span class="p">)</span> <span class="o">/</span> <span class="n">n</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">p</span> <span class="o">-</span> <span class="n">half</span><span class="p">,</span> <span class="n">p</span> <span class="o">+</span> <span class="n">half</span>
+
+
+<span class="k">def</span> <span class="nf">wilson_interval</span><span class="p">(</span><span class="n">successes</span><span class="p">,</span> <span class="n">n</span><span class="p">,</span> <span class="n">z</span><span class="o">=</span><span class="n">Z</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Equation (4): always inside [0, 1]."""</span>
+    <span class="n">p</span> <span class="o">=</span> <span class="n">successes</span> <span class="o">/</span> <span class="n">n</span>
+    <span class="n">denom</span> <span class="o">=</span> <span class="mi">1</span> <span class="o">+</span> <span class="n">z</span><span class="o">**</span><span class="mi">2</span> <span class="o">/</span> <span class="n">n</span>
+    <span class="n">center</span> <span class="o">=</span> <span class="p">(</span><span class="n">p</span> <span class="o">+</span> <span class="n">z</span><span class="o">**</span><span class="mi">2</span> <span class="o">/</span> <span class="p">(</span><span class="mi">2</span> <span class="o">*</span> <span class="n">n</span><span class="p">))</span> <span class="o">/</span> <span class="n">denom</span>
+    <span class="n">half</span> <span class="o">=</span> <span class="n">z</span> <span class="o">*</span> <span class="n">math</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">p</span> <span class="o">*</span> <span class="p">(</span><span class="mi">1</span> <span class="o">-</span> <span class="n">p</span><span class="p">)</span> <span class="o">/</span> <span class="n">n</span> <span class="o">+</span> <span class="n">z</span><span class="o">**</span><span class="mi">2</span> <span class="o">/</span> <span class="p">(</span><span class="mi">4</span> <span class="o">*</span> <span class="n">n</span><span class="o">**</span><span class="mi">2</span><span class="p">))</span> <span class="o">/</span> <span class="n">denom</span>
+    <span class="k">return</span> <span class="n">center</span> <span class="o">-</span> <span class="n">half</span><span class="p">,</span> <span class="n">center</span> <span class="o">+</span> <span class="n">half</span>
+
+
+<span class="k">for</span> <span class="n">successes</span><span class="p">,</span> <span class="n">n</span> <span class="ow">in</span> <span class="p">[(</span><span class="mi">49</span><span class="p">,</span> <span class="mi">50</span><span class="p">),</span> <span class="p">(</span><span class="mi">25</span><span class="p">,</span> <span class="mi">50</span><span class="p">),</span> <span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="mi">40</span><span class="p">),</span> <span class="p">(</span><span class="mi">425</span><span class="p">,</span> <span class="mi">500</span><span class="p">)]:</span>
+    <span class="n">wald_lo</span><span class="p">,</span> <span class="n">wald_hi</span> <span class="o">=</span> <span class="n">wald_interval</span><span class="p">(</span><span class="n">successes</span><span class="p">,</span> <span class="n">n</span><span class="p">)</span>
+    <span class="n">wil_lo</span><span class="p">,</span> <span class="n">wil_hi</span> <span class="o">=</span> <span class="n">wilson_interval</span><span class="p">(</span><span class="n">successes</span><span class="p">,</span> <span class="n">n</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">successes</span><span class="si">:</span><span class="s2">&gt;3</span><span class="si">}</span><span class="s2">/</span><span class="si">{</span><span class="n">n</span><span class="si">:</span><span class="s2">&lt;3</span><span class="si">}</span><span class="s2"> = </span><span class="si">{</span><span class="n">successes</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">n</span><span class="si">:</span><span class="s2">5.1%</span><span class="si">}</span><span class="s2">   "</span>
+          <span class="sa">f</span><span class="s2">"Wald [</span><span class="si">{</span><span class="n">wald_lo</span><span class="si">:</span><span class="s2">6.1%</span><span class="si">}</span><span class="s2">, </span><span class="si">{</span><span class="n">wald_hi</span><span class="si">:</span><span class="s2">6.1%</span><span class="si">}</span><span class="s2">]   Wilson [</span><span class="si">{</span><span class="n">wil_lo</span><span class="si">:</span><span class="s2">5.1%</span><span class="si">}</span><span class="s2">, </span><span class="si">{</span><span class="n">wil_hi</span><span class="si">:</span><span class="s2">5.1%</span><span class="si">}</span><span class="s2">]"</span><span class="p">)</span>
+</code></pre>
+<p><strong>2. A paired comparison on made-up tasks</strong> (<code>paired.py</code>). Each task gets its own chance of success for Agent A, drawn from a Beta distribution with mean 85%. Agent B removes a fifth of Agent A’s failure chance on every task, so B is 3pp better on average.</p>
+<pre class="code" data-lang="python"><code><span class="kn">import</span> <span class="nn">numpy</span> <span class="k">as</span> <span class="nn">np</span>
+<span class="kn">from</span> <span class="nn">scipy</span> <span class="kn">import</span> <span class="n">stats</span>
+
+<span class="n">rng</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
+<span class="n">n</span> <span class="o">=</span> <span class="mi">500</span>
+<span class="n">z</span> <span class="o">=</span> <span class="n">stats</span><span class="o">.</span><span class="n">norm</span><span class="o">.</span><span class="n">ppf</span><span class="p">(</span><span class="mf">0.975</span><span class="p">)</span>
+
+<span class="c1"># Made-up benchmark: every task has its own chance of success.</span>
+<span class="n">p_a</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">beta</span><span class="p">(</span><span class="mf">0.85</span><span class="p">,</span> <span class="mf">0.15</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="n">n</span><span class="p">)</span>   <span class="c1"># Agent A: 85% on average, most tasks near 0 or 1</span>
+<span class="n">p_b</span> <span class="o">=</span> <span class="n">p_a</span> <span class="o">+</span> <span class="mf">0.2</span> <span class="o">*</span> <span class="p">(</span><span class="mi">1</span> <span class="o">-</span> <span class="n">p_a</span><span class="p">)</span>          <span class="c1"># Agent B closes a fifth of every gap: 88% on average</span>
+<span class="n">a</span> <span class="o">=</span> <span class="p">(</span><span class="n">rng</span><span class="o">.</span><span class="n">random</span><span class="p">(</span><span class="n">n</span><span class="p">)</span> <span class="o">&lt;</span> <span class="n">p_a</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">float</span><span class="p">)</span>  <span class="c1"># one run of each agent on the same 500 tasks</span>
+<span class="n">b</span> <span class="o">=</span> <span class="p">(</span><span class="n">rng</span><span class="o">.</span><span class="n">random</span><span class="p">(</span><span class="n">n</span><span class="p">)</span> <span class="o">&lt;</span> <span class="n">p_b</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">float</span><span class="p">)</span>
+
+<span class="n">diff</span> <span class="o">=</span> <span class="n">b</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span> <span class="o">-</span> <span class="n">a</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span>
+<span class="n">se_a</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">a</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span> <span class="o">*</span> <span class="p">(</span><span class="mi">1</span> <span class="o">-</span> <span class="n">a</span><span class="o">.</span><span class="n">mean</span><span class="p">())</span> <span class="o">/</span> <span class="n">n</span><span class="p">)</span>   <span class="c1"># equation (1)</span>
+<span class="n">se_b</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">b</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span> <span class="o">*</span> <span class="p">(</span><span class="mi">1</span> <span class="o">-</span> <span class="n">b</span><span class="o">.</span><span class="n">mean</span><span class="p">())</span> <span class="o">/</span> <span class="n">n</span><span class="p">)</span>
+<span class="n">se_unpaired</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">se_a</span><span class="o">**</span><span class="mi">2</span> <span class="o">+</span> <span class="n">se_b</span><span class="o">**</span><span class="mi">2</span><span class="p">)</span>        <span class="c1"># equation (6)</span>
+<span class="n">d</span> <span class="o">=</span> <span class="n">b</span> <span class="o">-</span> <span class="n">a</span>                                       <span class="c1"># per-task differences: -1, 0 or +1</span>
+<span class="n">se_paired</span> <span class="o">=</span> <span class="n">d</span><span class="o">.</span><span class="n">std</span><span class="p">(</span><span class="n">ddof</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span> <span class="o">/</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">n</span><span class="p">)</span>          <span class="c1"># equation (7), estimated from d</span>
+
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Agent A </span><span class="si">{</span><span class="n">a</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span><span class="si">:</span><span class="s2">.1%</span><span class="si">}</span><span class="s2">, Agent B </span><span class="si">{</span><span class="n">b</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span><span class="si">:</span><span class="s2">.1%</span><span class="si">}</span><span class="s2">, difference </span><span class="si">{</span><span class="mi">100</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">diff</span><span class="si">:</span><span class="s2">+.1f</span><span class="si">}</span><span class="s2"> points"</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"tasks only B solved: </span><span class="si">{</span><span class="nb">int</span><span class="p">((</span><span class="n">d</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="o">.</span><span class="n">sum</span><span class="p">())</span><span class="si">}</span><span class="s2">, only A solved: </span><span class="si">{</span><span class="nb">int</span><span class="p">((</span><span class="n">d</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="o">.</span><span class="n">sum</span><span class="p">())</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+<span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">se</span> <span class="ow">in</span> <span class="p">[(</span><span class="s2">"unpaired"</span><span class="p">,</span> <span class="n">se_unpaired</span><span class="p">),</span> <span class="p">(</span><span class="s2">"paired"</span><span class="p">,</span> <span class="n">se_paired</span><span class="p">)]:</span>
+    <span class="n">lo</span><span class="p">,</span> <span class="n">hi</span> <span class="o">=</span> <span class="mi">100</span> <span class="o">*</span> <span class="p">(</span><span class="n">diff</span> <span class="o">-</span> <span class="n">z</span> <span class="o">*</span> <span class="n">se</span><span class="p">),</span> <span class="mi">100</span> <span class="o">*</span> <span class="p">(</span><span class="n">diff</span> <span class="o">+</span> <span class="n">z</span> <span class="o">*</span> <span class="n">se</span><span class="p">)</span>
+    <span class="n">p_value</span> <span class="o">=</span> <span class="mi">2</span> <span class="o">*</span> <span class="n">stats</span><span class="o">.</span><span class="n">norm</span><span class="o">.</span><span class="n">sf</span><span class="p">(</span><span class="nb">abs</span><span class="p">(</span><span class="n">diff</span><span class="p">)</span> <span class="o">/</span> <span class="n">se</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">:</span><span class="s2">&gt;8</span><span class="si">}</span><span class="s2">: SE </span><span class="si">{</span><span class="mi">100</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">se</span><span class="si">:</span><span class="s2">.2f</span><span class="si">}</span><span class="s2"> points, 95% CI [</span><span class="si">{</span><span class="n">lo</span><span class="si">:</span><span class="s2">+.1f</span><span class="si">}</span><span class="s2">, </span><span class="si">{</span><span class="n">hi</span><span class="si">:</span><span class="s2">+.1f</span><span class="si">}</span><span class="s2">], p = </span><span class="si">{</span><span class="n">p_value</span><span class="si">:</span><span class="s2">.3f</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"correlation of the per-task outcomes: </span><span class="si">{</span><span class="n">np</span><span class="o">.</span><span class="n">corrcoef</span><span class="p">(</span><span class="n">a</span><span class="p">,</span><span class="w"> </span><span class="n">b</span><span class="p">)[</span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">]</span><span class="si">:</span><span class="s2">.2f</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+</code></pre>
+<p><strong>3. An MDE calculator</strong> (<code>mde.py</code>):</p>
+<pre class="code" data-lang="python"><code><span class="kn">import</span> <span class="nn">math</span>
+<span class="kn">from</span> <span class="nn">scipy</span> <span class="kn">import</span> <span class="n">stats</span>
+
+<span class="n">Z_ALPHA</span> <span class="o">=</span> <span class="n">stats</span><span class="o">.</span><span class="n">norm</span><span class="o">.</span><span class="n">ppf</span><span class="p">(</span><span class="mf">0.975</span><span class="p">)</span>  <span class="c1"># 1.96: two-sided test at alpha = 0.05</span>
+<span class="n">Z_BETA</span> <span class="o">=</span> <span class="n">stats</span><span class="o">.</span><span class="n">norm</span><span class="o">.</span><span class="n">ppf</span><span class="p">(</span><span class="mf">0.80</span><span class="p">)</span>    <span class="c1"># 0.842: 80% power</span>
+
+
+<span class="k">def</span> <span class="nf">mde</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">base_rate</span><span class="o">=</span><span class="mf">0.85</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Equation (9): the smallest true change detected with 80% power."""</span>
+    <span class="n">sigma</span> <span class="o">=</span> <span class="n">math</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">base_rate</span> <span class="o">*</span> <span class="p">(</span><span class="mi">1</span> <span class="o">-</span> <span class="n">base_rate</span><span class="p">))</span>
+    <span class="k">return</span> <span class="p">(</span><span class="n">Z_ALPHA</span> <span class="o">+</span> <span class="n">Z_BETA</span><span class="p">)</span> <span class="o">*</span> <span class="n">sigma</span> <span class="o">/</span> <span class="n">math</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">n</span><span class="p">)</span>
+
+
+<span class="k">def</span> <span class="nf">tasks_needed</span><span class="p">(</span><span class="n">delta</span><span class="p">,</span> <span class="n">base_rate</span><span class="o">=</span><span class="mf">0.85</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Equation (10), rounded up to whole tasks."""</span>
+    <span class="n">sigma2</span> <span class="o">=</span> <span class="n">base_rate</span> <span class="o">*</span> <span class="p">(</span><span class="mi">1</span> <span class="o">-</span> <span class="n">base_rate</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">math</span><span class="o">.</span><span class="n">ceil</span><span class="p">((</span><span class="n">Z_ALPHA</span> <span class="o">+</span> <span class="n">Z_BETA</span><span class="p">)</span> <span class="o">**</span> <span class="mi">2</span> <span class="o">*</span> <span class="n">sigma2</span> <span class="o">/</span> <span class="n">delta</span><span class="o">**</span><span class="mi">2</span><span class="p">)</span>
+
+
+<span class="k">def</span> <span class="nf">power</span><span class="p">(</span><span class="n">delta</span><span class="p">,</span> <span class="n">n</span><span class="p">,</span> <span class="n">base_rate</span><span class="o">=</span><span class="mf">0.85</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Equation (11): the chance of detecting a true change of delta."""</span>
+    <span class="n">sigma</span> <span class="o">=</span> <span class="n">math</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">base_rate</span> <span class="o">*</span> <span class="p">(</span><span class="mi">1</span> <span class="o">-</span> <span class="n">base_rate</span><span class="p">))</span>
+    <span class="k">return</span> <span class="n">stats</span><span class="o">.</span><span class="n">norm</span><span class="o">.</span><span class="n">cdf</span><span class="p">(</span><span class="n">delta</span> <span class="o">*</span> <span class="n">math</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">n</span><span class="p">)</span> <span class="o">/</span> <span class="n">sigma</span> <span class="o">-</span> <span class="n">Z_ALPHA</span><span class="p">)</span>
+
+
+<span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="p">[</span><span class="mi">100</span><span class="p">,</span> <span class="mi">300</span><span class="p">,</span> <span class="mi">500</span><span class="p">,</span> <span class="mi">1000</span><span class="p">,</span> <span class="mi">5000</span><span class="p">]:</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"n = </span><span class="si">{</span><span class="n">n</span><span class="si">:</span><span class="s2">&gt;5</span><span class="si">}</span><span class="s2">: MDE = </span><span class="si">{</span><span class="mi">100</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">mde</span><span class="p">(</span><span class="n">n</span><span class="p">)</span><span class="si">:</span><span class="s2">4.1f</span><span class="si">}</span><span class="s2"> points"</span><span class="p">)</span>
+<span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="p">[</span><span class="mi">50</span><span class="p">,</span> <span class="mi">500</span><span class="p">,</span> <span class="mi">1000</span><span class="p">,</span> <span class="mi">2000</span><span class="p">]:</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"n = </span><span class="si">{</span><span class="n">n</span><span class="si">:</span><span class="s2">&gt;5</span><span class="si">}</span><span class="s2">: power for a 3-point gain = </span><span class="si">{</span><span class="n">power</span><span class="p">(</span><span class="mf">0.03</span><span class="p">,</span><span class="w"> </span><span class="n">n</span><span class="p">)</span><span class="si">:</span><span class="s2">.0%</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"tasks for 80% power at 3 points: </span><span class="si">{</span><span class="n">tasks_needed</span><span class="p">(</span><span class="mf">0.03</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+</code></pre>
+<p><strong>What to expect.</strong> With the same package versions, your output should match mine exactly. <code>wilson.py</code> prints:</p>
+<pre class="code" data-lang="text"><code> 49/50  = 98.0%   Wald [ 94.1%, 101.9%]   Wilson [89.5%, 99.6%]
+ 25/50  = 50.0%   Wald [ 36.1%,  63.9%]   Wilson [36.6%, 63.4%]
+  2/40  =  5.0%   Wald [ -1.8%,  11.8%]   Wilson [ 1.4%, 16.5%]
+425/500 = 85.0%   Wald [ 81.9%,  88.1%]   Wilson [81.6%, 87.9%]
+</code></pre>
+<p>The first two rows match the side-by-side table above. The third shows Wald falling below 0% at 2 successes in 40. At 85% on 500 tasks, the two intervals agree closely.</p>
+<p><code>paired.py</code> prints:</p>
+<pre class="code" data-lang="text"><code>Agent A 84.0%, Agent B 88.2%, difference +4.2 points
+tasks only B solved: 44, only A solved: 23
+unpaired: SE 2.18 points, 95% CI [-0.1, +8.5], p = 0.054
+  paired: SE 1.63 points, 95% CI [+1.0, +7.4], p = 0.010
+correlation of the per-task outcomes: 0.45
+</code></pre>
+<p>This sample shows a 4.2pp gap, all of it from the 67 tasks where the agents disagree.
+Pairing cut the SE from 2.18pp to 1.63pp. Both intervals cover the true 3pp, but only the paired one excludes zero.</p>
+<p><code>mde.py</code> prints:</p>
+<pre class="code" data-lang="text"><code>n =   100: MDE = 10.0 points
+n =   300: MDE =  5.8 points
+n =   500: MDE =  4.5 points
+n =  1000: MDE =  3.2 points
+n =  5000: MDE =  1.4 points
+n =    50: power for a 3-point gain = 9%
+n =   500: power for a 3-point gain = 47%
+n =  1000: power for a 3-point gain = 76%
+n =  2000: power for a 3-point gain = 96%
+tasks for 80% power at 3 points: 1112
+</code></pre>
+<p>The MDE and power lines reproduce the numbers above. By the last line, from equation (10), 80% power for a 3pp gain at 85% takes 1,112 independent tasks.</p>
+<p><strong>Adapt it to your eval.</strong></p>
+<ul>
+<li><strong>Your own outcomes:</strong> replace <code>a</code> and <code>b</code> with your per-task 0/1 results in the same task order, and set <code>n = len(a)</code>.</li>
+<li><strong>Repeated runs:</strong> average each task’s <span class="math-inline">\(K\)</span> runs first, then use equation (2) for <code>se_a</code> and <code>se_b</code>.</li>
+<li><strong>Scored metrics:</strong> use equation (2) for the SE, or bootstrap the metric.</li>
+<li><strong>Clustered tasks:</strong> in <code>mde.py</code>, pass the number of clusters, or the effective n, as <code>n</code>. For intervals, bootstrap whole clusters. <a href="/blog/agent-eval/04-a-practical-framework/">Part 04</a> has a calculator that takes the ICC.</li>
+</ul>
+</section><section class="sec takeaways"><div class="kicker">// § 09</div><h2 id="what-to-take-away">What to take away<a aria-hidden="true" class="anchor" href="#what-to-take-away">#</a></h2>
+<ul>
+<li><strong>Report every score with its SE, a 95% interval and n.</strong> An illustrative 85.0% on 500 tasks reads as [81.9%, 88.1%].</li>
+<li><strong>Make Wilson the default for success rates.</strong> It stays inside [0, 1], where Wald gave [94.1%, 101.9%] for 49 successes in 50.</li>
+<li><strong>Pair every comparison on shared tasks.</strong> In the worked example, pairing cut the SE by 36% at no extra cost.</li>
+<li><strong>Count clusters when tasks are grouped.</strong> On MGSM, Miller’s clustered SE was 1.88 times the naive one [<a class="cite" href="#ref-1">1</a>].</li>
+<li><strong>Run the power analysis first.</strong> 500 independent tasks at an 85% base rate detect gains of 4.5pp or more with 80% power.</li>
+<li><strong>At a fixed budget, add tasks before reruns.</strong> With <span class="math-inline">\(n = R/K\)</span>, the variance grows with every extra run per task.</li>
+</ul>
+</section><section class="sec references"><h2 id="references">References<a aria-hidden="true" class="anchor" href="#references">#</a></h2>
+<ol>
+<li id="ref-1">E. Miller, “Adding Error Bars to Evals: A Statistical Approach to Language Model Evaluations”, 2024. <a href="https://arxiv.org/abs/2411.00640" rel="noopener" target="_blank">arXiv:2411.00640</a></li>
+<li id="ref-2">F. Shi et al., “Language Models are Multilingual Chain-of-Thought Reasoners”, 2022. <a href="https://arxiv.org/abs/2210.03057" rel="noopener" target="_blank">arXiv:2210.03057</a></li>
+<li id="ref-3">S. Kapoor et al., “AI Agents That Matter”, 2024. <a href="https://arxiv.org/abs/2407.01502" rel="noopener" target="_blank">arXiv:2407.01502</a></li>
+<li id="ref-4">S. Yao et al., “τ-bench: A Benchmark for Tool-Agent-User Interaction in Real-World Domains”, 2024. <a href="https://arxiv.org/abs/2406.12045" rel="noopener" target="_blank">arXiv:2406.12045</a></li>
+</ol>
+</section>
+      <section class="sec cite-sec">
+        <h2 id="cite-this">Cite this</h2>
+<pre class="code bib"><code>@misc{aboagye2026agentevalpart02,
+  author       = {Aboagye, Prince Osei},
+  title        = {Statistical Evaluation of Agentic Systems, Part 2: The statistical toolkit: what to report and why},
+  year         = {2026},
+  howpublished = {\url{https://poaboagye.github.io/blog/agent-eval/02-the-statistical-toolkit/}}
+}</code></pre>
+      </section>
+      <nav class="series-nav" aria-label="Series">
+        <a class="sn sn-prev" href="/blog/agent-eval/01-why-agent-evaluation-is-harder/"><span>← Part 01</span><b>Why agent evaluation is harder than LLM evaluation</b></a>
+        <a class="sn sn-next" href="/blog/agent-eval/03-problems-that-are-easy-to-miss/"><span>Part 03 →</span><b>Problems that are easy to miss, and how to catch them</b></a>
+      </nav>
+    </article>
+  </div>
+</div>
+
+</main>
+<footer class="footer">
+  <div class="wrap footer-in">
+    <span>© 2026 Prince Osei Aboagye</span>
+    <span class="footer-links"><a href="mailto:prince@cs.utah.edu">Email</a> · <a href="https://github.com/poaboagye" target="_blank" rel="noopener">GitHub</a> · <a href="https://scholar.google.com/citations?user=T2ZJ6xYAAAAJ&amp;hl=en" target="_blank" rel="noopener">Google Scholar</a> · <a href="https://www.linkedin.com/in/prince-osei-aboagye/" target="_blank" rel="noopener">LinkedIn</a> · <a href="https://x.com/kp_aboagye" target="_blank" rel="noopener">X</a> · <a href="/feed.xml">RSS</a></span>
+  </div>
+</footer>
+<script src="/js/site.js" defer></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+  onload="document.querySelectorAll('.article').forEach(function(el){renderMathInElement(el,{delimiters:[{left:'\\[',right:'\\]',display:true},{left:'\\(',right:'\\)',display:false}],ignoredTags:['script','noscript','style','textarea','pre','code'],throwOnError:false,strict:'ignore'})})"></script>
+</body>
+</html>

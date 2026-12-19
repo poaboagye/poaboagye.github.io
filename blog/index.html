@@ -42,13 +42,17 @@ document.documentElement.setAttribute('data-theme',t)})();
 <main id="main">
 
 <section class="page-head grid-bg"><div class="wrap">
-  <div class="kicker">// Mini DeepSeek V4</div>
+  <div class="kicker">// Writing</div>
   <h1 class="page-title">Blog</h1>
-  <p class="page-sub"><b>Mini DeepSeek V4: Building an LLM From Scratch.</b> A DeepSeek-V4-style mixture of experts: the model, the distributed training system, pretraining, SFT and RL (GRPO/GSPO), explained, built and measured on 8×H100.</p>
+  <p class="page-sub">2 series, each a set of posts to read in order.</p>
 </div></section>
 <div class="wrap">
-  <ol class="post-list">
-  <li class="pl-item">
+  <section class="series-group" id="mini-deepseek-v4">
+    <div class="kicker">// Mini DeepSeek V4</div>
+    <h2 class="block-title">Mini DeepSeek V4: <span class="accent">Building an LLM From Scratch</span></h2>
+    <p class="page-sub">A DeepSeek-V4-style mixture of experts: the model, the distributed training system, pretraining, SFT and RL (GRPO/GSPO), explained, built and measured on 8×H100.</p>
+    <ol class="post-list">
+    <li class="pl-item">
     <div class="pl-meta"><span>Dec 2026</span><span>Part 00</span></div>
     <div class="pl-main">
       <h2 class="pl-title"><a href="/blog/00-start-here/"><span class="accent">Part 00:</span> Start here: the whole project on one page</a></h2>
@@ -168,7 +172,51 @@ document.documentElement.setAttribute('data-theme',t)})();
       <a class="more" href="/blog/16-public-demo/">Read article →</a>
     </div>
   </li>
-  </ol>
+    </ol>
+  </section>
+  <section class="series-group" id="agent-eval">
+    <div class="kicker">// Agent Evaluation</div>
+    <h2 class="block-title">Statistical Evaluation of Agentic Systems: <span class="accent">How to Tell If Your Agent Really Improved</span></h2>
+    <p class="page-sub">Why agent benchmark scores are noisier than they look, and the statistics that tell a real improvement from noise, with worked examples and code.</p>
+    <ol class="post-list">
+    <li class="pl-item">
+    <div class="pl-meta"><span>Dec 2026</span><span>Part 00</span></div>
+    <div class="pl-main">
+      <h2 class="pl-title"><a href="/blog/agent-eval/00-introduction/"><span class="accent">Part 00:</span> Introduction: the whole series on one page</a></h2>
+      <p class="pl-summary">Why a single agent score can mislead, a map of the four parts, and a quick reference to which method to use when. It ends with three changes I&#39;d like benchmarks, leaderboards and papers to make.</p>
+      <a class="more" href="/blog/agent-eval/00-introduction/">Read article →</a>
+    </div>
+  </li><li class="pl-item">
+    <div class="pl-meta"><span>Dec 2026</span><span>Part 01</span></div>
+    <div class="pl-main">
+      <h2 class="pl-title"><a href="/blog/agent-eval/01-why-agent-evaluation-is-harder/"><span class="accent">Part 01:</span> Why agent evaluation is harder than LLM evaluation</a></h2>
+      <p class="pl-summary">A primer on agents covers the model and its harness, tools, context cost, skills and memory. Four reasons then show why agent scores need more care than LLM scores: compounding errors, randomness at every turn, uneven trajectory lengths and cost.</p>
+      <a class="more" href="/blog/agent-eval/01-why-agent-evaluation-is-harder/">Read article →</a>
+    </div>
+  </li><li class="pl-item">
+    <div class="pl-meta"><span>Dec 2026</span><span>Part 02</span></div>
+    <div class="pl-main">
+      <h2 class="pl-title"><a href="/blog/agent-eval/02-the-statistical-toolkit/"><span class="accent">Part 02:</span> The statistical toolkit: what to report and why</a></h2>
+      <p class="pl-summary">Standard errors and Wilson intervals show how far to trust one agent&#39;s score, and paired differences compare two agents on the same tasks. The post also covers clustered tasks, power analysis, the z-test and resampling, with worked examples and three scripts you can run.</p>
+      <a class="more" href="/blog/agent-eval/02-the-statistical-toolkit/">Read article →</a>
+    </div>
+  </li><li class="pl-item">
+    <div class="pl-meta"><span>Dec 2026</span><span>Part 03</span></div>
+    <div class="pl-main">
+      <h2 class="pl-title"><a href="/blog/agent-eval/03-problems-that-are-easy-to-miss/"><span class="accent">Part 03:</span> Problems that are easy to miss, and how to catch them</a></h2>
+      <p class="pl-summary">How to judge a single run against a small baseline, find failures an average hides, correct for multiple tests, and separate pass@k from pass^k. It also covers bias from Goodhart&#39;s law and from LLM judges, which no sample size removes.</p>
+      <a class="more" href="/blog/agent-eval/03-problems-that-are-easy-to-miss/">Read article →</a>
+    </div>
+  </li><li class="pl-item">
+    <div class="pl-meta"><span>Dec 2026</span><span>Part 04</span></div>
+    <div class="pl-main">
+      <h2 class="pl-title"><a href="/blog/agent-eval/04-a-practical-framework/"><span class="accent">Part 04:</span> A practical framework for agent evaluation</a></h2>
+      <p class="pl-summary">Eight steps put the statistics of Parts 02 and 03 in the order you use them. They run from a power analysis on the effective sample size to cost and long-horizon metrics. Three scripts reproduce the power analysis, the category table and the regression check.</p>
+      <a class="more" href="/blog/agent-eval/04-a-practical-framework/">Read article →</a>
+    </div>
+  </li>
+    </ol>
+  </section>
 </div>
 
 </main>

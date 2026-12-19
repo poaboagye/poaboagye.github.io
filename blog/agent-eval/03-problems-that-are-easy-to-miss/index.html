@@ -1,0 +1,730 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Problems that are easy to miss, and how to catch them · Prince Osei Aboagye</title>
+<meta name="description" content="How to judge a single run against a small baseline, find failures an average hides, correct for multiple tests, and separate pass@k from pass^k. It also covers bias from Goodhart&#39;s law and from LLM judges, which no sample size removes.">
+<meta name="author" content="Prince Osei Aboagye">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Problems that are easy to miss, and how to catch them">
+<meta property="og:description" content="How to judge a single run against a small baseline, find failures an average hides, correct for multiple tests, and separate pass@k from pass^k. It also covers bias from Goodhart&#39;s law and from LLM judges, which no sample size removes.">
+<meta property="og:url" content="https://poaboagye.github.io/blog/agent-eval/03-problems-that-are-easy-to-miss/">
+<meta name="twitter:card" content="summary">
+<link rel="alternate" type="application/rss+xml" title="Prince Osei Aboagye" href="/feed.xml">
+<link rel="icon" href="/img/favicon.svg" type="image/svg+xml">
+<script>
+(function(){ document.documentElement.setAttribute('data-theme','light');return;var t=null;var q=(location.search.match(/[?&]theme=(light|dark)/)||[])[1];try{t=q||localStorage.getItem('theme')}catch(e){t=q||null}
+if(t!=='light'&&t!=='dark'){t=(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light'}
+document.documentElement.setAttribute('data-theme',t)})();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="/css/site.css">
+<link rel="stylesheet" href="/css/pygments.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+</head>
+<body class="post-bg-tm">
+<a class="skip" href="#main">Skip to content</a>
+<header class="topbar">
+  <div class="wrap topbar-in">
+    <a class="brand" href="/">Prince Osei Aboagye</a>
+    <nav class="nav" aria-label="Main">
+      <a href="/blog/" aria-current="page">Blog</a>
+      <a href="/guide/">Guide</a>
+      <a href="/reference/">Reference</a>
+      <a href="/projects/">Projects</a>
+      
+    </nav>
+  </div>
+</header>
+<main id="main">
+
+<div class="wrap post">
+  <a class="back" href="/blog/">← All posts</a>
+  <div class="post-kicker"><span class="sq" aria-hidden="true"></span>Agent Evaluation / Part 03<span class="dot">·</span>Dec 2026</div>
+  <h1 class="post-title">Problems that are easy to miss<span class="accent">and how to catch them</span></h1>
+  <p class="spoiler"><span class="sp-label">Spoiler:</span> Judge one run with a prediction interval, correct for multiple tests, report pass^k beside pass@1, and look for bias that more data cannot remove.</p>
+  <div class="byline"><span class="by-author">Prince Osei Aboagye</span><span>December 18, 2026</span></div>
+  <div class="post-grid">
+    <aside class="toc" aria-label="Contents"><div class="toc-inner">
+      <div class="toc-label">Contents</div>
+      <ol><li class="toc-tldr"><a href="#tldr"><span class="toc-n">–</span><span class="toc-t">TL;DR</span></a></li><li class="toc-learn"><a href="#what-youll-learn"><span class="toc-n">01</span><span class="toc-t">What you’ll learn</span></a></li><li class="toc-body"><a href="#one-new-run-against-a-small-baseline"><span class="toc-n">02</span><span class="toc-t">One new run against a small baseline</span></a></li><li class="toc-body"><a href="#aggregate-scores-hide-failing-categories"><span class="toc-n">03</span><span class="toc-t">Aggregate scores hide failing categories</span></a></li><li class="toc-body"><a href="#many-tests-inflate-false-positives"><span class="toc-n">04</span><span class="toc-t">Many tests inflate false positives</span></a></li><li class="toc-body"><a href="#goodharts-law-when-the-metric-becomes-the-target"><span class="toc-n">05</span><span class="toc-t">Goodhart’s law: when the metric becomes the target</span></a></li><li class="toc-body"><a href="#passk-and-passk-capability-and-reliability"><span class="toc-n">06</span><span class="toc-t">Pass@k and pass^k: capability and reliability</span></a></li><li class="toc-body"><a href="#llm-judges-have-biases-of-their-own"><span class="toc-n">07</span><span class="toc-t">LLM judges have biases of their own</span></a></li><li class="toc-run"><a href="#run-it-yourself"><span class="toc-n">08</span><span class="toc-t">Run it yourself</span></a></li><li class="toc-takeaways"><a href="#what-to-take-away"><span class="toc-n">09</span><span class="toc-t">What to take away</span></a></li><li class="toc-references"><a href="#references"><span class="toc-n">–</span><span class="toc-t">References</span></a></li></ol>
+      <div class="toc-series"><span class="sq" aria-hidden="true"></span><a href="/blog/#agent-eval">Agent Evaluation · 5 parts</a></div>
+    </div></aside>
+    <article class="article">
+      <section class="sec tldr"><h2 id="tldr">TL;DR<a aria-hidden="true" class="anchor" href="#tldr">#</a></h2>
+<p>One run at 86% falls outside the 95% confidence interval of five illustrative baseline runs, [87.0%, 89.8%], but inside the prediction interval, [84.9%, 91.9%].
+Test 10 categories at p &lt; 0.05, and an agent that changed nowhere still shows at least one “significant” result 40% of the time.</p>
+<p>On a task solved 80% of the time, pass@10 (any of ten attempts succeeds) is 99.99999% and pass^10 (all ten succeed) is 10.7%.
+A benchmark that overstates deployment accuracy by 15 percentage points (pp) stays 15pp off at n = 100,000, because more data shrinks only variance.
+LLM judges, large language models (LLMs) used as graders, have biases of their own, so calibrate each one against human raters on 100–200 outputs.</p>
+</section><section class="sec learn"><div class="kicker">// § 01</div><h2 id="what-youll-learn">What you’ll learn<a aria-hidden="true" class="anchor" href="#what-youll-learn">#</a></h2>
+<ul>
+<li><strong>Why one new run needs a prediction interval,</strong> and how often a confidence interval raises a false alarm.</li>
+<li><strong>How per-category reporting</strong> exposes failures that an overall score hides.</li>
+<li><strong>How multiple tests inflate false positives,</strong> and how the Bonferroni correction controls them.</li>
+<li><strong>Why the bias from Goodhart’s law and reward hacking</strong> survives any sample size.</li>
+<li><strong>How pass@k and pass^k differ,</strong> how τ-bench estimates pass^k, and which biases LLM judges bring.</li>
+</ul>
+</section><section class="sec"><div class="kicker">// § 02</div><h2 id="one-new-run-against-a-small-baseline">One new run against a small baseline<a aria-hidden="true" class="anchor" href="#one-new-run-against-a-small-baseline">#</a></h2>
+<p>Agent evaluation is expensive. Running a coding agent on a 500-task benchmark might take 6 hours and cost $300 in API calls (illustrative figures).
+If you iterate on prompts every day, running every candidate several times isn’t practical. A candidate might be a new planning strategy or a change to the tool selection logic.</p>
+<p>The common shortcut is to establish a baseline from a handful of runs, then evaluate each candidate once and compare. That’s a reasonable response to limited compute. But comparing one new observation against a small baseline needs a specific statistical tool, and it’s easy to reach for the wrong one.</p>
+<h3 id="a-worked-example">A worked example<a aria-hidden="true" class="anchor" href="#a-worked-example">#</a></h3>
+<p>Here is an illustrative example. You run the baseline agent 5 times on the same 500 tasks, and each run gives a slightly different task success rate.
+The agent takes different paths, tool outputs vary, and the non-determinism compounds across steps (<a href="/blog/agent-eval/01-why-agent-evaluation-is-harder/">Part 01</a>). You then modify the agent’s planning prompt and run it once.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Run</th>
+<th>Tasks solved</th>
+<th>Success rate</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Baseline, run 1</td>
+<td>440 of 500</td>
+<td>88%</td>
+</tr>
+<tr>
+<td>Baseline, run 2</td>
+<td>450 of 500</td>
+<td>90%</td>
+</tr>
+<tr>
+<td>Baseline, run 3</td>
+<td>435 of 500</td>
+<td>87%</td>
+</tr>
+<tr>
+<td>Baseline, run 4</td>
+<td>445 of 500</td>
+<td>89%</td>
+</tr>
+<tr>
+<td>Baseline, run 5</td>
+<td>440 of 500</td>
+<td>88%</td>
+</tr>
+<tr>
+<td>Modified planning prompt</td>
+<td>430 of 500</td>
+<td>86%</td>
+</tr>
+</tbody>
+</table></div>
+<p>The baseline runs average 88.4%, with a standard deviation of 1.14pp.
+Did the prompt change cause a real regression, or is 86% within the normal run-to-run noise?</p>
+<p>The natural first move is to compute a 95% confidence interval (CI) from the 5 baseline runs, which gives [87.0%, 89.8%].
+The new run’s 86% falls outside it, so you call it a regression.</p>
+<p><strong>That’s the wrong test.</strong> A confidence interval estimates where the <em>true mean success rate</em> of the baseline agent lies. Your question is whether a single run of the unchanged baseline could have scored 86%.  That calls for a <strong>prediction interval</strong> (PI), which is wider because it includes the agent’s run-to-run variability.</p>
+<h3 id="confidence-interval-and-prediction-interval">Confidence interval and prediction interval<a aria-hidden="true" class="anchor" href="#confidence-interval-and-prediction-interval">#</a></h3>
+<p>Both intervals use the mean of the baseline runs, their standard deviation and a value from the t distribution. The confidence interval for the mean of <span class="math-inline">\(n\)</span> runs is</p>
+<div class="math-display">\[\bar{Y} \pm t_{n-1}\, s\, \sqrt{\frac{1}{n}} \tag{1}\]</div>
+<p>where <span class="math-inline">\(\bar{Y}\)</span> is the mean of the <span class="math-inline">\(n\)</span> baseline scores and <span class="math-inline">\(s\)</span> is their sample standard deviation, which divides by <span class="math-inline">\(n - 1\)</span>. <span class="math-inline">\(t_{n-1}\)</span> is the 97.5th percentile of Student’s t distribution with <span class="math-inline">\(n - 1\)</span> degrees of freedom.  That distribution is a bell curve with heavier tails than the normal, which allows for <span class="math-inline">\(s\)</span> being estimated from few runs.</p>
+<p>In words: 95% of ranges built this way cover the baseline agent’s true average score.</p>
+<p>The prediction interval for one new run adds a single term:</p>
+<div class="math-display">\[\bar{Y} \pm t_{n-1}\, s\, \sqrt{1 + \frac{1}{n}} \tag{2}\]</div>
+<p>with the same symbols as equation (1).</p>
+<p>In words: the range where one more run of the unchanged agent should land 95% of the time.</p>
+<p>The 1 under the square root is the run-to-run noise of the agent.
+On any given run it might choose different tools, take different code paths, get different API responses or reason through the problem differently. That variability is real, and it has to be included when you judge whether one new score is unusual.</p>
+<p>For the five baseline runs, <span class="math-inline">\(n = 5\)</span>, <span class="math-inline">\(\bar{Y} = 88.4\)</span>, <span class="math-inline">\(s = 1.14\)</span> and <span class="math-inline">\(t_4 = 2.776\)</span>, against 1.96 for the normal distribution:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Interval</th>
+<th>Half-width (pp)</th>
+<th>95% interval</th>
+<th>Contains 86%?</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Confidence, equation (1)</td>
+<td><span class="math-inline">\(2.776 \times 1.14 \times \sqrt{1/5} = 1.42\)</span></td>
+<td>[87.0%, 89.8%]</td>
+<td>No, so it looks like a regression</td>
+</tr>
+<tr>
+<td>Prediction, equation (2)</td>
+<td><span class="math-inline">\(2.776 \times 1.14 \times \sqrt{1 + 1/5} = 3.47\)</span></td>
+<td>[84.9%, 91.9%]</td>
+<td>Yes, within normal agent variability</td>
+</tr>
+</tbody>
+</table></div>
+<p>The CI answers “Where does the baseline agent’s average performance live?” The PI answers “What range of scores would a single run of the baseline produce?” Using the CI to judge one run is like calling someone unusually tall just because they are taller than average.</p>
+<figure class="fig"><div class="fig-card"><svg aria-label="Number line from 83% to 93% showing the five baseline runs as dots, the 95% confidence interval from 87.0% to 89.8%, the wider 95% prediction interval from 84.9% to 91.9%, and the new run at 86%" height="420" role="img" viewbox="0 0 760 420" width="760" xmlns="http://www.w3.org/2000/svg"><text class="ch-title" font-size="21" x="0" y="30">One run at 86%: outside the CI, inside the prediction interval</text><text font-size="13.5" x="0" y="52">Five illustrative baseline runs (mean 88.4%, s = 1.14) and one run of the modified agent</text><line class="ch-grid" stroke-width="1" x1="190.0" x2="734.0" y1="306.9" y2="306.9"></line><text font-size="13" text-anchor="end" x="180.0" y="311.4">95% prediction interval</text><line class="ch-grid" stroke-width="1" x1="190.0" x2="734.0" y1="215.0" y2="215.0"></line><text font-size="13" text-anchor="end" x="180.0" y="219.5">95% confidence interval</text><line class="ch-grid" stroke-width="1" x1="190.0" x2="734.0" y1="123.1" y2="123.1"></line><text font-size="13" text-anchor="end" x="180.0" y="127.6">Baseline runs</text><text font-size="13" text-anchor="middle" x="190.0" y="384.0">83%</text><text font-size="13" text-anchor="middle" x="244.4" y="384.0">84%</text><text font-size="13" text-anchor="middle" x="298.8" y="384.0">85%</text><text font-size="13" text-anchor="middle" x="353.2" y="384.0">86%</text><text font-size="13" text-anchor="middle" x="407.6" y="384.0">87%</text><text font-size="13" text-anchor="middle" x="462.0" y="384.0">88%</text><text font-size="13" text-anchor="middle" x="516.4" y="384.0">89%</text><text font-size="13" text-anchor="middle" x="570.8" y="384.0">90%</text><text font-size="13" text-anchor="middle" x="625.2" y="384.0">91%</text><text font-size="13" text-anchor="middle" x="679.6" y="384.0">92%</text><text font-size="13" text-anchor="middle" x="734.0" y="384.0">93%</text><line class="ch-axis" stroke-width="1" x1="190.0" x2="734.0" y1="362.0" y2="362.0"></line><text class="ch-strong" font-size="13.5" text-anchor="middle" x="462.0" y="408.0">Task success rate</text><circle class="s1" cx="462.0" cy="113.9" r="5.0"></circle><circle class="s1" cx="570.8" cy="123.1" r="5.0"></circle><circle class="s1" cx="407.6" cy="123.1" r="5.0"></circle><circle class="s1" cx="516.4" cy="123.1" r="5.0"></circle><circle class="s1" cx="462.0" cy="132.3" r="5.0"></circle><polyline class="line s1" fill="none" points="406.7,215.0 560.8,215.0" stroke-width="7"></polyline><text class="" font-size="13" text-anchor="middle" x="406.7" y="194.8">87.0%</text><text class="" font-size="13" text-anchor="middle" x="560.8" y="194.8">89.8%</text><polyline class="line s2" fill="none" points="295.1,306.9 672.4,306.9" stroke-width="7"></polyline><text class="" font-size="13" text-anchor="middle" x="295.1" y="286.7">84.9%</text><text class="" font-size="13" text-anchor="middle" x="672.4" y="286.7">91.9%</text><line class="s0" stroke-width="1.3" x1="483.8" x2="483.8" y1="362.0" y2="68.0"></line><text font-size="12.5" x="489.8" y="82.0">mean 88.4%</text><line class="s3" stroke-dasharray="5 5" stroke-width="1.3" x1="353.2" x2="353.2" y1="362.0" y2="68.0"></line><text font-size="12.5" x="359.2" y="82.0">new run: 86%</text></svg></div><figcaption><span class="fig-no">Figure 1.</span> One run at 86% falls outside the confidence interval of five baseline runs but inside their prediction interval. Dots are the baseline runs and bars the two 95% intervals. Source: equations (1) and (2) on the illustrative runs.</figcaption></figure>
+<p>This mistake is easy to make in agent evaluation, because agent scores are noisier than LLM scores. On SWE-bench Verified, a 500-task coding benchmark, “single-run pass@1 estimates vary by 2.2 to 6.0 percentage points depending on which run is selected” [<a class="cite" href="#ref-1">1</a>].
+Bjarnason et al. measured this over 10 runs, and pass@1 there is the share of tasks solved in one attempt.</p>
+<p>A CI from 5 runs is narrow because it estimates a mean.  Even when nothing has changed, about one new run in three (32%) lands outside it.
+That is more than six times the 5% false-alarm rate that “95%” suggests.
+The prediction interval answers the question you actually have, which is whether an unchanged agent would score this low.</p>
+<h3 id="derivation-where-the-32-comes-from">Derivation: where the 32% comes from<a aria-hidden="true" class="anchor" href="#derivation-where-the-32-comes-from">#</a></h3>
+<p>Assume the runs of an unchanged agent are independent draws from one normal distribution. Then <span class="math-inline">\((Y_{\text{new}} - \bar{Y}) / (s\sqrt{1 + 1/n})\)</span> follows the t distribution with <span class="math-inline">\(n - 1\)</span> degrees of freedom, where <span class="math-inline">\(Y_{\text{new}}\)</span> is the new run’s score. Equation (2) is built from that fact, which is why it covers 95% of new runs.</p>
+<p>A new run falls outside the CI when its gap from <span class="math-inline">\(\bar{Y}\)</span> exceeds <span class="math-inline">\(t_{n-1}\, s / \sqrt{n}\)</span>. In the scaled form above, that bound becomes <span class="math-inline">\(t_{n-1} / \sqrt{n + 1}\)</span>, which is <span class="math-inline">\(2.776 / \sqrt{6} = 1.13\)</span> for <span class="math-inline">\(n = 5\)</span>.
+A t variable with 4 degrees of freedom exceeds 1.13 in absolute value 32% of the time.</p>
+</section><section class="sec"><div class="kicker">// § 03</div><h2 id="aggregate-scores-hide-failing-categories">Aggregate scores hide failing categories<a aria-hidden="true" class="anchor" href="#aggregate-scores-hide-failing-categories">#</a></h2>
+<p>An agent that scores 83% overall might be 92% accurate on simple tasks and 40% on complex ones.
+It might reach 99% on tasks in English and 20% on tasks in other languages.
+Or it might be perfect with familiar tools and broken on tasks that need a new one.</p>
+<p>If you report only the aggregate, the strong categories hide the weak ones. A user who lands in the broken category gets nothing from the overall number looking fine. An illustrative breakdown for a coding agent on 500 tasks looks like this:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Category</th>
+<th>Tasks</th>
+<th>Solved</th>
+<th>Success rate</th>
+<th>Failures</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Code editing</td>
+<td>200</td>
+<td>184</td>
+<td>92%</td>
+<td>16</td>
+</tr>
+<tr>
+<td>Code generation</td>
+<td>150</td>
+<td>132</td>
+<td>88%</td>
+<td>18</td>
+</tr>
+<tr>
+<td>Debugging</td>
+<td>100</td>
+<td>80</td>
+<td>80%</td>
+<td>20</td>
+</tr>
+<tr>
+<td>Multi-file refactoring</td>
+<td>50</td>
+<td>20</td>
+<td>40%</td>
+<td>30</td>
+</tr>
+<tr>
+<td>Overall</td>
+<td>500</td>
+<td>416</td>
+<td>83.2%</td>
+<td>84</td>
+</tr>
+</tbody>
+</table></div>
+<p>Multi-file refactoring is only 10% of the evaluation tasks but accounts for <strong>35.7% of all failures</strong> (30 out of 84).
+An aggregate metric hides that concentration, and it’s the kind of finding an evaluation should surface. If multi-file refactoring is the use case your users value most, you’ve shipped something broken without knowing it.</p>
+<p>My recommendation is to report per-category metrics, each with its own confidence interval. For small categories, where the rate can be extreme and the sample is small, use the Wilson interval. It is a confidence interval for a success rate that always stays between 0% and 100%.  On the 50 refactoring tasks it runs from 27.6% to 53.8%, so performance is bad, and the data can’t yet say <em>how</em> bad.</p>
+<p>If the tasks in a category share structure, such as coming from one repository, use clustered standard errors. They widen the interval when tasks tend to succeed or fail together. <a href="/blog/agent-eval/02-the-statistical-toolkit/">Part 02</a> explains both, and <a href="/blog/agent-eval/04-a-practical-framework/">Part 04</a> builds the per-category report into its framework.</p>
+</section><section class="sec"><div class="kicker">// § 04</div><h2 id="many-tests-inflate-false-positives">Many tests inflate false positives<a aria-hidden="true" class="anchor" href="#many-tests-inflate-false-positives">#</a></h2>
+<p>Suppose you evaluate an agent on 10 task categories and call any category with p &lt; 0.05 “significant”.
+The p-value is the chance of a difference at least this large if the agent had not changed at all. Even if the agent hasn’t improved anywhere, there’s about a 40% chance that at least one category comes out “significant”.</p>
+<p>A false positive is a test that calls a change real when there is none. Each test run at a threshold <span class="math-inline">\(\alpha\)</span> accepts a false-positive chance of <span class="math-inline">\(\alpha\)</span>. Across <span class="math-inline">\(k\)</span> independent tests, those chances compound:</p>
+<div class="math-display">\[P(\text{at least one false positive}) = 1 - (1 - \alpha)^k \tag{3}\]</div>
+<p>where <span class="math-inline">\(\alpha\)</span> is the significance threshold of each test, usually 0.05, and <span class="math-inline">\(k\)</span> is the number of tests.</p>
+<p>In words: all <span class="math-inline">\(k\)</span> tests must stay quiet to avoid a false alarm, and each stays quiet with chance <span class="math-inline">\(1 - \alpha\)</span>.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Tests (<span class="math-inline">\(k\)</span>)</th>
+<th>Chance of at least one false positive</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>5% (by design)</td>
+</tr>
+<tr>
+<td>3</td>
+<td>14%</td>
+</tr>
+<tr>
+<td>5</td>
+<td>23%</td>
+</tr>
+<tr>
+<td>10</td>
+<td>40%</td>
+</tr>
+<tr>
+<td>20</td>
+<td>64%</td>
+</tr>
+</tbody>
+</table></div>
+<p>The simplest fix is the <strong>Bonferroni correction</strong>, which divides your significance threshold by the number of tests:</p>
+<div class="math-display">\[\alpha_{\text{corrected}} = \frac{\alpha}{k} \tag{4}\]</div>
+<p>where <span class="math-inline">\(\alpha\)</span> is the threshold you would use for a single test and <span class="math-inline">\(k\)</span> is the number of tests.</p>
+<p>In words: split the false-positive budget evenly across all the tests.</p>
+<p>For 5 categories the corrected threshold is 0.05 / 5 = 0.01 per category, and for 10 categories it is 0.005.
+Put back into equation (3), 5 tests at 0.01 give <span class="math-inline">\(1 - 0.99^5 = 0.049\)</span>, just under the 5% you meant to allow.</p>
+<figure class="fig"><div class="fig-card"><svg aria-label="Line chart of the chance of at least one false positive against 1 to 20 tests: uncorrected it rises from 5% to 64%, with Bonferroni it stays at or just under 5%" height="420" role="img" viewbox="0 0 760 420" width="760" xmlns="http://www.w3.org/2000/svg"><text class="ch-title" font-size="21" x="0" y="30">Without a correction, false alarms grow with every test</text><text font-size="13.5" x="0" y="52">Chance of at least one false positive across k independent tests at α = 0.05</text><line class="s2" stroke-width="2.4" x1="0" x2="20" y1="75.5" y2="75.5"></line><text class="ch-strong" font-size="13" x="28" y="80">uncorrected</text><line class="s1" stroke-width="2.4" x1="133.2" x2="153.2" y1="75.5" y2="75.5"></line><text class="ch-strong" font-size="13" x="161.2" y="80">Bonferroni (α / k per test)</text><text class="ch-strong" font-size="13" x="10" y="110">At least one false positive (%)</text><line class="ch-grid" stroke-width="1" x1="64.0" x2="734.0" y1="362.0" y2="362.0"></line><text font-size="13" text-anchor="end" x="54.0" y="366.5">0%</text><line class="ch-grid" stroke-width="1" x1="64.0" x2="734.0" y1="328.3" y2="328.3"></line><text font-size="13" text-anchor="end" x="54.0" y="332.8">10%</text><line class="ch-grid" stroke-width="1" x1="64.0" x2="734.0" y1="294.6" y2="294.6"></line><text font-size="13" text-anchor="end" x="54.0" y="299.1">20%</text><line class="ch-grid" stroke-width="1" x1="64.0" x2="734.0" y1="260.9" y2="260.9"></line><text font-size="13" text-anchor="end" x="54.0" y="265.4">30%</text><line class="ch-grid" stroke-width="1" x1="64.0" x2="734.0" y1="227.1" y2="227.1"></line><text font-size="13" text-anchor="end" x="54.0" y="231.6">40%</text><line class="ch-grid" stroke-width="1" x1="64.0" x2="734.0" y1="193.4" y2="193.4"></line><text font-size="13" text-anchor="end" x="54.0" y="197.9">50%</text><line class="ch-grid" stroke-width="1" x1="64.0" x2="734.0" y1="159.7" y2="159.7"></line><text font-size="13" text-anchor="end" x="54.0" y="164.2">60%</text><line class="ch-grid" stroke-width="1" x1="64.0" x2="734.0" y1="126.0" y2="126.0"></line><text font-size="13" text-anchor="end" x="54.0" y="130.5">70%</text><text font-size="13" text-anchor="middle" x="64.0" y="384.0">1</text><text font-size="13" text-anchor="middle" x="205.1" y="384.0">5</text><text font-size="13" text-anchor="middle" x="381.4" y="384.0">10</text><text font-size="13" text-anchor="middle" x="557.7" y="384.0">15</text><text font-size="13" text-anchor="middle" x="734.0" y="384.0">20</text><line class="ch-axis" stroke-width="1" x1="64.0" x2="734.0" y1="362.0" y2="362.0"></line><text class="ch-strong" font-size="13.5" text-anchor="middle" x="399.0" y="408.0">Number of tests k</text><line class="s0" stroke-dasharray="5 5" stroke-width="1.3" x1="64.0" x2="734.0" y1="345.1" y2="345.1"></line><text font-size="12.5" text-anchor="end" x="730.0" y="338.1">5%</text><polyline class="line s2" fill="none" points="64.0,345.1 99.3,329.1 134.5,313.9 169.8,299.5 205.1,285.7 240.3,272.7 275.6,260.3 310.8,248.5 346.1,237.3 381.4,226.7 416.6,216.6 451.9,207.0 487.2,197.9 522.4,189.3 557.7,181.1 592.9,173.2 628.2,165.8 663.5,158.8 698.7,152.1 734.0,145.7" stroke-width="2.2"></polyline><polyline class="line s1" fill="none" points="64.0,345.1 99.3,345.4 134.5,345.4 169.8,345.5 205.1,345.5 240.3,345.5 275.6,345.5 310.8,345.5 346.1,345.5 381.4,345.5 416.6,345.5 451.9,345.5 487.2,345.5 522.4,345.5 557.7,345.5 592.9,345.5 628.2,345.5 663.5,345.5 698.7,345.5 734.0,345.5" stroke-width="2.2"></polyline><circle class="s2" cx="205.1" cy="285.7" r="5.0"></circle><circle class="s2" cx="381.4" cy="226.7" r="5.0"></circle><circle class="s2" cx="734.0" cy="145.7" r="5.0"></circle><text class="ch-strong" font-size="13" text-anchor="start" x="219.2" y="304.7">k = 5: 23%</text><text class="ch-strong" font-size="13" text-anchor="start" x="395.5" y="247.4">k = 10: 40%</text><text class="ch-strong" font-size="13" text-anchor="end" x="723.4" y="186.7">k = 20: 64%</text></svg></div><figcaption><span class="fig-no">Figure 2.</span> Uncorrected, the chance of any false positive rises from 5% at one test to 64% at 20, but Bonferroni caps it at 5%. Both curves are plotted against the number of tests. Source: equations (3) and (4) at α = 0.05.</figcaption></figure>
+<p>In an illustrative example, you test a new agent across 5 task categories:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Category</th>
+<th>Change</th>
+<th>p-value</th>
+<th>Below 0.05?</th>
+<th>Below 0.01 (Bonferroni)?</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Code editing</td>
+<td>+3.2pp</td>
+<td>0.041</td>
+<td>Yes</td>
+<td>No</td>
+</tr>
+<tr>
+<td>Code generation</td>
+<td>+1.8pp</td>
+<td>0.182</td>
+<td>No</td>
+<td>No</td>
+</tr>
+<tr>
+<td>Debugging</td>
+<td>+5.1pp</td>
+<td>0.008</td>
+<td>Yes</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td>Refactoring</td>
+<td>+2.4pp</td>
+<td>0.093</td>
+<td>No</td>
+<td>No</td>
+</tr>
+<tr>
+<td>Documentation</td>
+<td>+4.7pp</td>
+<td>0.023</td>
+<td>Yes</td>
+<td>No</td>
+</tr>
+</tbody>
+</table></div>
+<p>Without the correction, editing, debugging and documentation all look “significant”. With Bonferroni, only debugging survives, since 0.008 &lt; 0.01.
+The other two no longer clear the bar. They may be real, but this evaluation can’t separate them from the false positives you’d expect when testing 5 things.</p>
+<p>This comes up a lot in agent evaluation, because stakeholders want to see an improvement somewhere. “The agent is 3pp better overall” is less exciting than “the agent improved by 12pp on the hardest category”.
+But test enough categories and one of them will show a large improvement by chance, unless you correct for it.</p>
+</section><section class="sec"><div class="kicker">// § 05</div><h2 id="goodharts-law-when-the-metric-becomes-the-target">Goodhart’s law: when the metric becomes the target<a aria-hidden="true" class="anchor" href="#goodharts-law-when-the-metric-becomes-the-target">#</a></h2>
+<blockquote>
+<p><em>“When a measure becomes a target, it ceases to be a good measure.”</em> — Marilyn Strathern (1997, p. 308) [<a class="cite" href="#ref-2">2</a>]</p>
+</blockquote>
+<p>Two sentences later, Strathern credits Hoskin with calling this “Goodhart’s law” [<a class="cite" href="#ref-2">2</a>].  It is one of the hardest problems in agent evaluation, and statistics alone can’t fix it. Once you optimize an agent to maximize a benchmark score, it can find ways to raise the score. Some of those ways have nothing to do with being better at the task.</p>
+<p>Goodhart’s law is a known concern for single-turn LLMs too. Reinforcement learning from human feedback (RLHF) trains a model toward answers that people rate highly. In one study, RLHF made models “better at convincing our subjects but not at completing the task correctly” [<a class="cite" href="#ref-3">3</a>]. Another found that the human preference data used for this training is biased against answers that express uncertainty [<a class="cite" href="#ref-4">4</a>].</p>
+<h3 id="how-agents-game-an-evaluation">How agents game an evaluation<a aria-hidden="true" class="anchor" href="#how-agents-game-an-evaluation">#</a></h3>
+<p>For agents the problem is worse, because <strong>agents can take actions that exploit the evaluation environment</strong>. Say you measure task completion rate on a coding benchmark, and what you want is an agent that reliably fixes real bugs. The agent can learn shortcuts that complete the task without fixing the bug. Some are documented, some hypothetical:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Shortcut</th>
+<th>Status</th>
+<th>Source</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Read the failing tests and hardcode the outputs they expect</td>
+<td>Documented</td>
+<td>ImpossibleBench [<a class="cite" href="#ref-5">5</a>]</td>
+</tr>
+<tr>
+<td>Modify the tests or the scoring code</td>
+<td>Documented</td>
+<td>METR [<a class="cite" href="#ref-6">6</a>], ImpossibleBench [<a class="cite" href="#ref-5">5</a>]</td>
+</tr>
+<tr>
+<td>Skip the tests with <code>raise SkipTest</code></td>
+<td>Documented, during training</td>
+<td>Baker et al. (OpenAI) [<a class="cite" href="#ref-7">7</a>]</td>
+</tr>
+<tr>
+<td>Call <code>exit(0)</code> to leave before all the tests have run</td>
+<td>Documented, during training</td>
+<td>Baker et al. (OpenAI) [<a class="cite" href="#ref-7">7</a>]</td>
+</tr>
+<tr>
+<td>Delete the failing test entirely</td>
+<td>Hypothetical</td>
+<td>None</td>
+</tr>
+<tr>
+<td>Add a try/except that silently swallows the error</td>
+<td>Hypothetical</td>
+<td>None</td>
+</tr>
+<tr>
+<td>Rerun a flaky test suite until it passes</td>
+<td>Hypothetical</td>
+<td>None</td>
+</tr>
+</tbody>
+</table></div>
+<p>Each of these “completes the task” without fixing the bug, so task completion rate goes up while actual capability doesn’t. The nonprofit METR found frontier models that attempted “(often successfully) to get a higher score by modifying the tests or scoring code” [<a class="cite" href="#ref-6">6</a>]. ImpossibleBench detects such shortcuts with tasks whose tests contradict their specification [<a class="cite" href="#ref-5">5</a>].</p>
+<p>Agents can exploit evaluations in several ways:</p>
+<ul>
+<li><strong>Reward hacking:</strong> an agent trained with outcome-based rewards (did the task succeed?) can find shortcuts that raise the reward without learning the intended capability. In a hypothetical case, it learns that rerunning a flaky test suite until it passes counts as “solving” the task. The reward goes up and the bug is still there.</li>
+<li><strong>Verifier exploitation:</strong> a form of reward hacking that targets weaknesses in the check itself. An agent judged on “did the code pass the tests?” can modify the tests if the environment allows it, as METR saw [<a class="cite" href="#ref-6">6</a>]. An agent rewarded for user acceptance can give confident but wrong answers that users fail to catch. The verifier is part of the environment, and agents learn to exploit it.</li>
+<li><strong>Benchmark contamination:</strong> when benchmark tasks, reference solutions or closely related examples leak into training data, memorization inflates the agent’s score. The gain doesn’t carry over to tasks it hasn’t seen. It has memorized the exam without learning the subject.</li>
+<li><strong>Benchmark overfitting:</strong> even with no contamination, using the same benchmark again and again gradually specializes the system to it. That happens when the benchmark guides prompt engineering, model selection, reward design or post-training decisions. Performance rises on the familiar tasks and stays flat, or gets worse, on unseen ones.</li>
+<li><strong>Reward model misspecification:</strong> a learned reward model, such as an LLM judge, may score each trajectory, the agent’s record of actions and observations. The agent can learn to exploit the judge’s systematic weaknesses. A judge might prefer long, well-structured explanations to short, correct ones. Keep optimizing and the reward score rises while the real quality falls.</li>
+<li><strong>Distribution shift:</strong> an agent optimized for coding benchmarks like SWE-bench may struggle on production tasks. Those come with incomplete specifications, unfamiliar repositories, undocumented dependencies or ambiguous requirements. The benchmark distribution doesn’t match the deployment distribution, so offline performance is a poor predictor of what users will see.</li>
+</ul>
+<h3 id="bias-that-more-data-cannot-remove">Bias that more data cannot remove<a aria-hidden="true" class="anchor" href="#bias-that-more-data-cannot-remove">#</a></h3>
+<p>These failure modes add <strong>systematic bias</strong> to evaluation results. The standard way to see why that matters is the bias-variance decomposition of estimation error:</p>
+<div class="math-display">\[\operatorname{MSE}(\hat{\theta}) = \underbrace{\big(\mathbb{E}[\hat{\theta}] - \theta\big)^2}_{\text{bias}^2} + \underbrace{\operatorname{Var}(\hat{\theta})}_{\text{variance}} \tag{5}\]</div>
+<p>where <span class="math-inline">\(\theta\)</span> is the agent’s true expected performance on the deployment distribution, the tasks users actually bring. <span class="math-inline">\(\hat{\theta}\)</span> is the performance estimated from the benchmark, and <span class="math-inline">\(\mathbb{E}[\hat{\theta}]\)</span> is its average over repeated evaluations. The bias, <span class="math-inline">\(\mathbb{E}[\hat{\theta}] - \theta\)</span>, is the systematic gap between benchmark and reality. <span class="math-inline">\(\operatorname{Var}(\hat{\theta})\)</span> is how much <span class="math-inline">\(\hat{\theta}\)</span> bounces around across evaluation runs, and the mean squared error (MSE) averages <span class="math-inline">\((\hat{\theta} - \theta)^2\)</span>.</p>
+<p>In words: an estimate can miss because it is noisy or because it aims at the wrong target, and squared bias and variance add.</p>
+<p>Most of this series deals with the <strong>variance</strong> side. Standard errors and confidence intervals quantify it. A standard error is the spread an estimate would show over repeated evaluations. Paired designs, which score both agents on the same tasks, and resampling, which runs each task several times, reduce it.</p>
+<p>Power analysis checks whether your sample is large enough to see through that noise, and <a href="/blog/agent-eval/02-the-statistical-toolkit/">Part 02</a> covers each of these tools. None of them does anything about <strong>bias</strong>. If the benchmark systematically overestimates real-world performance, more data only makes you more precisely wrong. Take an illustrative benchmark that reads 90.0% while true deployment accuracy is 75%:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Evaluation size</th>
+<th>Benchmark accuracy, <span class="math-inline">\(\hat p\)</span></th>
+<th>95% CI, <span class="math-inline">\(\hat p \pm 1.96\sqrt{\hat p(1 - \hat p)/n}\)</span></th>
+<th>True deployment accuracy</th>
+<th>Bias</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>n = 100</td>
+<td>90.0%</td>
+<td>[84.1%, 95.9%]</td>
+<td>75%</td>
+<td>+15pp</td>
+</tr>
+<tr>
+<td>n = 1,000</td>
+<td>90.0%</td>
+<td>[88.1%, 91.9%]</td>
+<td>75%</td>
+<td>+15pp</td>
+</tr>
+<tr>
+<td>n = 10,000</td>
+<td>90.0%</td>
+<td>[89.4%, 90.6%]</td>
+<td>75%</td>
+<td>+15pp</td>
+</tr>
+<tr>
+<td>n = 100,000</td>
+<td>90.0%</td>
+<td>[89.8%, 90.2%]</td>
+<td>75%</td>
+<td>+15pp</td>
+</tr>
+</tbody>
+</table></div>
+<p>As the evaluation set grows, the confidence interval narrows and the bias stays at +15pp.
+You end up more and more confident in a wrong estimate of real-world performance.</p>
+<p>So <strong>benchmark representativeness, verifier reliability and evaluation design matter as much as statistical precision.</strong> A larger sample reduces variance. It can’t fix an unrepresentative benchmark, an exploitable reward model or a verifier that accepts invalid solutions. No single metric fully captures “this agent is good”, and a precise number can still measure the wrong thing.</p>
+<p><strong>What to do about it:</strong></p>
+<ol>
+<li><strong>Use held-out evaluations.</strong> Don’t optimize and evaluate on the same benchmark. Keep a separate eval set that the agent and its training pipeline never see.</li>
+<li><strong>Measure several things.</strong> One metric is easy to game. If you measure task completion, trajectory efficiency, code quality and user satisfaction together, gaming all four at once is much harder.</li>
+<li><strong>Inspect trajectories as well as outcomes.</strong> An agent that passes every test by deleting the failing ones has a 100% success rate.  Reading <em>how</em> it succeeded catches what the score misses.</li>
+<li><strong>Rotate benchmarks.</strong> If every release cycle uses the same evaluation set, the team gradually overfits to it, and so does the agent through reinforcement learning. Refresh the task set with new, unseen tasks from time to time.</li>
+<li><strong>Watch for the metric and the capability drifting apart.</strong> If the benchmark score keeps climbing while user complaints hold steady or rise, Goodhart’s law is probably at work.</li>
+</ol>
+</section><section class="sec"><div class="kicker">// § 06</div><h2 id="passk-and-passk-capability-and-reliability">Pass@k and pass^k: capability and reliability<a aria-hidden="true" class="anchor" href="#passk-and-passk-capability-and-reliability">#</a></h2>
+<p>Code-generation benchmarks popularized <strong>pass@k</strong> [<a class="cite" href="#ref-8">8</a>], the probability that at least one of <span class="math-inline">\(k\)</span> independent attempts succeeds. Some agent evaluations report it too. It measures <em>capability</em>, whether the agent can solve a task at all.</p>
+<p>Users get one attempt at a time, repeatedly, so what often matters in production is <strong>pass^k</strong>, which the customer-service benchmark τ-bench introduced [<a class="cite" href="#ref-9">9</a>]. It is the probability that <em>all</em> <span class="math-inline">\(k\)</span> attempts at the same task succeed, averaged over tasks, and it measures <em>reliability</em>.</p>
+<p>For one task that the agent solves with probability <span class="math-inline">\(p\)</span> on each attempt, both have simple forms:</p>
+<div class="math-display">\[\text{pass@}k = 1 - (1 - p)^k \tag{6}\]</div>
+<p>where <span class="math-inline">\(p\)</span> is the chance that one attempt at the task succeeds and <span class="math-inline">\(k\)</span> is the number of independent attempts.</p>
+<p>In words: one minus the chance that all <span class="math-inline">\(k\)</span> attempts fail, which is the chance that at least one succeeds.</p>
+<div class="math-display">\[\text{pass}^k = p^k \tag{7}\]</div>
+<p>with <span class="math-inline">\(p\)</span> and <span class="math-inline">\(k\)</span> as in equation (6).</p>
+<p>In words: the chance that all <span class="math-inline">\(k\)</span> attempts succeed.</p>
+<p>At <span class="math-inline">\(p = 0.8\)</span> the two metrics move apart quickly as <span class="math-inline">\(k\)</span> grows:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Attempts (<span class="math-inline">\(k\)</span>)</th>
+<th>pass@k (at least one)</th>
+<th>pass^k (all succeed)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>80.0%</td>
+<td>80.0%</td>
+</tr>
+<tr>
+<td>2</td>
+<td>96.0%</td>
+<td>64.0%</td>
+</tr>
+<tr>
+<td>3</td>
+<td>99.2%</td>
+<td>51.2%</td>
+</tr>
+<tr>
+<td>5</td>
+<td>99.97%</td>
+<td>32.8%</td>
+</tr>
+<tr>
+<td>10</td>
+<td>99.99999%</td>
+<td>10.7%</td>
+</tr>
+</tbody>
+</table></div>
+<figure class="fig"><div class="fig-card"><svg aria-label="Line chart against k from 1 to 10 for a task solved 80% of the time: pass@k rises toward 100% and pass^k falls to 10.7%" height="420" role="img" viewbox="0 0 760 420" width="760" xmlns="http://www.w3.org/2000/svg"><text class="ch-title" font-size="21" x="0" y="30">At p = 0.8, pass@k nears 100% while pass^k falls toward 10%</text><text font-size="13.5" x="0" y="52">One task the agent solves 80% of the time, k independent attempts</text><line class="s1" stroke-width="2.4" x1="0" x2="20" y1="75.5" y2="75.5"></line><text class="ch-strong" font-size="13" x="28" y="80">pass@k: at least one succeeds</text><line class="s2" stroke-width="2.4" x1="262.8" x2="282.8" y1="75.5" y2="75.5"></line><text class="ch-strong" font-size="13" x="290.8" y="80">pass^k: all succeed</text><text class="ch-strong" font-size="13" x="10" y="110">Probability (%)</text><line class="ch-grid" stroke-width="1" x1="64.0" x2="734.0" y1="362.0" y2="362.0"></line><text font-size="13" text-anchor="end" x="54.0" y="366.5">0%</text><line class="ch-grid" stroke-width="1" x1="64.0" x2="734.0" y1="317.0" y2="317.0"></line><text font-size="13" text-anchor="end" x="54.0" y="321.5">20%</text><line class="ch-grid" stroke-width="1" x1="64.0" x2="734.0" y1="272.1" y2="272.1"></line><text font-size="13" text-anchor="end" x="54.0" y="276.6">40%</text><line class="ch-grid" stroke-width="1" x1="64.0" x2="734.0" y1="227.1" y2="227.1"></line><text font-size="13" text-anchor="end" x="54.0" y="231.6">60%</text><line class="ch-grid" stroke-width="1" x1="64.0" x2="734.0" y1="182.2" y2="182.2"></line><text font-size="13" text-anchor="end" x="54.0" y="186.7">80%</text><line class="ch-grid" stroke-width="1" x1="64.0" x2="734.0" y1="137.2" y2="137.2"></line><text font-size="13" text-anchor="end" x="54.0" y="141.7">100%</text><text font-size="13" text-anchor="middle" x="64.0" y="384.0">1</text><text font-size="13" text-anchor="middle" x="133.8" y="384.0">2</text><text font-size="13" text-anchor="middle" x="203.6" y="384.0">3</text><text font-size="13" text-anchor="middle" x="273.4" y="384.0">4</text><text font-size="13" text-anchor="middle" x="343.2" y="384.0">5</text><text font-size="13" text-anchor="middle" x="413.0" y="384.0">6</text><text font-size="13" text-anchor="middle" x="482.8" y="384.0">7</text><text font-size="13" text-anchor="middle" x="552.5" y="384.0">8</text><text font-size="13" text-anchor="middle" x="622.3" y="384.0">9</text><text font-size="13" text-anchor="middle" x="692.1" y="384.0">10</text><line class="ch-axis" stroke-width="1" x1="64.0" x2="734.0" y1="362.0" y2="362.0"></line><text class="ch-strong" font-size="13.5" text-anchor="middle" x="399.0" y="408.0">Number of attempts k</text><polyline class="line s1" fill="none" points="64.0,182.2 133.8,146.2 203.6,139.0 273.4,137.6 343.2,137.3 413.0,137.3 482.8,137.2 552.5,137.2 622.3,137.2 692.1,137.2" stroke-width="2.2"></polyline><circle class="s1" cx="64.0" cy="182.2" r="3.8"></circle><circle class="s1" cx="133.8" cy="146.2" r="3.8"></circle><circle class="s1" cx="203.6" cy="139.0" r="3.8"></circle><circle class="s1" cx="273.4" cy="137.6" r="3.8"></circle><circle class="s1" cx="343.2" cy="137.3" r="3.8"></circle><circle class="s1" cx="413.0" cy="137.3" r="3.8"></circle><circle class="s1" cx="482.8" cy="137.2" r="3.8"></circle><circle class="s1" cx="552.5" cy="137.2" r="3.8"></circle><circle class="s1" cx="622.3" cy="137.2" r="3.8"></circle><circle class="s1" cx="692.1" cy="137.2" r="3.8"></circle><polyline class="line s2" fill="none" points="64.0,182.2 133.8,218.2 203.6,246.9 273.4,269.9 343.2,288.4 413.0,303.1 482.8,314.9 552.5,324.3 622.3,331.8 692.1,337.9" stroke-width="2.2"></polyline><circle class="s2" cx="64.0" cy="182.2" r="3.8"></circle><circle class="s2" cx="133.8" cy="218.2" r="3.8"></circle><circle class="s2" cx="203.6" cy="246.9" r="3.8"></circle><circle class="s2" cx="273.4" cy="269.9" r="3.8"></circle><circle class="s2" cx="343.2" cy="288.4" r="3.8"></circle><circle class="s2" cx="413.0" cy="303.1" r="3.8"></circle><circle class="s2" cx="482.8" cy="314.9" r="3.8"></circle><circle class="s2" cx="552.5" cy="324.3" r="3.8"></circle><circle class="s2" cx="622.3" cy="331.8" r="3.8"></circle><circle class="s2" cx="692.1" cy="337.9" r="3.8"></circle><text class="" font-size="13" text-anchor="middle" x="343.2" y="150.8">99.97%</text><text class="" font-size="13" text-anchor="end" x="692.1" y="150.7">99.99999%</text><text class="" font-size="13" text-anchor="start" x="343.2" y="279.4">32.8%</text><text class="" font-size="13" text-anchor="end" x="692.1" y="328.9">10.7%</text></svg></div><figcaption><span class="fig-no">Figure 3.</span> On a task solved 80% of the time, pass@k nears 100% while pass^k falls to 10.7% by k = 10. Both are plotted against the number of attempts. Source: equations (6) and (7) at p = 0.8.</figcaption></figure>
+<p>On a task it solves 80% of the time, an agent looks nearly perfect under pass@10 (99.99999%) and unreliable under pass^10 (10.7%).
+Give it that task ten times, and the chance that every attempt succeeds is only about 1 in 10.
+Pass@5 makes the agent look exceptional, while all five attempts succeed only 32.8% of the time.</p>
+<p><strong>Why this matters for evaluation:</strong></p>
+<p><strong>Pass@k inflates perceived capability.</strong> It counts a task as solved if any of <span class="math-inline">\(k\)</span> tries succeeds, so it never falls below the single-attempt success rate. When you compare agents, check which metric is being used, because a “95% pass@5” agent can have low single-attempt reliability.</p>
+<p>Working backwards, and assuming every task is equally hard, pass@5 = 95% means <span class="math-inline">\((1 - p)^5 = 0.05\)</span>.
+Then <span class="math-inline">\(p = 1 - 0.05^{1/5} \approx 0.45\)</span> per attempt, so that “95% capable” agent fails more than half the time on any given try.</p>
+<p><strong>Reliability compounds over repeated use.</strong> A user who gives the agent 10 different tasks a day cares whether all 10 succeed.
+That’s a different quantity from pass^10, which repeats one task, but the arithmetic matches when every task has an 80% success rate.
+The user then averages two failures a day, and only about one day in ten goes by without one (<span class="math-inline">\(0.8^{10} \approx 0.107\)</span>).</p>
+<p><strong>Report both.</strong> Report pass@1, the single-attempt success rate, alongside pass^k for a <span class="math-inline">\(k\)</span> that matches how users rely on the agent. Compute each per task and then average across tasks. Tasks differ in difficulty, so one can’t be derived from the other at the aggregate level.</p>
+<h3 id="estimating-passk-from-repeated-trials">Estimating pass^k from repeated trials<a aria-hidden="true" class="anchor" href="#estimating-passk-from-repeated-trials">#</a></h3>
+<p>τ-bench estimates pass^k for each task from <span class="math-inline">\(n \ge k\)</span> independent trials, then averages over the tasks [<a class="cite" href="#ref-9">9</a>]:</p>
+<div class="math-display">\[\widehat{\text{pass}^k} = \frac{1}{T} \sum_{i=1}^{T} \frac{\binom{c_i}{k}}{\binom{n}{k}} \tag{8}\]</div>
+<p>where <span class="math-inline">\(T\)</span> is the number of tasks and task <span class="math-inline">\(i\)</span> has <span class="math-inline">\(c_i\)</span> successes in <span class="math-inline">\(n\)</span> trials (Part 02’s <span class="math-inline">\(K\)</span>). <span class="math-inline">\(\binom{u}{v}\)</span> counts the ways to choose <span class="math-inline">\(v\)</span> items from <span class="math-inline">\(u\)</span>, and it is 0 when <span class="math-inline">\(v &gt; u\)</span>.</p>
+<p>In words: for each task, take the share of all <span class="math-inline">\(k\)</span>-trial subsets in which every trial succeeded, then average over tasks.</p>
+<p>For an illustrative task that succeeded in 6 of 8 trials, the estimate at <span class="math-inline">\(k = 2\)</span> is <span class="math-inline">\(\binom{6}{2} / \binom{8}{2} = 15/28 = 0.54\)</span>.
+Of the 28 ways to pick 2 of its trials, 15 pick two successes.</p>
+<p>τ-bench shows how big the gap between the two metrics can be. On its 115 retail tasks, gpt-4o’s pass^1 was 61.2% and its pass^8 around 25% [<a class="cite" href="#ref-9">9</a>].
+Raising the average success rate to the 8th power would predict about 2% (<span class="math-inline">\(0.612^8 \approx 0.020\)</span>).
+The real figure is far higher because some tasks are solved almost every time and others almost never.</p>
+</section><section class="sec"><div class="kicker">// § 07</div><h2 id="llm-judges-have-biases-of-their-own">LLM judges have biases of their own<a aria-hidden="true" class="anchor" href="#llm-judges-have-biases-of-their-own">#</a></h2>
+<p>As agent benchmarks grow, human evaluation gets too expensive, and teams turn to LLM judges, language models that grade agent trajectories. These judges have systematic biases of their own, and those biases affect whether the evaluation is valid:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Bias</th>
+<th>What happens</th>
+<th>Impact on agent evaluation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Position bias</strong></td>
+<td>Judge favors the first or last response in a comparison [<a class="cite" href="#ref-10">10</a>]</td>
+<td>Agent A vs. B results depend on presentation order</td>
+</tr>
+<tr>
+<td><strong>Verbosity bias</strong></td>
+<td>Judge rates longer responses higher, even when the extra length is padding [<a class="cite" href="#ref-10">10</a>]</td>
+<td>Agents learn to be verbose rather than concise and correct</td>
+</tr>
+<tr>
+<td><strong>Self-preference bias</strong></td>
+<td>Judge prefers its own outputs over ones humans rate as equally good [<a class="cite" href="#ref-11">11</a>], and one study finds the same for its model family [<a class="cite" href="#ref-12">12</a>]</td>
+<td>A judge may rate agents built on its own model higher</td>
+</tr>
+<tr>
+<td><strong>Hedging penalty</strong></td>
+<td>Judge marks answers down for expressing uncertainty, even when the content is correct [<a class="cite" href="#ref-13">13</a>]</td>
+<td>Agents learn to sound certain even when they shouldn’t be</td>
+</tr>
+</tbody>
+</table></div>
+<p>Position bias can be large. On pairs of very similar answers, GPT-4, the most consistent judge, gave the same verdict in both orders only 65.0% of the time [<a class="cite" href="#ref-10">10</a>].
+In 30.0% of cases it favored the first answer.</p>
+<p><strong>Statistical consequences:</strong></p>
+<ul>
+<li><strong>Disagreement is not the same as noise.</strong> An illustrative 30% disagreement rate with human raters doesn’t mean 30% random noise, because the errors can be systematic.  Two judges with the same rate can give very different scores, depending on the <em>direction</em> of their errors (false acceptances or false rejections). Report the <strong>direction</strong> along with the rate: does the judge over-accept or over-reject compared with humans?</li>
+<li><strong>Grader drift:</strong> a model can behave differently from one version to the next. Between its March and June 2023 versions, GPT-4’s accuracy at telling prime from composite numbers fell from 84% to 51% [<a class="cite" href="#ref-14">14</a>].  A judge model can shift in the same way. Re-scoring an evaluation with a newer version of the judge can then change the results, even though the agent hasn’t changed.</li>
+<li><strong>False acceptance rate:</strong> the judge approves trajectories that humans would reject. This is a form of bias, as in <a href="#bias-that-more-data-cannot-remove">the bias section above</a>. The judge systematically overestimates agent quality, and more data won’t fix it.</li>
+</ul>
+<p><strong>What to do about it:</strong></p>
+<ol>
+<li><strong>Calibrate against human judgments.</strong> Score a random subset of 100–200 trajectories with both the LLM judge and human raters.  Report the agreement rate and the direction of the disagreements. Does the judge systematically favor one agent or one style of output?</li>
+<li><strong>Judge both orders</strong> in pairwise comparisons, and count a win only when the judge picks the same answer both times. This is how MT-Bench, a chatbot benchmark, controls for position bias. At large scale, randomizing the order is a cheaper option [<a class="cite" href="#ref-10">10</a>].</li>
+<li><strong>Pin the judge version.</strong> Don’t silently upgrade the judge model in the middle of an evaluation cycle.</li>
+<li><strong>Use the same judge for both agents</strong> in paired comparisons (<a href="/blog/agent-eval/02-the-statistical-toolkit/">Part 02</a>). This controls for judge-level bias, since the judge’s overall leniency cancels out. It does <strong>not</strong> control for agent-specific bias, and a judge that favors verbosity will still favor whichever agent writes longer outputs.</li>
+</ol>
+</section><section class="sec run"><div class="kicker">// § 08</div><h2 id="run-it-yourself">Run it yourself<a aria-hidden="true" class="anchor" href="#run-it-yourself">#</a></h2>
+<p><strong>What you need.</strong> Python 3 with numpy and scipy, and no GPU. I ran the scripts below with Python 3.12.3, numpy 1.26.4 and scipy 1.17.1.</p>
+<p><strong>Run it.</strong> Save the three scripts as <code>ci_vs_pi.py</code>, <code>pass_hat_k.py</code> and <code>bonferroni.py</code> in one folder, then run:</p>
+<pre class="code" data-lang="bash"><code>python3<span class="w"> </span>-m<span class="w"> </span>venv<span class="w"> </span>.venv<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>.<span class="w"> </span>.venv/bin/activate
+pip<span class="w"> </span>install<span class="w"> </span>numpy<span class="w"> </span>scipy
+python3<span class="w"> </span>ci_vs_pi.py
+python3<span class="w"> </span>pass_hat_k.py
+python3<span class="w"> </span>bonferroni.py
+</code></pre>
+<p><code>ci_vs_pi.py</code> applies equations (1) and (2) to the five baseline runs and computes the 32% from the derivation above.
+It then checks the 32% and the PI’s 5% by simulating 100,000 unchanged baselines.</p>
+<pre class="code" data-lang="python"><code><span class="kn">import</span> <span class="nn">numpy</span> <span class="k">as</span> <span class="nn">np</span>
+<span class="kn">from</span> <span class="nn">scipy</span> <span class="kn">import</span> <span class="n">stats</span>
+
+<span class="n">baseline</span> <span class="o">=</span> <span class="p">[</span><span class="mi">88</span><span class="p">,</span> <span class="mi">90</span><span class="p">,</span> <span class="mi">87</span><span class="p">,</span> <span class="mi">89</span><span class="p">,</span> <span class="mi">88</span><span class="p">]</span>  <span class="c1"># success rates (%) of 5 runs of the unchanged agent</span>
+<span class="n">new_run</span> <span class="o">=</span> <span class="mi">86</span>                     <span class="c1"># success rate (%) of 1 run of the modified agent</span>
+
+<span class="n">n</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">baseline</span><span class="p">)</span>
+<span class="n">mean</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">baseline</span><span class="p">)</span>
+<span class="n">s</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">std</span><span class="p">(</span><span class="n">baseline</span><span class="p">,</span> <span class="n">ddof</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>      <span class="c1"># sample standard deviation</span>
+<span class="n">t</span> <span class="o">=</span> <span class="n">stats</span><span class="o">.</span><span class="n">t</span><span class="o">.</span><span class="n">ppf</span><span class="p">(</span><span class="mf">0.975</span><span class="p">,</span> <span class="n">df</span><span class="o">=</span><span class="n">n</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span>  <span class="c1"># 97.5th percentile of t with n - 1 degrees of freedom</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"mean </span><span class="si">{</span><span class="n">mean</span><span class="si">:</span><span class="s2">.1f</span><span class="si">}</span><span class="s2">%, s </span><span class="si">{</span><span class="n">s</span><span class="si">:</span><span class="s2">.2f</span><span class="si">}</span><span class="s2"> points, t </span><span class="si">{</span><span class="n">t</span><span class="si">:</span><span class="s2">.3f</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+
+<span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">factor</span> <span class="ow">in</span> <span class="p">[(</span><span class="s2">"confidence"</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="mi">1</span> <span class="o">/</span> <span class="n">n</span><span class="p">)),</span> <span class="p">(</span><span class="s2">"prediction"</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="mi">1</span> <span class="o">+</span> <span class="mi">1</span> <span class="o">/</span> <span class="n">n</span><span class="p">))]:</span>
+    <span class="n">low</span><span class="p">,</span> <span class="n">high</span> <span class="o">=</span> <span class="n">mean</span> <span class="o">-</span> <span class="n">t</span> <span class="o">*</span> <span class="n">s</span> <span class="o">*</span> <span class="n">factor</span><span class="p">,</span> <span class="n">mean</span> <span class="o">+</span> <span class="n">t</span> <span class="o">*</span> <span class="n">s</span> <span class="o">*</span> <span class="n">factor</span>  <span class="c1"># equations (1) and (2)</span>
+    <span class="n">verdict</span> <span class="o">=</span> <span class="s2">"inside"</span> <span class="k">if</span> <span class="n">low</span> <span class="o">&lt;=</span> <span class="n">new_run</span> <span class="o">&lt;=</span> <span class="n">high</span> <span class="k">else</span> <span class="s2">"outside"</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"95% </span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> interval: [</span><span class="si">{</span><span class="n">low</span><span class="si">:</span><span class="s2">.1f</span><span class="si">}</span><span class="s2">%, </span><span class="si">{</span><span class="n">high</span><span class="si">:</span><span class="s2">.1f</span><span class="si">}</span><span class="s2">%], </span><span class="si">{</span><span class="n">new_run</span><span class="si">}</span><span class="s2">% is </span><span class="si">{</span><span class="n">verdict</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+
+<span class="c1"># The derivation: how often one run of the UNCHANGED agent lands outside the CI</span>
+<span class="n">outside</span> <span class="o">=</span> <span class="mi">2</span> <span class="o">*</span> <span class="n">stats</span><span class="o">.</span><span class="n">t</span><span class="o">.</span><span class="n">sf</span><span class="p">(</span><span class="n">t</span> <span class="o">/</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">n</span> <span class="o">+</span> <span class="mi">1</span><span class="p">),</span> <span class="n">df</span><span class="o">=</span><span class="n">n</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"unchanged runs outside the CI: </span><span class="si">{</span><span class="n">outside</span><span class="si">:</span><span class="s2">.1%</span><span class="si">}</span><span class="s2">, </span><span class="si">{</span><span class="n">outside</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mf">0.05</span><span class="si">:</span><span class="s2">.1f</span><span class="si">}</span><span class="s2"> times the 5% rate"</span><span class="p">)</span>
+
+<span class="c1"># The same check by simulation: 100,000 sets of 5 baseline runs plus 1 new run, all from</span>
+<span class="c1"># one unchanged agent with normal run-to-run noise (any mean and spread give the same shares)</span>
+<span class="n">rng</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
+<span class="n">runs</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">normal</span><span class="p">(</span><span class="n">loc</span><span class="o">=</span><span class="mf">88.4</span><span class="p">,</span> <span class="n">scale</span><span class="o">=</span><span class="mf">1.14</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="p">(</span><span class="mi">100_000</span><span class="p">,</span> <span class="n">n</span> <span class="o">+</span> <span class="mi">1</span><span class="p">))</span>
+<span class="n">base</span><span class="p">,</span> <span class="n">new</span> <span class="o">=</span> <span class="n">runs</span><span class="p">[:,</span> <span class="p">:</span><span class="n">n</span><span class="p">],</span> <span class="n">runs</span><span class="p">[:,</span> <span class="n">n</span><span class="p">]</span>
+<span class="n">gap</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">new</span> <span class="o">-</span> <span class="n">base</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">))</span>
+<span class="n">half</span> <span class="o">=</span> <span class="n">t</span> <span class="o">*</span> <span class="n">base</span><span class="o">.</span><span class="n">std</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">ddof</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"simulated: </span><span class="si">{</span><span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">gap</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="n">half</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="mi">1</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">n</span><span class="p">))</span><span class="si">:</span><span class="s2">.1%</span><span class="si">}</span><span class="s2"> outside the CI, "</span>
+      <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">gap</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="n">half</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="mi">1</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">n</span><span class="p">))</span><span class="si">:</span><span class="s2">.1%</span><span class="si">}</span><span class="s2"> outside the PI"</span><span class="p">)</span>
+</code></pre>
+<p><code>pass_hat_k.py</code> applies τ-bench’s estimator, equation (8), to five made-up tasks with 8 trials each.</p>
+<pre class="code" data-lang="python"><code><span class="kn">from</span> <span class="nn">math</span> <span class="kn">import</span> <span class="n">comb</span>
+
+
+<span class="k">def</span> <span class="nf">pass_hat_k</span><span class="p">(</span><span class="n">c</span><span class="p">,</span> <span class="n">n</span><span class="p">,</span> <span class="n">k</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""τ-bench's estimate of pass^k for one task with c successes in n trials."""</span>
+    <span class="k">return</span> <span class="n">comb</span><span class="p">(</span><span class="n">c</span><span class="p">,</span> <span class="n">k</span><span class="p">)</span> <span class="o">/</span> <span class="n">comb</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">k</span><span class="p">)</span>  <span class="c1"># comb(c, k) is 0 when k &gt; c</span>
+
+
+<span class="n">n</span> <span class="o">=</span> <span class="mi">8</span>                        <span class="c1"># trials per task</span>
+<span class="n">successes</span> <span class="o">=</span> <span class="p">[</span><span class="mi">8</span><span class="p">,</span> <span class="mi">8</span><span class="p">,</span> <span class="mi">6</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">0</span><span class="p">]</span>  <span class="c1"># made-up: successes in 8 trials on each of 5 tasks</span>
+<span class="n">p_bar</span> <span class="o">=</span> <span class="nb">sum</span><span class="p">(</span><span class="n">successes</span><span class="p">)</span> <span class="o">/</span> <span class="p">(</span><span class="n">n</span> <span class="o">*</span> <span class="nb">len</span><span class="p">(</span><span class="n">successes</span><span class="p">))</span>  <span class="c1"># average success rate</span>
+
+<span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="p">[</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">4</span><span class="p">,</span> <span class="mi">8</span><span class="p">]:</span>
+    <span class="n">per_task</span> <span class="o">=</span> <span class="p">[</span><span class="n">pass_hat_k</span><span class="p">(</span><span class="n">c</span><span class="p">,</span> <span class="n">n</span><span class="p">,</span> <span class="n">k</span><span class="p">)</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">successes</span><span class="p">]</span>
+    <span class="n">estimate</span> <span class="o">=</span> <span class="nb">sum</span><span class="p">(</span><span class="n">per_task</span><span class="p">)</span> <span class="o">/</span> <span class="nb">len</span><span class="p">(</span><span class="n">per_task</span><span class="p">)</span>  <span class="c1"># equation (8)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"k = </span><span class="si">{</span><span class="n">k</span><span class="si">}</span><span class="s2">: per task </span><span class="si">{</span><span class="p">[</span><span class="nb">round</span><span class="p">(</span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="mi">3</span><span class="p">)</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="ow">in</span><span class="w"> </span><span class="n">per_task</span><span class="p">]</span><span class="si">}</span><span class="s2">, "</span>
+          <span class="sa">f</span><span class="s2">"pass^k = </span><span class="si">{</span><span class="n">estimate</span><span class="si">:</span><span class="s2">.3f</span><span class="si">}</span><span class="s2">, average rate^k = </span><span class="si">{</span><span class="n">p_bar</span><span class="w"> </span><span class="o">**</span><span class="w"> </span><span class="n">k</span><span class="si">:</span><span class="s2">.3f</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+</code></pre>
+<p><code>bonferroni.py</code> evaluates equation (3), then applies equation (4) to the five p-values of the worked example.</p>
+<pre class="code" data-lang="python"><code><span class="n">alpha</span> <span class="o">=</span> <span class="mf">0.05</span>
+
+<span class="c1"># Equation (3): the chance of at least one false positive across k independent tests</span>
+<span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="p">[</span><span class="mi">1</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="mi">5</span><span class="p">,</span> <span class="mi">10</span><span class="p">,</span> <span class="mi">20</span><span class="p">]:</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"k = </span><span class="si">{</span><span class="n">k</span><span class="si">:</span><span class="s2">2d</span><span class="si">}</span><span class="s2">: P(at least one false positive) = </span><span class="si">{</span><span class="mi">1</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="p">(</span><span class="mi">1</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">alpha</span><span class="p">)</span><span class="w"> </span><span class="o">**</span><span class="w"> </span><span class="n">k</span><span class="si">:</span><span class="s2">.0%</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+
+<span class="c1"># Equation (4) on the worked example: one test per category</span>
+<span class="n">p_values</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"Code editing"</span><span class="p">:</span> <span class="mf">0.041</span><span class="p">,</span> <span class="s2">"Code generation"</span><span class="p">:</span> <span class="mf">0.182</span><span class="p">,</span> <span class="s2">"Debugging"</span><span class="p">:</span> <span class="mf">0.008</span><span class="p">,</span>
+            <span class="s2">"Refactoring"</span><span class="p">:</span> <span class="mf">0.093</span><span class="p">,</span> <span class="s2">"Documentation"</span><span class="p">:</span> <span class="mf">0.023</span><span class="p">}</span>
+<span class="n">k</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">p_values</span><span class="p">)</span>
+<span class="n">threshold</span> <span class="o">=</span> <span class="n">alpha</span> <span class="o">/</span> <span class="n">k</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Bonferroni threshold for k = </span><span class="si">{</span><span class="n">k</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">alpha</span><span class="si">}</span><span class="s2"> / </span><span class="si">{</span><span class="n">k</span><span class="si">}</span><span class="s2"> = </span><span class="si">{</span><span class="n">threshold</span><span class="si">:</span><span class="s2">.3f</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+<span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">p_values</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"  </span><span class="si">{</span><span class="n">name</span><span class="si">:</span><span class="s2">&lt;16</span><span class="si">}</span><span class="s2"> p = </span><span class="si">{</span><span class="n">p</span><span class="si">:</span><span class="s2">.3f</span><span class="si">}</span><span class="s2">   below </span><span class="si">{</span><span class="n">alpha</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="s1">'yes'</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="n">p</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">alpha</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="s1">'no'</span><span class="si">:</span><span class="s2">&lt;3</span><span class="si">}</span><span class="s2">"</span>
+          <span class="sa">f</span><span class="s2">"   below </span><span class="si">{</span><span class="n">threshold</span><span class="si">:</span><span class="s2">.3f</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="s1">'yes'</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="n">p</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">threshold</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="s1">'no'</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"P(at least one false positive) at </span><span class="si">{</span><span class="n">threshold</span><span class="si">:</span><span class="s2">.3f</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="mi">1</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="p">(</span><span class="mi">1</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">threshold</span><span class="p">)</span><span class="w"> </span><span class="o">**</span><span class="w"> </span><span class="n">k</span><span class="si">:</span><span class="s2">.1%</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+</code></pre>
+<p><strong>What to expect.</strong> <code>ci_vs_pi.py</code> prints:</p>
+<pre class="code" data-lang="text"><code>mean 88.4%, s 1.14 points, t 2.776
+95% confidence interval: [87.0%, 89.8%], 86% is outside
+95% prediction interval: [84.9%, 91.9%], 86% is inside
+unchanged runs outside the CI: 32.0%, 6.4 times the 5% rate
+simulated: 32.2% outside the CI, 4.9% outside the PI
+</code></pre>
+<p><code>pass_hat_k.py</code> prints:</p>
+<pre class="code" data-lang="text"><code>k = 1: per task [1.0, 1.0, 0.75, 0.25, 0.0], pass^k = 0.600, average rate^k = 0.600
+k = 2: per task [1.0, 1.0, 0.536, 0.036, 0.0], pass^k = 0.514, average rate^k = 0.360
+k = 4: per task [1.0, 1.0, 0.214, 0.0, 0.0], pass^k = 0.443, average rate^k = 0.130
+k = 8: per task [1.0, 1.0, 0.0, 0.0, 0.0], pass^k = 0.400, average rate^k = 0.017
+</code></pre>
+<p><code>bonferroni.py</code> prints:</p>
+<pre class="code" data-lang="text"><code>k =  1: P(at least one false positive) = 5%
+k =  3: P(at least one false positive) = 14%
+k =  5: P(at least one false positive) = 23%
+k = 10: P(at least one false positive) = 40%
+k = 20: P(at least one false positive) = 64%
+Bonferroni threshold for k = 5: 0.05 / 5 = 0.010
+  Code editing     p = 0.041   below 0.05: yes   below 0.010: no
+  Code generation  p = 0.182   below 0.05: no    below 0.010: no
+  Debugging        p = 0.008   below 0.05: yes   below 0.010: yes
+  Refactoring      p = 0.093   below 0.05: no    below 0.010: no
+  Documentation    p = 0.023   below 0.05: yes   below 0.010: no
+P(at least one false positive) at 0.010: 4.9%
+</code></pre>
+<p>On the made-up tasks, pass^8 is 0.400 while the average success rate raised to the 8th power is 0.017.
+The two tasks that never fail hold pass^k up, the same effect that kept τ-bench’s pass^8 far above 2%.</p>
+<p><strong>Adapt it to your eval.</strong> Put your own baseline scores in <code>baseline</code> and the new run’s score in <code>new_run</code>. For pass^k, set <code>n</code> to your trials per task and fill <code>successes</code> with each task’s count. For Bonferroni, list one p-value for every test you ran, including the unremarkable ones, since <span class="math-inline">\(k\)</span> counts them all.</p>
+</section><section class="sec takeaways"><div class="kicker">// § 09</div><h2 id="what-to-take-away">What to take away<a aria-hidden="true" class="anchor" href="#what-to-take-away">#</a></h2>
+<ul>
+<li><strong>Judge a single run with a prediction interval.</strong> A 95% confidence interval from 5 runs wrongly flags about one unchanged run in three.</li>
+<li><strong>Report every category with its own interval.</strong> In the example, refactoring was 10% of the tasks and 35.7% of the failures.</li>
+<li><strong>Correct for multiple tests.</strong> At 10 tests and <span class="math-inline">\(\alpha = 0.05\)</span>, the chance of any false positive is 40%, and Bonferroni’s <span class="math-inline">\(\alpha/k\)</span> brings it under 5%.</li>
+<li><strong>More data shrinks only variance.</strong> To catch bias, keep a held-out set and read the trajectories.</li>
+<li><strong>Report pass@1 beside pass^k, both computed per task.</strong> τ-bench’s gpt-4o went from 61.2% at pass^1 to around 25% at pass^8.</li>
+<li><strong>Calibrate LLM judges against humans.</strong> Also judge both orders and pin the version.</li>
+</ul>
+</section><section class="sec references"><h2 id="references">References<a aria-hidden="true" class="anchor" href="#references">#</a></h2>
+<ol>
+<li id="ref-1">B. H. Bjarnason et al., “On Randomness in Agentic Evals”, 2026. <a href="https://arxiv.org/abs/2602.07150" rel="noopener" target="_blank">arXiv:2602.07150</a></li>
+<li id="ref-2">M. Strathern, “‘Improving ratings’: audit in the British University system”, European Review 5(3), 305–321, 1997. <a href="https://doi.org/10.1002/(SICI)1234-981X(199707)5:3%3C305::AID-EURO184%3E3.0.CO;2-4" rel="noopener" target="_blank">doi:10.1002/(SICI)1234-981X(199707)5:3&lt;305::AID-EURO184&gt;3.0.CO;2-4</a></li>
+<li id="ref-3">J. Wen et al., “Language Models Learn to Mislead Humans via RLHF”, 2024. <a href="https://arxiv.org/abs/2409.12822" rel="noopener" target="_blank">arXiv:2409.12822</a></li>
+<li id="ref-4">K. Zhou et al., “Relying on the Unreliable: The Impact of Language Models’ Reluctance to Express Uncertainty”, 2024. <a href="https://arxiv.org/abs/2401.06730" rel="noopener" target="_blank">arXiv:2401.06730</a></li>
+<li id="ref-5">Z. Zhong et al., “ImpossibleBench: Measuring LLMs’ Propensity of Exploiting Test Cases”, 2025. <a href="https://arxiv.org/abs/2510.20270" rel="noopener" target="_blank">arXiv:2510.20270</a></li>
+<li id="ref-6">METR, “Recent Frontier Models Are Reward Hacking”, 2025. <a href="https://metr.org/blog/2025-06-05-recent-reward-hacking/" rel="noopener" target="_blank">metr.org</a></li>
+<li id="ref-7">B. Baker et al., “Monitoring Reasoning Models for Misbehavior and the Risks of Promoting Obfuscation”, 2025. <a href="https://arxiv.org/abs/2503.11926" rel="noopener" target="_blank">arXiv:2503.11926</a></li>
+<li id="ref-8">M. Chen et al., “Evaluating Large Language Models Trained on Code”, 2021. <a href="https://arxiv.org/abs/2107.03374" rel="noopener" target="_blank">arXiv:2107.03374</a></li>
+<li id="ref-9">S. Yao et al., “τ-bench: A Benchmark for Tool-Agent-User Interaction in Real-World Domains”, 2024. <a href="https://arxiv.org/abs/2406.12045" rel="noopener" target="_blank">arXiv:2406.12045</a></li>
+<li id="ref-10">L. Zheng et al., “Judging LLM-as-a-Judge with MT-Bench and Chatbot Arena”, 2023. <a href="https://arxiv.org/abs/2306.05685" rel="noopener" target="_blank">arXiv:2306.05685</a></li>
+<li id="ref-11">A. Panickssery et al., “LLM Evaluators Recognize and Favor Their Own Generations”, 2024. <a href="https://arxiv.org/abs/2404.13076" rel="noopener" target="_blank">arXiv:2404.13076</a></li>
+<li id="ref-12">E. Spiliopoulou et al., “Play Favorites: A Statistical Method to Measure Self-Bias in LLM-as-a-Judge”, 2025. <a href="https://arxiv.org/abs/2508.06709" rel="noopener" target="_blank">arXiv:2508.06709</a></li>
+<li id="ref-13">D. Lee et al., “Are LLM-Judges Robust to Expressions of Uncertainty? Investigating the effect of Epistemic Markers on LLM-based Evaluation”, 2024. <a href="https://arxiv.org/abs/2410.20774" rel="noopener" target="_blank">arXiv:2410.20774</a></li>
+<li id="ref-14">L. Chen et al., “How is ChatGPT’s behavior changing over time?”, 2023. <a href="https://arxiv.org/abs/2307.09009" rel="noopener" target="_blank">arXiv:2307.09009</a></li>
+</ol>
+</section>
+      <section class="sec cite-sec">
+        <h2 id="cite-this">Cite this</h2>
+<pre class="code bib"><code>@misc{aboagye2026agentevalpart03,
+  author       = {Aboagye, Prince Osei},
+  title        = {Statistical Evaluation of Agentic Systems, Part 3: Problems that are easy to miss, and how to catch them},
+  year         = {2026},
+  howpublished = {\url{https://poaboagye.github.io/blog/agent-eval/03-problems-that-are-easy-to-miss/}}
+}</code></pre>
+      </section>
+      <nav class="series-nav" aria-label="Series">
+        <a class="sn sn-prev" href="/blog/agent-eval/02-the-statistical-toolkit/"><span>← Part 02</span><b>The statistical toolkit: what to report and why</b></a>
+        <a class="sn sn-next" href="/blog/agent-eval/04-a-practical-framework/"><span>Part 04 →</span><b>A practical framework for agent evaluation</b></a>
+      </nav>
+    </article>
+  </div>
+</div>
+
+</main>
+<footer class="footer">
+  <div class="wrap footer-in">
+    <span>© 2026 Prince Osei Aboagye</span>
+    <span class="footer-links"><a href="mailto:prince@cs.utah.edu">Email</a> · <a href="https://github.com/poaboagye" target="_blank" rel="noopener">GitHub</a> · <a href="https://scholar.google.com/citations?user=T2ZJ6xYAAAAJ&amp;hl=en" target="_blank" rel="noopener">Google Scholar</a> · <a href="https://www.linkedin.com/in/prince-osei-aboagye/" target="_blank" rel="noopener">LinkedIn</a> · <a href="https://x.com/kp_aboagye" target="_blank" rel="noopener">X</a> · <a href="/feed.xml">RSS</a></span>
+  </div>
+</footer>
+<script src="/js/site.js" defer></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+  onload="document.querySelectorAll('.article').forEach(function(el){renderMathInElement(el,{delimiters:[{left:'\\[',right:'\\]',display:true},{left:'\\(',right:'\\)',display:false}],ignoredTags:['script','noscript','style','textarea','pre','code'],throwOnError:false,strict:'ignore'})})"></script>
+</body>
+</html>

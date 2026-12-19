@@ -114,6 +114,8 @@ img { max-width: 100%; }
 .page-sub { color: var(--ink-2); max-width: 74ch; margin: 0; font-size: 19px; }
 
 /* blog index */
+.series-group { padding-top: 52px; }
+.series-group > .page-sub { margin-top: 10px; }
 .post-list { list-style: none; padding: 0; margin: 0 0 60px; }
 .pl-item { display: grid; grid-template-columns: 180px 1fr; gap: 30px; padding: 36px 0; border-bottom: 1px solid var(--line); }
 .pl-meta { font-family: var(--font-mono); font-size: 12.5px; color: var(--ink-3); display: flex; flex-direction: column; gap: 6px; padding-top: 7px; }

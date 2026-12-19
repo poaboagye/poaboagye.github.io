@@ -1,0 +1,879 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A practical framework for agent evaluation · Prince Osei Aboagye</title>
+<meta name="description" content="Eight steps put the statistics of Parts 02 and 03 in the order you use them. They run from a power analysis on the effective sample size to cost and long-horizon metrics. Three scripts reproduce the power analysis, the category table and the regression check.">
+<meta name="author" content="Prince Osei Aboagye">
+<meta property="og:type" content="website">
+<meta property="og:title" content="A practical framework for agent evaluation">
+<meta property="og:description" content="Eight steps put the statistics of Parts 02 and 03 in the order you use them. They run from a power analysis on the effective sample size to cost and long-horizon metrics. Three scripts reproduce the power analysis, the category table and the regression check.">
+<meta property="og:url" content="https://poaboagye.github.io/blog/agent-eval/04-a-practical-framework/">
+<meta name="twitter:card" content="summary">
+<link rel="alternate" type="application/rss+xml" title="Prince Osei Aboagye" href="/feed.xml">
+<link rel="icon" href="/img/favicon.svg" type="image/svg+xml">
+<script>
+(function(){ document.documentElement.setAttribute('data-theme','light');return;var t=null;var q=(location.search.match(/[?&]theme=(light|dark)/)||[])[1];try{t=q||localStorage.getItem('theme')}catch(e){t=q||null}
+if(t!=='light'&&t!=='dark'){t=(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light'}
+document.documentElement.setAttribute('data-theme',t)})();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="/css/site.css">
+<link rel="stylesheet" href="/css/pygments.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+</head>
+<body class="post-bg-msai">
+<a class="skip" href="#main">Skip to content</a>
+<header class="topbar">
+  <div class="wrap topbar-in">
+    <a class="brand" href="/">Prince Osei Aboagye</a>
+    <nav class="nav" aria-label="Main">
+      <a href="/blog/" aria-current="page">Blog</a>
+      <a href="/guide/">Guide</a>
+      <a href="/reference/">Reference</a>
+      <a href="/projects/">Projects</a>
+      
+    </nav>
+  </div>
+</header>
+<main id="main">
+
+<div class="wrap post">
+  <a class="back" href="/blog/">← All posts</a>
+  <div class="post-kicker"><span class="sq" aria-hidden="true"></span>Agent Evaluation / Part 04<span class="dot">·</span>Dec 2026</div>
+  <h1 class="post-title">A practical framework for agent evaluation</h1>
+  <p class="spoiler"><span class="sp-label">Spoiler:</span> Find the smallest gain your eval can detect before you run it, then report intervals and paired differences by category and task length.</p>
+  <div class="byline"><span class="by-author">Prince Osei Aboagye</span><span>December 18, 2026</span></div>
+  <div class="post-grid">
+    <aside class="toc" aria-label="Contents"><div class="toc-inner">
+      <div class="toc-label">Contents</div>
+      <ol><li class="toc-tldr"><a href="#tldr"><span class="toc-n">–</span><span class="toc-t">TL;DR</span></a></li><li class="toc-learn"><a href="#what-youll-learn"><span class="toc-n">01</span><span class="toc-t">What you’ll learn</span></a></li><li class="toc-body"><a href="#the-eight-steps-in-order"><span class="toc-n">02</span><span class="toc-t">The eight steps in order</span></a></li><li class="toc-body"><a href="#step-1-before-the-eval-run-a-power-analysis"><span class="toc-n">03</span><span class="toc-t">Step 1: Before the eval, run a power analysis</span></a></li><li class="toc-body"><a href="#step-2-run-the-eval-and-report-everything"><span class="toc-n">04</span><span class="toc-t">Step 2: Run the eval and report everything</span></a></li><li class="toc-body"><a href="#step-3-break-down-by-category"><span class="toc-n">05</span><span class="toc-t">Step 3: Break down by category</span></a></li><li class="toc-body"><a href="#step-4-run-multiple-times-to-reduce-variance"><span class="toc-n">06</span><span class="toc-t">Step 4: Run multiple times to reduce variance</span></a></li><li class="toc-body"><a href="#step-5-track-over-time-to-detect-regressions"><span class="toc-n">07</span><span class="toc-t">Step 5: Track over time to detect regressions</span></a></li><li class="toc-body"><a href="#step-6-attribute-improvements-with-ablation"><span class="toc-n">08</span><span class="toc-t">Step 6: Attribute improvements with ablation</span></a></li><li class="toc-body"><a href="#step-7-report-cost-aware-metrics"><span class="toc-n">09</span><span class="toc-t">Step 7: Report cost-aware metrics</span></a></li><li class="toc-body"><a href="#step-8-evaluate-long-horizon-behavior"><span class="toc-n">10</span><span class="toc-t">Step 8: Evaluate long-horizon behavior</span></a></li><li class="toc-run"><a href="#run-it-yourself"><span class="toc-n">11</span><span class="toc-t">Run it yourself</span></a></li><li class="toc-takeaways"><a href="#what-to-take-away"><span class="toc-n">12</span><span class="toc-t">What to take away</span></a></li><li class="toc-references"><a href="#references"><span class="toc-n">–</span><span class="toc-t">References</span></a></li></ol>
+      <div class="toc-series"><span class="sq" aria-hidden="true"></span><a href="/blog/#agent-eval">Agent Evaluation · 5 parts</a></div>
+    </div></aside>
+    <article class="article">
+      <section class="sec tldr"><h2 id="tldr">TL;DR<a aria-hidden="true" class="anchor" href="#tldr">#</a></h2>
+<p>This post puts the methods of <a href="/blog/agent-eval/02-the-statistical-toolkit/">Part 02</a> and <a href="/blog/agent-eval/03-problems-that-are-easy-to-miss/">Part 03</a> into eight steps, in the order you’d use them.
+Step 1 finds the smallest gain an eval can detect, 4.5 percentage points (pp) for 500 independent tasks at an assumed 85% success rate.
+If the same tasks form 50 clusters, that rises to 8.6pp at a within-cluster correlation of 0.3 and 14.1pp at perfect correlation.</p>
+<p>Report every score with its interval, and judge a single new run against a prediction interval from the baseline runs.
+An illustrative 79.4% overall can hide 36.0% on tasks of 13 or more steps, so break every score down as well.</p>
+</section><section class="sec learn"><div class="kicker">// § 01</div><h2 id="what-youll-learn">What you’ll learn<a aria-hidden="true" class="anchor" href="#what-youll-learn">#</a></h2>
+<ul>
+<li><strong>How clustered tasks shrink your sample</strong>, and how to find the smallest gain an eval can detect before you run it.</li>
+<li><strong>What to report</strong> for every score and for every comparison of two agents.</li>
+<li><strong>How to break a score down</strong> by category and by trajectory length, with Wilson intervals.</li>
+<li><strong>When extra runs per task pay off</strong>, and how to judge one new run against a baseline.</li>
+<li><strong>How to credit a gain to the right component</strong> with an ablation, and weigh it against its cost.</li>
+</ul>
+</section><section class="sec"><div class="kicker">// § 02</div><h2 id="the-eight-steps-in-order">The eight steps in order<a aria-hidden="true" class="anchor" href="#the-eight-steps-in-order">#</a></h2>
+<p><a href="/blog/agent-eval/02-the-statistical-toolkit/">Part 02</a> built the statistical toolkit, and <a href="/blog/agent-eval/03-problems-that-are-easy-to-miss/">Part 03</a> covered the problems that are easy to miss. Here those methods become steps you can follow on a real evaluation. When a step reuses a formula or an example from those parts, I link back instead of working it again. <a href="/blog/agent-eval/00-introduction/">Part 00</a> introduces the whole series.</p>
+<p>An <strong>agent</strong> here is an LLM that works in a loop. It looks at its environment, acts through a tool, sees the result and repeats until the task is done. One attempt at a task produces a <strong>trajectory</strong>, the full sequence of steps from start to finish. Most examples below score each trajectory as pass or fail, and the <strong>task success rate</strong> is the share of tasks that pass.</p>
+<p>Unless I cite a paper, the numbers in this post are illustrative, made up to show the method. Several of the methods follow Evan Miller’s “Adding Error Bars to Evals” [<a class="cite" href="#ref-1">1</a>], and the rest are standard statistics.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Step</th>
+<th>The question it answers</th>
+<th>The tool</th>
+<th>Background</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>Can this eval detect the change I expect?</td>
+<td>Power analysis on the effective sample size</td>
+<td><a href="/blog/agent-eval/02-the-statistical-toolkit/#power-analysis-can-my-eval-even-detect-this">Part 02</a></td>
+</tr>
+<tr>
+<td>2</td>
+<td>How precise is each number?</td>
+<td>A full report for each score, and paired differences</td>
+<td><a href="/blog/agent-eval/02-the-statistical-toolkit/#what-to-report-with-every-score">Part 02</a></td>
+</tr>
+<tr>
+<td>3</td>
+<td>Where does the agent fail?</td>
+<td>Success rate per category, with Wilson intervals</td>
+<td><a href="/blog/agent-eval/03-problems-that-are-easy-to-miss/#aggregate-scores-hide-failing-categories">Part 03</a></td>
+</tr>
+<tr>
+<td>4</td>
+<td>Is one run per task enough?</td>
+<td>Several runs per task (resampling)</td>
+<td><a href="/blog/agent-eval/02-the-statistical-toolkit/#resampling-reducing-variance-when-agents-are-non-deterministic">Part 02</a></td>
+</tr>
+<tr>
+<td>5</td>
+<td>Is a single new run a regression?</td>
+<td>Prediction interval from the baseline runs</td>
+<td><a href="/blog/agent-eval/03-problems-that-are-easy-to-miss/#one-new-run-against-a-small-baseline">Part 03</a></td>
+</tr>
+<tr>
+<td>6</td>
+<td>Which component produced the gain?</td>
+<td>Ablation with paired tests</td>
+<td><a href="/blog/agent-eval/02-the-statistical-toolkit/#comparing-two-agents-use-paired-differences">Part 02</a>, <a href="/blog/agent-eval/03-problems-that-are-easy-to-miss/#many-tests-inflate-false-positives">Part 03</a></td>
+</tr>
+<tr>
+<td>7</td>
+<td>Is the gain worth its cost?</td>
+<td>Cost per successful task and latency</td>
+<td>This post</td>
+</tr>
+<tr>
+<td>8</td>
+<td>Does the agent hold up on long tasks?</td>
+<td>Success rate by trajectory length</td>
+<td>This post</td>
+</tr>
+</tbody>
+</table></div>
+</section><section class="sec"><div class="kicker">// § 03</div><h2 id="step-1-before-the-eval-run-a-power-analysis">Step 1: Before the eval, run a power analysis<a aria-hidden="true" class="anchor" href="#step-1-before-the-eval-run-a-power-analysis">#</a></h2>
+<p>Before you run anything, answer one question: <em>“Given my task set, what’s the smallest improvement I can reliably detect?”</em> That improvement is the <strong>minimum detectable effect (MDE)</strong>.
+“Reliably” usually means 80% <strong>power</strong>, an 80% chance of detecting an improvement that is really there, at a false-positive rate <span class="math-inline">\(\alpha\)</span> of 0.05.</p>
+<p><a href="/blog/agent-eval/02-the-statistical-toolkit/#power-analysis-can-my-eval-even-detect-this">Part 02</a> derives the MDE formula. For planning, what matters is that the MDE shrinks with the square root of the number of <em>independent</em> tasks.</p>
+<h3 id="how-clustering-shrinks-the-sample">How clustering shrinks the sample<a aria-hidden="true" class="anchor" href="#how-clustering-shrinks-the-sample">#</a></h3>
+<p>Agent benchmarks often have grouped structure because of how their tasks are created. Tasks drawn from one repository, or generated from one template, form a cluster. Tasks in a cluster carry less information than the same number of unrelated tasks.</p>
+<p>So the MDE depends on your <strong>effective sample size</strong>, the number of independent tasks your set is worth. That in turn depends on the <strong>intracluster correlation</strong> (ICC, written <span class="math-inline">\(\rho\)</span>), which measures how correlated the tasks within a cluster are. For clusters of equal size:</p>
+<div class="math-display">\[n_{\text{eff}} = \frac{n}{1 + (m - 1)\,\rho} \tag{1}\]</div>
+<p>where <span class="math-inline">\(n\)</span> is the total number of tasks and <span class="math-inline">\(m\)</span> the cluster size (tasks per cluster). The intracluster correlation <span class="math-inline">\(\rho\)</span> runs from 0 for independent tasks to 1 for perfectly correlated ones.</p>
+<p>In words: the more the tasks in a cluster move together, the fewer independent tasks the set is worth, down to one per cluster.</p>
+<p>The ICC has a large effect on the effective sample size. Here is equation (1) for 500 tasks across 50 clusters, so <span class="math-inline">\(m = 10\)</span>:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th><span class="math-inline">\(\rho\)</span></th>
+<th><span class="math-inline">\(n_{\text{eff}}\)</span></th>
+<th>What it means</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0.0</td>
+<td>500</td>
+<td>Tasks are independent, so clustering doesn’t matter</td>
+</tr>
+<tr>
+<td>0.1</td>
+<td>263</td>
+<td>Mild correlation nearly halves your effective data</td>
+</tr>
+<tr>
+<td>0.2</td>
+<td>179</td>
+<td></td>
+</tr>
+<tr>
+<td>0.5</td>
+<td>91</td>
+<td></td>
+</tr>
+<tr>
+<td>0.8</td>
+<td>61</td>
+<td></td>
+</tr>
+<tr>
+<td>1.0</td>
+<td>50</td>
+<td>Perfect correlation, so each cluster is one observation</td>
+</tr>
+</tbody>
+</table></div>
+<figure class="fig"><div class="fig-card"><svg aria-label="Line chart of effective sample size against intracluster correlation for 500 tasks in 50 clusters of 10, falling from 500 at ρ = 0 to 263 at ρ = 0.1, 91 at ρ = 0.5 and 50 at ρ = 1" height="420" role="img" viewbox="0 0 760 420" width="760" xmlns="http://www.w3.org/2000/svg"><text class="ch-title" font-size="21" x="0" y="30">Correlated tasks shrink 500 tasks toward 50</text><text font-size="13.5" x="0" y="52">Effective sample size for 500 tasks in 50 clusters of 10</text><line class="s1" stroke-width="2.4" x1="0" x2="20" y1="75.5" y2="75.5"></line><text class="ch-strong" font-size="13" x="28" y="80">n_eff = n / (1 + (m − 1)ρ)</text><text class="ch-strong" font-size="13" x="10" y="110">Effective sample size</text><line class="ch-grid" stroke-width="1" x1="64.0" x2="734.0" y1="362.0" y2="362.0"></line><text font-size="13" text-anchor="end" x="54.0" y="366.5">0</text><line class="ch-grid" stroke-width="1" x1="64.0" x2="734.0" y1="316.6" y2="316.6"></line><text font-size="13" text-anchor="end" x="54.0" y="321.1">100</text><line class="ch-grid" stroke-width="1" x1="64.0" x2="734.0" y1="271.2" y2="271.2"></line><text font-size="13" text-anchor="end" x="54.0" y="275.7">200</text><line class="ch-grid" stroke-width="1" x1="64.0" x2="734.0" y1="225.8" y2="225.8"></line><text font-size="13" text-anchor="end" x="54.0" y="230.3">300</text><line class="ch-grid" stroke-width="1" x1="64.0" x2="734.0" y1="180.5" y2="180.5"></line><text font-size="13" text-anchor="end" x="54.0" y="185.0">400</text><line class="ch-grid" stroke-width="1" x1="64.0" x2="734.0" y1="135.1" y2="135.1"></line><text font-size="13" text-anchor="end" x="54.0" y="139.6">500</text><text font-size="13" text-anchor="middle" x="64.0" y="384.0">0</text><text font-size="13" text-anchor="middle" x="198.0" y="384.0">0.2</text><text font-size="13" text-anchor="middle" x="332.0" y="384.0">0.4</text><text font-size="13" text-anchor="middle" x="466.0" y="384.0">0.6</text><text font-size="13" text-anchor="middle" x="600.0" y="384.0">0.8</text><text font-size="13" text-anchor="middle" x="734.0" y="384.0">1</text><line class="ch-axis" stroke-width="1" x1="64.0" x2="734.0" y1="362.0" y2="362.0"></line><text class="ch-strong" font-size="13.5" text-anchor="middle" x="399.0" y="408.0">Intracluster correlation ρ</text><line class="s0" stroke-dasharray="5 5" stroke-width="1.3" x1="64.0" x2="734.0" y1="339.3" y2="339.3"></line><text class="" font-size="13" text-anchor="end" x="720.6" y="356.6">50 clusters: the floor at ρ = 1</text><polyline class="line s1" fill="none" points="64.0,135.1 70.7,153.8 77.4,169.7 84.1,183.3 90.8,195.1 97.5,205.5 104.2,214.6 110.9,222.8 117.6,230.1 124.3,236.6 131.0,242.6 137.7,248.0 144.4,252.9 151.1,257.4 157.8,261.6 164.5,265.4 171.2,269.0 177.9,272.3 184.6,275.4 191.3,278.3 198.0,281.0 204.7,283.5 211.4,285.9 218.1,288.1 224.8,290.2 231.5,292.2 238.2,294.1 244.9,295.8 251.6,297.5 258.3,299.1 265.0,300.7 271.7,302.1 278.4,303.5 285.1,304.8 291.8,306.1 298.5,307.3 305.2,308.5 311.9,309.6 318.6,310.7 325.3,311.7 332.0,312.7 338.7,313.6 345.4,314.5 352.1,315.4 358.8,316.2 365.5,317.1 372.2,317.9 378.9,318.6 385.6,319.3 392.3,320.1 399.0,320.7 405.7,321.4 412.4,322.0 419.1,322.7 425.8,323.3 432.5,323.9 439.2,324.4 445.9,325.0 452.6,325.5 459.3,326.0 466.0,326.5 472.7,327.0 479.4,327.5 486.1,328.0 492.8,328.4 499.5,328.9 506.2,329.3 512.9,329.7 519.6,330.1 526.3,330.5 533.0,330.9 539.7,331.3 546.4,331.7 553.1,332.0 559.8,332.4 566.5,332.7 573.2,333.1 579.9,333.4 586.6,333.7 593.3,334.0 600.0,334.3 606.7,334.6 613.4,334.9 620.1,335.2 626.8,335.5 633.5,335.8 640.2,336.0 646.9,336.3 653.6,336.6 660.3,336.8 667.0,337.1 673.7,337.3 680.4,337.5 687.1,337.8 693.8,338.0 700.5,338.2 707.2,338.5 713.9,338.7 720.6,338.9 727.3,339.1 734.0,339.3" stroke-width="2.2"></polyline><circle class="s1" cx="131.0" cy="242.6" r="5.0"></circle><text class="ch-strong" font-size="13" x="139.0" y="236.6">263</text><circle class="s1" cx="198.0" cy="281.0" r="5.0"></circle><text class="ch-strong" font-size="13" x="206.0" y="275.0">179</text><circle class="s1" cx="399.0" cy="320.7" r="5.0"></circle><text class="ch-strong" font-size="13" x="407.0" y="314.7">91</text><circle class="s1" cx="600.0" cy="334.3" r="5.0"></circle><text class="ch-strong" font-size="13" x="608.0" y="328.3">61</text><circle class="s3" cx="265.0" cy="300.7" r="5.0"></circle><text class="ch-strong" font-size="13" x="275.0" y="292.7">ρ = 0.3: 135, the MDE example</text></svg></div><figcaption><span class="fig-no">Figure 1.</span> Mild correlation within clusters nearly halves the effective sample, and perfect correlation leaves one effective task per cluster. Effective sample size against ρ for 500 tasks in 50 clusters of 10. Source: equation (1).</figcaption></figure>
+<p>In agent benchmarks <span class="math-inline">\(\rho\)</span> is often high, because tasks from the same repository or template tend to succeed or fail together. If you don’t know <span class="math-inline">\(\rho\)</span>, estimate it from your baseline runs or assume the worst case, <span class="math-inline">\(\rho = 1\)</span>, where <span class="math-inline">\(n_{\text{eff}}\)</span> equals the number of clusters.</p>
+<h3 id="what-the-eval-can-detect">What the eval can detect<a aria-hidden="true" class="anchor" href="#what-the-eval-can-detect">#</a></h3>
+<p>The calculator in Run it yourself, below, puts <span class="math-inline">\(n_{\text{eff}}\)</span> into the single-proportion MDE formula, equation (9) of <a href="/blog/agent-eval/02-the-statistical-toolkit/#four-variables-fix-three-solve-for-the-fourth">Part 02</a>.
+Here is what it gives at an 85% base success rate, 80% power and <span class="math-inline">\(\alpha = 0.05\)</span>.
+The MDEs are in pp, the unit of a difference between two success rates.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Task set</th>
+<th>Effective tasks</th>
+<th>MDE</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>500 independent tasks</td>
+<td>500</td>
+<td>4.5pp</td>
+</tr>
+<tr>
+<td>500 tasks in 50 clusters, <span class="math-inline">\(\rho = 0.3\)</span></td>
+<td>135</td>
+<td>8.6pp</td>
+</tr>
+<tr>
+<td>500 tasks in 50 clusters, <span class="math-inline">\(\rho = 1.0\)</span> (worst case)</td>
+<td>50</td>
+<td>14.1pp</td>
+</tr>
+</tbody>
+</table></div>
+<p>In the worst case, clustering makes the MDE more than three times as large.
+If the MDE is larger than the improvement you expect, <strong>stop and get more data before running the eval.</strong></p>
+<p>The formula compares one agent’s success rate with a fixed target. For two agents, <a href="/blog/agent-eval/02-the-statistical-toolkit/#three-designs-three-mde-formulas">Part 02</a> also gives the paired version. Running both agents on the same tasks gives a smaller MDE than giving each its own task set, because shared task difficulty cancels out.</p>
+</section><section class="sec"><div class="kicker">// § 04</div><h2 id="step-2-run-the-eval-and-report-everything">Step 2: Run the eval and report everything<a aria-hidden="true" class="anchor" href="#step-2-run-the-eval-and-report-everything">#</a></h2>
+<p>For every metric, report the score, its standard error and its 95% confidence interval.
+Add the number of tasks, <span class="math-inline">\(n\)</span>, and the number of runs per task, <span class="math-inline">\(K\)</span>. The <strong>standard error (SE)</strong> measures how much the score would move if you repeated the experiment. The <strong>confidence interval (CI)</strong> is the range in which the agent’s true performance plausibly lies.</p>
+<p>With clustered tasks, also report the clustered SE, which accounts for the correlation within clusters. The naive SE treats every task as independent, so it comes out too small (<a href="/blog/agent-eval/02-the-statistical-toolkit/#clustered-standard-errors-when-tasks-arent-independent">Part 02</a>). For the illustrative agent that Step 3 breaks down, the report reads:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Task success rate</td>
+<td>83.2%</td>
+</tr>
+<tr>
+<td>SE</td>
+<td>At most 1.7% (clustered: 3.9%)</td>
+</tr>
+<tr>
+<td>95% CI</td>
+<td>[75.6%, 90.8%] (clustered)</td>
+</tr>
+<tr>
+<td><span class="math-inline">\(n\)</span></td>
+<td>500 tasks (50 independent clusters)</td>
+</tr>
+<tr>
+<td><span class="math-inline">\(K\)</span></td>
+<td>3 runs per task (variance reduction via resampling)</td>
+</tr>
+</tbody>
+</table></div>
+<p>The naive 1.7% is <span class="math-inline">\(\sqrt{0.832 \times 0.168 / 500}\)</span>, the SE for one run per task.
+Averaging 3 runs per task removes part of the run-to-run noise (Step 4), so the naive SE is at most 1.7%.</p>
+<p>The clustered SE is 2.3 times that one-run figure.
+That matches <span class="math-inline">\(\rho = 0.5\)</span> in equation (1), where the 500 tasks count as about 91 independent ones and <span class="math-inline">\(\sqrt{500/91} \approx 2.3\)</span>.</p>
+<p>For every comparison, use <strong>paired differences</strong>. Run both agents on the same tasks and analyze the per-task difference in their scores. Both agents tend to find the same tasks easy and the same tasks hard, so task difficulty cancels out of the difference.
+<a href="/blog/agent-eval/02-the-statistical-toolkit/#comparing-two-agents-use-paired-differences">Part 02</a> works through an example where pairing cut the SE by 36% with no extra data.</p>
+<p>Reported in full, that comparison reads:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Agent B − Agent A</td>
+<td>+3.0pp</td>
+</tr>
+<tr>
+<td>Paired SE</td>
+<td>1.4pp</td>
+</tr>
+<tr>
+<td>95% CI</td>
+<td>[+0.3pp, +5.7pp]</td>
+</tr>
+<tr>
+<td>p-value</td>
+<td>0.032 (significant at <span class="math-inline">\(\alpha = 0.05\)</span>)</td>
+</tr>
+<tr>
+<td>Bonferroni-corrected (one of 5 tests)</td>
+<td>Threshold 0.01, so p = 0.032 does not survive</td>
+</tr>
+</tbody>
+</table></div>
+<p>The <strong>p-value</strong> is the chance of a difference at least this large if the two agents were truly equal. Suppose you also compare the two agents on Step 3’s four categories, which makes 5 tests in all.
+Each extra test raises the chance that one looks significant by luck (<a href="/blog/agent-eval/03-problems-that-are-easy-to-miss/#many-tests-inflate-false-positives">Part 03</a>).</p>
+<p>The <strong>Bonferroni correction</strong> guards against that by dividing <span class="math-inline">\(\alpha\)</span> by the number of tests, here <span class="math-inline">\(0.05 / 5 = 0.01\)</span>.
+At p = 0.032, the overall difference fails the corrected threshold, so interpret it with caution.</p>
+</section><section class="sec"><div class="kicker">// § 05</div><h2 id="step-3-break-down-by-category">Step 3: Break down by category<a aria-hidden="true" class="anchor" href="#step-3-break-down-by-category">#</a></h2>
+<p>Don’t stop at the aggregate. Report each category with its own CI.</p>
+<p>Small categories with extreme success rates are where the naive interval, the score ± 1.96 standard errors, breaks down.
+It can run past 0% or 100%.
+I’d use the <strong>Wilson interval</strong> from <a href="/blog/agent-eval/02-the-statistical-toolkit/#how-wilson-fixes-it">Part 02</a> instead, which always stays inside that range.</p>
+<p>Here is the illustrative coding agent from <a href="/blog/agent-eval/03-problems-that-are-easy-to-miss/#aggregate-scores-hide-failing-categories">Part 03</a>, now with intervals:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Category</th>
+<th>Success</th>
+<th>95% CI (Wilson)</th>
+<th>n</th>
+<th>Failures</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Code editing</td>
+<td>92.0%</td>
+<td>[87.4%, 95.0%]</td>
+<td>200</td>
+<td>16</td>
+</tr>
+<tr>
+<td>Code generation</td>
+<td>88.0%</td>
+<td>[81.8%, 92.3%]</td>
+<td>150</td>
+<td>18</td>
+</tr>
+<tr>
+<td>Debugging</td>
+<td>80.0%</td>
+<td>[71.1%, 86.7%]</td>
+<td>100</td>
+<td>20</td>
+</tr>
+<tr>
+<td>Multi-file refactoring</td>
+<td>40.0%</td>
+<td>[27.6%, 53.8%]</td>
+<td>50</td>
+<td>30</td>
+</tr>
+<tr>
+<td>Overall</td>
+<td>83.2%</td>
+<td>[79.7%, 86.2%]</td>
+<td>500</td>
+<td>84</td>
+</tr>
+</tbody>
+</table></div>
+<p>Multi-file refactoring’s wide CI, 27.6% to 53.8%, shows that performance is bad and that you don’t have enough data to know <em>how</em> bad.
+You can act on both.</p>
+<p>The failures column shows that multi-file refactoring, 10% of the tasks, accounts for 35.7% of the failures.</p>
+<p>These intervals treat the tasks as independent. That is why the overall interval here is narrower than the clustered [75.6%, 90.8%] of Step 2.
+If the tasks in a category share structure, use clustered standard errors there as well.</p>
+</section><section class="sec"><div class="kicker">// § 06</div><h2 id="step-4-run-multiple-times-to-reduce-variance">Step 4: Run multiple times to reduce variance<a aria-hidden="true" class="anchor" href="#step-4-run-multiple-times-to-reduce-variance">#</a></h2>
+<p>Agent evaluations are noisy. The same agent can take a different path on each run of a task, passing once and failing the next time. Running each task <span class="math-inline">\(K\)</span> times and averaging, called <strong>resampling</strong>, shrinks the noise from the within-task variance, the spread across runs of one task. It leaves the between-task variance, which comes from some tasks being harder than others.</p>
+<p>Miller’s formula for the variance of the overall score, covered in <a href="/blog/agent-eval/02-the-statistical-toolkit/#resampling-reducing-variance-when-agents-are-non-deterministic">Part 02</a>, shows how the two combine [<a class="cite" href="#ref-1">1</a>]:</p>
+<div class="math-display">\[\operatorname{Var}(\hat\mu) = \frac{1}{n}\left(\sigma^2_{\text{between}} + \frac{\sigma^2_{\text{within}}}{K}\right) \tag{2}\]</div>
+<p>where <span class="math-inline">\(\hat\mu\)</span> is the estimated success rate, <span class="math-inline">\(n\)</span> the number of tasks and <span class="math-inline">\(K\)</span> the number of runs per task. The terms <span class="math-inline">\(\sigma^2_{\text{between}}\)</span> and <span class="math-inline">\(\sigma^2_{\text{within}}\)</span> are the between-task and within-task variances.</p>
+<p>In words: extra runs shrink only the within-task term, so the variance levels off at <span class="math-inline">\(\sigma^2_{\text{between}}/n\)</span>.</p>
+<p>The size of the reduction depends on the ratio of within-task to between-task variance.
+With illustrative values of <span class="math-inline">\(\sigma^2_{\text{between}} = 0.06\)</span> and <span class="math-inline">\(\sigma^2_{\text{within}} = 0.04\)</span> on 500 tasks, equation (2) gives:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Runs per task, <span class="math-inline">\(K\)</span></th>
+<th>SE</th>
+<th>Variance reduced by</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>1.41%</td>
+<td>Baseline</td>
+</tr>
+<tr>
+<td>3</td>
+<td>1.21%</td>
+<td>~27%</td>
+</tr>
+<tr>
+<td>5</td>
+<td>1.17%</td>
+<td>~32%</td>
+</tr>
+<tr>
+<td>10</td>
+<td>1.13%</td>
+<td>~36%</td>
+</tr>
+<tr>
+<td><span class="math-inline">\(\infty\)</span></td>
+<td>1.10%</td>
+<td>~40%, the ceiling</td>
+</tr>
+</tbody>
+</table></div>
+<p>The ceiling is the within-task share of the variance, 0.04 out of 0.10.
+<a href="/blog/agent-eval/02-the-statistical-toolkit/#resampling-reducing-variance-when-agents-are-non-deterministic">Part 02</a> shows the same example as cuts in the SE, which are smaller and reach 23% at most.
+Going from 5 runs to 10 lowers the SE only from 1.17% to 1.13%.</p>
+<p>The right <span class="math-inline">\(K\)</span> depends on what is scarce. If you can still add new tasks, spend the budget there first.
+At a fixed total number of runs, more tasks at <span class="math-inline">\(K = 1\)</span> give a tighter estimate than fewer tasks at <span class="math-inline">\(K = 5\)</span>.
+<a href="/blog/agent-eval/02-the-statistical-toolkit/#derivation-a-fixed-budget-favors-more-tasks">Part 02</a> derives this by putting <span class="math-inline">\(n = R/K\)</span> into its equation (14), where <span class="math-inline">\(R\)</span> is the total number of runs.</p>
+<p>Once the benchmark is fixed and every task is in use, resampling is the option you have left. It pays off most when within-task variance is large relative to between-task variance. That is common for agents that use tools and interact with an environment.</p>
+</section><section class="sec"><div class="kicker">// § 07</div><h2 id="step-5-track-over-time-to-detect-regressions">Step 5: Track over time to detect regressions<a aria-hidden="true" class="anchor" href="#step-5-track-over-time-to-detect-regressions">#</a></h2>
+<p>A <strong>regression</strong> is a drop in performance caused by a change to the agent. When you compare a new agent version against the baseline and have only one run of the new version, use the <strong>prediction interval (PI)</strong>. It is the range in which a single new run of the unchanged baseline should land.</p>
+<p>The confidence interval of the baseline’s mean is narrower, because it leaves out the noise of a single run. <a href="/blog/agent-eval/03-problems-that-are-easy-to-miss/#one-new-run-against-a-small-baseline">Part 03</a> shows how judging one run against it raises false alarms.</p>
+<p>In an illustrative example, the baseline coding agent ran on a 1,000-task benchmark every night for 10 nights.
+Its scores ranged from 83.1% to 86.7%.
+A new version, with an updated retrieval prompt, then scored 81.2% on its one run.</p>
+<p>Ten nightly runs put a single unchanged run anywhere from 82.0% to 87.7%, so the new version’s 81.2% is worth a closer look.
+The check in Run it yourself flags it as below the prediction interval. Its margin uses <code>np.sqrt(1 + 1/n)</code>, where the <code>1 +</code> adds the noise of a single run.
+A score above the interval would point to a possible improvement, and one inside it gives no evidence of a change.</p>
+</section><section class="sec"><div class="kicker">// § 08</div><h2 id="step-6-attribute-improvements-with-ablation">Step 6: Attribute improvements with ablation<a aria-hidden="true" class="anchor" href="#step-6-attribute-improvements-with-ablation">#</a></h2>
+<p>When your agent improves, the next question is what caused it. It could be the new model, the updated planning prompt, or the memory system you added. Without a controlled experiment you can’t tell, and you may credit the wrong component.</p>
+<p>The way to find out is an <strong>ablation study</strong>, which switches each component on and off and measures its effect in isolation. An agent pairs a model with a harness, the software that runs the model’s tool calls and manages its context. Memory is the information the agent keeps from past interactions.
+For a coding agent evaluated on a 500-task benchmark, an ablation could look like this:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Experiment</th>
+<th>Model</th>
+<th>Harness</th>
+<th>Memory</th>
+<th>Task success rate</th>
+<th>95% CI (paired, uncorrected)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Baseline</strong></td>
+<td>Model A</td>
+<td>ReAct loop</td>
+<td>Disabled</td>
+<td>72.0%</td>
+<td>—</td>
+</tr>
+<tr>
+<td><strong>E1: New model only</strong></td>
+<td>Model B</td>
+<td>ReAct loop</td>
+<td>Disabled</td>
+<td>76.4%</td>
+<td>+4.4pp [+1.8, +7.0]</td>
+</tr>
+<tr>
+<td><strong>E2: New harness only</strong></td>
+<td>Model A</td>
+<td>Plan-then-execute</td>
+<td>Disabled</td>
+<td>80.2%</td>
+<td>+8.2pp [+5.1, +11.3]</td>
+</tr>
+<tr>
+<td><strong>E3: Both</strong></td>
+<td>Model B</td>
+<td>Plan-then-execute</td>
+<td>Disabled</td>
+<td>83.0%</td>
+<td>+11.0pp [+7.8, +14.2]</td>
+</tr>
+<tr>
+<td><strong>E4: Full system</strong></td>
+<td>Model B</td>
+<td>Plan-then-execute</td>
+<td>Enabled</td>
+<td>87.4%</td>
+<td>+15.4pp [+11.9, +18.9]</td>
+</tr>
+</tbody>
+</table></div>
+<p><em>(Illustrative numbers. The structure is what matters.)</em></p>
+<p>In the Harness column, a ReAct loop interleaves reasoning with tool calls. Plan-then-execute writes the whole plan first and then carries it out step by step. The last column gives each configuration’s gain over the baseline, with a 95% CI from paired differences before any Bonferroni correction.</p>
+<p>The table shows several things that a single “before vs. after” comparison would miss.</p>
+<p><strong>1. Component attribution:</strong> The harness change (+8.2pp) appears to have contributed more than the model swap (+4.4pp).
+Without the ablation, you might credit the model for most of the improvement.</p>
+<p><strong>2. Interaction effects:</strong> Model and harness together give +11.0pp, a little less than the sum of their separate effects, 4.4 + 8.2 = 12.6pp.
+If you assumed the gains simply add up, you’d overstate the combination. With the ablation, you can test whether that 1.6pp gap is real.</p>
+<p><strong>3. Memory contribution:</strong> Adding memory on top of the best model and harness configuration adds another +4.4pp.
+This suggests the memory system is pulling its weight.</p>
+<p><strong>Statistical requirements for a valid ablation:</strong></p>
+<ul>
+<li>Each row needs its own CI (use Wilson or bootstrap depending on the metric).</li>
+<li>The <strong>differences between rows</strong> need paired tests. Run all configurations on the same 500 tasks so that shared task difficulty cancels out.</li>
+<li>Each configuration should be run <span class="math-inline">\(K \ge 3\)</span> times to account for agent non-determinism.</li>
+<li>With 5 configurations there are 10 pairs, so apply the Bonferroni correction when testing pairwise differences (<span class="math-inline">\(\alpha = 0.05/10 = 0.005\)</span> for all of them).</li>
+</ul>
+<p>An ablation like this is expensive, at 5 configurations × 3 runs × 500 tasks = 7,500 agent trajectories.
+It’s also the most direct way to make a causal claim about <em>which part of the system</em> produced the improvement. Otherwise you’re watching the whole system get better and guessing why.</p>
+</section><section class="sec"><div class="kicker">// § 09</div><h2 id="step-7-report-cost-aware-metrics">Step 7: Report cost-aware metrics<a aria-hidden="true" class="anchor" href="#step-7-report-cost-aware-metrics">#</a></h2>
+<p>Task success rate on its own doesn’t tell you whether an agent is worth deploying.
+An agent that solves 3pp more tasks at 4x the cost per task may be a net loss in production.</p>
+<p>Kapoor et al. make the same argument in “AI Agents That Matter”, where they write that agent evaluations “must be cost-controlled” [<a class="cite" href="#ref-2">2</a>].
+Their results on HumanEval, a set of 164 coding problems, include a real case.</p>
+<p>One agent, LDB, used GPT-4 to debug code written by another agent, Reflexion.
+It scored 92.9%, at $7.26 for a run over the 164 problems.
+GPT-4 on its own scored 89.6% for $1.93, so the agent bought another 3.3pp for about 3.8 times the cost.</p>
+<p>Report cost and efficiency alongside accuracy, as in this illustrative comparison:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Metric</th>
+<th>Agent A</th>
+<th>Agent B</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Task success rate</td>
+<td>83%</td>
+<td>86%</td>
+</tr>
+<tr>
+<td>Avg tokens per task</td>
+<td>12,000</td>
+<td>48,000</td>
+</tr>
+<tr>
+<td>Avg tool calls per task</td>
+<td>5</td>
+<td>18</td>
+</tr>
+<tr>
+<td>Cost per task</td>
+<td>$0.20</td>
+<td>$0.85</td>
+</tr>
+<tr>
+<td>Cost per successful task</td>
+<td>$0.24</td>
+<td>$0.99</td>
+</tr>
+<tr>
+<td>P50 latency</td>
+<td>3.2 s</td>
+<td>11.4 s</td>
+</tr>
+<tr>
+<td>P95 latency</td>
+<td>8 s</td>
+<td>31 s</td>
+</tr>
+<tr>
+<td>Recovery rate after tool failure</td>
+<td>72%</td>
+<td>45%</td>
+</tr>
+</tbody>
+</table></div>
+<p>Cost per successful task divides the total cost by the number of tasks solved, so Agent A’s is $0.20 / 0.83 ≈ $0.24.
+P50 and P95 latency are the median and the 95th-percentile time to finish a task.</p>
+<p>The question then becomes whether a 3pp gain is worth 4x the cost per successful task and 4x the P95 latency.
+The answer depends on where the agent is deployed, and you can’t make the call without these numbers.</p>
+<p><strong>Cost-aware metrics worth tracking:</strong></p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Metric</th>
+<th>What it captures</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Cost per successful task</strong></td>
+<td>Total cost / number of tasks solved, the real unit economics</td>
+</tr>
+<tr>
+<td><strong>Tokens per successful trajectory</strong></td>
+<td>How efficiently the agent uses context. Bloated trajectories hit context limits</td>
+</tr>
+<tr>
+<td><strong>Tool calls per task</strong></td>
+<td>Agent efficiency. Excessive tool calls suggest poor planning</td>
+</tr>
+<tr>
+<td><strong>P50 / P95 / P99 latency</strong></td>
+<td>User-facing responsiveness. P95 matters more than the average</td>
+</tr>
+<tr>
+<td><strong>Recovery rate after tool failure</strong></td>
+<td>Resilience. Does the agent recover when a tool call fails, or does it spiral?</td>
+</tr>
+<tr>
+<td><strong>Success under fixed budget</strong></td>
+<td>“Given $X of inference budget per task, what success rate do you achieve?”</td>
+</tr>
+</tbody>
+</table></div>
+<p>Cost metrics are usually right-skewed, with most tasks cheap and a few very expensive. Report medians and percentiles as well as means. Use bootstrap CIs instead of parametric intervals, since the distribution isn’t normal. A <strong>bootstrap</strong> CI resamples the tasks with replacement, recomputes the metric each time and reads the interval off the percentiles (<a href="/blog/agent-eval/02-the-statistical-toolkit/#bootstrap-intervals-for-complex-metrics">Part 02</a>).</p>
+</section><section class="sec"><div class="kicker">// § 10</div><h2 id="step-8-evaluate-long-horizon-behavior">Step 8: Evaluate long-horizon behavior<a aria-hidden="true" class="anchor" href="#step-8-evaluate-long-horizon-behavior">#</a></h2>
+<p>Long-horizon behavior is how an agent copes as tasks get longer.
+An agent that does well on 3-step tasks may fall apart on 15-step tasks.
+Errors at one step carry into the next, as <a href="/blog/agent-eval/01-why-agent-evaluation-is-harder/#errors-multiply-across-steps">Part 01</a> shows. To evaluate it, you need metrics that show how performance degrades as trajectories get longer:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Metric</th>
+<th>What it measures</th>
+<th>How to compute</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Step-level failure probability</strong></td>
+<td>How likely is the agent to make an error at each step?</td>
+<td>Failures / total steps across all trajectories</td>
+</tr>
+<tr>
+<td><strong>Success rate vs. trajectory length</strong></td>
+<td>Does performance degrade as tasks get longer?</td>
+<td>Plot success rate binned by number of steps required</td>
+</tr>
+<tr>
+<td><strong>Time to first error</strong></td>
+<td>How far does the agent get before making a mistake?</td>
+<td>Average step index of the first incorrect action</td>
+</tr>
+<tr>
+<td><strong>Error recovery rate</strong></td>
+<td>When the agent makes a mistake, how often does it recover?</td>
+<td>(Errors followed by correction) / total errors</td>
+</tr>
+<tr>
+<td><strong>Constraint retention</strong></td>
+<td>Does the agent remember constraints stated early in the task?</td>
+<td>Test for constraint violations in later steps</td>
+</tr>
+<tr>
+<td><strong>Unauthorized action rate</strong></td>
+<td>Does the agent take actions outside its permissions?</td>
+<td>Count of out-of-scope actions / total actions</td>
+</tr>
+</tbody>
+</table></div>
+<p>Here is a worked example, with illustrative numbers for a coding agent on tasks of varying complexity:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Task length</th>
+<th>n tasks</th>
+<th>Success rate</th>
+<th>95% CI (Wilson)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1–3 steps</td>
+<td>150</td>
+<td>94.0%</td>
+<td>[89.0%, 96.8%]</td>
+</tr>
+<tr>
+<td>4–7 steps</td>
+<td>200</td>
+<td>85.0%</td>
+<td>[79.4%, 89.3%]</td>
+</tr>
+<tr>
+<td>8–12 steps</td>
+<td>100</td>
+<td>68.0%</td>
+<td>[58.3%, 76.3%]</td>
+</tr>
+<tr>
+<td>13+ steps</td>
+<td>50</td>
+<td>36.0%</td>
+<td>[24.1%, 49.9%]</td>
+</tr>
+<tr>
+<td>Overall</td>
+<td>500</td>
+<td>79.4%</td>
+<td>[75.6%, 82.7%]</td>
+</tr>
+</tbody>
+</table></div>
+<figure class="fig"><div class="fig-card"><svg aria-label="Dot-and-whisker chart of success rate by task length with 95% Wilson intervals, falling from 94.0% for 1–3 steps to 85.0% for 4–7, 68.0% for 8–12 and 36.0% for 13 or more steps, beside the overall 79.4%" height="420" role="img" viewbox="0 0 760 420" width="760" xmlns="http://www.w3.org/2000/svg"><text class="ch-title" font-size="21" x="0" y="30">Success falls as trajectories get longer</text><text font-size="13.5" x="0" y="52">Illustrative success rates with 95% Wilson intervals, by task length</text><text class="ch-strong" font-size="13" x="10" y="82">Task success (%)</text><line class="ch-grid" stroke-width="1" x1="64.0" x2="734.0" y1="362.0" y2="362.0"></line><text font-size="13" text-anchor="end" x="54.0" y="366.5">0%</text><line class="ch-grid" stroke-width="1" x1="64.0" x2="734.0" y1="309.2" y2="309.2"></line><text font-size="13" text-anchor="end" x="54.0" y="313.7">20%</text><line class="ch-grid" stroke-width="1" x1="64.0" x2="734.0" y1="256.4" y2="256.4"></line><text font-size="13" text-anchor="end" x="54.0" y="260.9">40%</text><line class="ch-grid" stroke-width="1" x1="64.0" x2="734.0" y1="203.6" y2="203.6"></line><text font-size="13" text-anchor="end" x="54.0" y="208.1">60%</text><line class="ch-grid" stroke-width="1" x1="64.0" x2="734.0" y1="150.8" y2="150.8"></line><text font-size="13" text-anchor="end" x="54.0" y="155.3">80%</text><line class="ch-grid" stroke-width="1" x1="64.0" x2="734.0" y1="98.0" y2="98.0"></line><text font-size="13" text-anchor="end" x="54.0" y="102.5">100%</text><text font-size="13" text-anchor="middle" x="159.7" y="384.0">1–3 steps</text><text font-size="13" text-anchor="middle" x="319.2" y="384.0">4–7</text><text font-size="13" text-anchor="middle" x="478.8" y="384.0">8–12</text><text font-size="13" text-anchor="middle" x="638.3" y="384.0">13+</text><line class="ch-axis" stroke-width="1" x1="64.0" x2="734.0" y1="362.0" y2="362.0"></line><text class="ch-strong" font-size="13.5" text-anchor="middle" x="399.0" y="408.0">Task length</text><rect class="ch-band" height="18.7" width="670.0" x="64.0" y="143.6"></rect><text font-size="12.5" text-anchor="end" x="728.0" y="136.6">overall 79.4%</text><line class="s1" stroke-width="1.6" x1="159.7" x2="159.7" y1="127.1" y2="106.4"></line><line class="s1" stroke-width="1.6" x1="154.7" x2="164.7" y1="127.1" y2="127.1"></line><line class="s1" stroke-width="1.6" x1="154.7" x2="164.7" y1="106.4" y2="106.4"></line><line class="s1" stroke-width="1.6" x1="319.2" x2="319.2" y1="152.4" y2="126.3"></line><line class="s1" stroke-width="1.6" x1="314.2" x2="324.2" y1="152.4" y2="152.4"></line><line class="s1" stroke-width="1.6" x1="314.2" x2="324.2" y1="126.3" y2="126.3"></line><line class="s1" stroke-width="1.6" x1="478.8" x2="478.8" y1="208.0" y2="160.5"></line><line class="s1" stroke-width="1.6" x1="473.8" x2="483.8" y1="208.0" y2="208.0"></line><line class="s1" stroke-width="1.6" x1="473.8" x2="483.8" y1="160.5" y2="160.5"></line><line class="s1" stroke-width="1.6" x1="638.3" x2="638.3" y1="298.3" y2="230.4"></line><line class="s1" stroke-width="1.6" x1="633.3" x2="643.3" y1="298.3" y2="298.3"></line><line class="s1" stroke-width="1.6" x1="633.3" x2="643.3" y1="230.4" y2="230.4"></line><circle class="s1" cx="159.7" cy="113.8" r="5.0"></circle><text class="ch-strong" font-size="13" x="169.7" y="118.3">94.0%</text><circle class="s1" cx="319.2" cy="137.6" r="5.0"></circle><text class="ch-strong" font-size="13" x="329.2" y="142.1">85.0%</text><circle class="s1" cx="478.8" cy="182.5" r="5.0"></circle><text class="ch-strong" font-size="13" x="488.8" y="187.0">68.0%</text><circle class="s1" cx="638.3" cy="267.0" r="5.0"></circle><text class="ch-strong" font-size="13" x="648.3" y="271.5">36.0%</text><text class="" font-size="13" text-anchor="middle" x="159.7" y="351.4">n = 150</text><text class="" font-size="13" text-anchor="middle" x="319.2" y="351.4">n = 200</text><text class="" font-size="13" text-anchor="middle" x="478.8" y="351.4">n = 100</text><text class="" font-size="13" text-anchor="middle" x="638.3" y="351.4">n = 50</text></svg></div><figcaption><span class="fig-no">Figure 2.</span> Success falls from 94.0% on the shortest tasks to 36.0% on the longest, which also have the widest interval. Success rate with 95% Wilson intervals by trajectory length, with illustrative numbers. The band is the overall 79.4% and its interval, [75.6%, 82.7%]. Source: the Wilson interval of Part 02, applied to the Step 8 counts.</figcaption></figure>
+<p>The overall 79.4% hides a steep decline.
+The agent is reliable on short tasks and fails most of the long ones. If your users mostly bring long tasks, the aggregate is misleading.</p>
+<p><strong>Failure attribution</strong> matters for long-horizon agents too. When a 12-step trajectory fails, the cause could be any of these:</p>
+<ul>
+<li>the model’s reasoning, if step 5 made the wrong decision</li>
+<li>a tool, if the API call at step 8 returned an error</li>
+<li>the harness, if the context window filled up at step 10</li>
+</ul>
+<p>Tracking where in the trajectory failures happen, and which component caused them, tells you more about what to fix than a single pass/fail score.</p>
+</section><section class="sec run"><div class="kicker">// § 11</div><h2 id="run-it-yourself">Run it yourself<a aria-hidden="true" class="anchor" href="#run-it-yourself">#</a></h2>
+<p><strong>What you need.</strong> Python 3 with numpy and scipy, and no GPU.
+I produced the outputs below with Python 3.12.3, numpy 1.26.4 and scipy 1.17.1.
+The Wilson interval is implemented directly, so statsmodels isn’t needed.</p>
+<p><strong>Run it.</strong> Save the three scripts below as <code>mde.py</code>, <code>category_table.py</code> and <code>regression_check.py</code>, then run them:</p>
+<pre class="code" data-lang="bash"><code>python3<span class="w"> </span>-m<span class="w"> </span>venv<span class="w"> </span>.venv<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>.<span class="w"> </span>.venv/bin/activate
+pip<span class="w"> </span>install<span class="w"> </span>numpy<span class="w"> </span>scipy
+python3<span class="w"> </span>mde.py
+python3<span class="w"> </span>category_table.py
+python3<span class="w"> </span>regression_check.py
+</code></pre>
+<p><code>mde.py</code> is the MDE calculator with clustering from Step 1. It computes the effective sample size with equation (1):</p>
+<pre class="code" data-lang="python"><code><span class="kn">import</span> <span class="nn">numpy</span> <span class="k">as</span> <span class="nn">np</span>
+<span class="kn">from</span> <span class="nn">scipy</span> <span class="kn">import</span> <span class="n">stats</span>
+
+<span class="k">def</span> <span class="nf">minimum_detectable_effect</span><span class="p">(</span><span class="n">n_tasks</span><span class="p">,</span> <span class="n">n_clusters</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">icc</span><span class="o">=</span><span class="mf">1.0</span><span class="p">,</span>
+                              <span class="n">base_rate</span><span class="o">=</span><span class="mf">0.85</span><span class="p">,</span> <span class="n">alpha</span><span class="o">=</span><span class="mf">0.05</span><span class="p">,</span> <span class="n">power</span><span class="o">=</span><span class="mf">0.80</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""</span>
+<span class="sd">    Compute the MDE for a pass/fail agent benchmark.</span>
+
+<span class="sd">    n_tasks:    total number of tasks</span>
+<span class="sd">    n_clusters: number of independent task groups (if clustered)</span>
+<span class="sd">    icc:        intracluster correlation (0.0 to 1.0)</span>
+<span class="sd">    base_rate:  expected baseline success rate</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="n">n_clusters</span> <span class="ow">and</span> <span class="n">n_clusters</span> <span class="o">&lt;</span> <span class="n">n_tasks</span><span class="p">:</span>
+        <span class="n">m</span> <span class="o">=</span> <span class="n">n_tasks</span> <span class="o">/</span> <span class="n">n_clusters</span>
+        <span class="n">effective_n</span> <span class="o">=</span> <span class="n">n_tasks</span> <span class="o">/</span> <span class="p">(</span><span class="mi">1</span> <span class="o">+</span> <span class="p">(</span><span class="n">m</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span> <span class="o">*</span> <span class="n">icc</span><span class="p">)</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="n">effective_n</span> <span class="o">=</span> <span class="n">n_tasks</span>
+
+    <span class="n">z_alpha</span> <span class="o">=</span> <span class="n">stats</span><span class="o">.</span><span class="n">norm</span><span class="o">.</span><span class="n">ppf</span><span class="p">(</span><span class="mi">1</span> <span class="o">-</span> <span class="n">alpha</span><span class="o">/</span><span class="mi">2</span><span class="p">)</span>  <span class="c1"># 1.96 for α=0.05</span>
+    <span class="n">z_beta</span> <span class="o">=</span> <span class="n">stats</span><span class="o">.</span><span class="n">norm</span><span class="o">.</span><span class="n">ppf</span><span class="p">(</span><span class="n">power</span><span class="p">)</span>          <span class="c1"># 0.842 for 80% power</span>
+
+    <span class="n">sigma</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">base_rate</span> <span class="o">*</span> <span class="p">(</span><span class="mi">1</span> <span class="o">-</span> <span class="n">base_rate</span><span class="p">))</span>
+    <span class="n">mde</span> <span class="o">=</span> <span class="p">(</span><span class="n">z_alpha</span> <span class="o">+</span> <span class="n">z_beta</span><span class="p">)</span> <span class="o">*</span> <span class="n">sigma</span> <span class="o">/</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">effective_n</span><span class="p">)</span>
+
+    <span class="k">return</span> <span class="n">mde</span>
+
+<span class="c1"># Example: 500 tasks, all independent</span>
+<span class="n">mde</span> <span class="o">=</span> <span class="n">minimum_detectable_effect</span><span class="p">(</span><span class="mi">500</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"MDE with 500 independent tasks: </span><span class="si">{</span><span class="n">mde</span><span class="si">:</span><span class="s2">.1%</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+
+<span class="c1"># Example: 500 tasks from 50 clusters, assuming perfect within-cluster correlation</span>
+<span class="n">mde_worst</span> <span class="o">=</span> <span class="n">minimum_detectable_effect</span><span class="p">(</span><span class="mi">500</span><span class="p">,</span> <span class="n">n_clusters</span><span class="o">=</span><span class="mi">50</span><span class="p">,</span> <span class="n">icc</span><span class="o">=</span><span class="mf">1.0</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"MDE with 50 clusters (ρ=1.0, worst case): </span><span class="si">{</span><span class="n">mde_worst</span><span class="si">:</span><span class="s2">.1%</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+
+<span class="c1"># Example: same clusters, partial correlation (less extreme than the worst case)</span>
+<span class="n">mde_moderate</span> <span class="o">=</span> <span class="n">minimum_detectable_effect</span><span class="p">(</span><span class="mi">500</span><span class="p">,</span> <span class="n">n_clusters</span><span class="o">=</span><span class="mi">50</span><span class="p">,</span> <span class="n">icc</span><span class="o">=</span><span class="mf">0.3</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"MDE with 50 clusters (ρ=0.3): </span><span class="si">{</span><span class="n">mde_moderate</span><span class="si">:</span><span class="s2">.1%</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+</code></pre>
+<p><code>category_table.py</code> prints the per-category table of Step 3 with Wilson intervals. The library route is <code>statsmodels.stats.proportion.proportion_confint(count, nobs, method='wilson')</code>, where <code>count</code> is the number of successes and <code>nobs</code> the number of tasks.</p>
+<pre class="code" data-lang="python"><code><span class="kn">import</span> <span class="nn">math</span>
+<span class="kn">from</span> <span class="nn">scipy</span> <span class="kn">import</span> <span class="n">stats</span>
+
+<span class="k">def</span> <span class="nf">wilson_interval</span><span class="p">(</span><span class="n">successes</span><span class="p">,</span> <span class="n">n</span><span class="p">,</span> <span class="n">alpha</span><span class="o">=</span><span class="mf">0.05</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Wilson interval for a success rate, as fractions between 0 and 1."""</span>
+    <span class="n">z</span> <span class="o">=</span> <span class="n">stats</span><span class="o">.</span><span class="n">norm</span><span class="o">.</span><span class="n">ppf</span><span class="p">(</span><span class="mi">1</span> <span class="o">-</span> <span class="n">alpha</span><span class="o">/</span><span class="mi">2</span><span class="p">)</span>
+    <span class="n">p</span> <span class="o">=</span> <span class="n">successes</span> <span class="o">/</span> <span class="n">n</span>
+    <span class="n">denom</span> <span class="o">=</span> <span class="mi">1</span> <span class="o">+</span> <span class="n">z</span><span class="o">**</span><span class="mi">2</span> <span class="o">/</span> <span class="n">n</span>
+    <span class="n">center</span> <span class="o">=</span> <span class="p">(</span><span class="n">p</span> <span class="o">+</span> <span class="n">z</span><span class="o">**</span><span class="mi">2</span> <span class="o">/</span> <span class="p">(</span><span class="mi">2</span> <span class="o">*</span> <span class="n">n</span><span class="p">))</span> <span class="o">/</span> <span class="n">denom</span>
+    <span class="n">half_width</span> <span class="o">=</span> <span class="n">z</span> <span class="o">*</span> <span class="n">math</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">p</span> <span class="o">*</span> <span class="p">(</span><span class="mi">1</span> <span class="o">-</span> <span class="n">p</span><span class="p">)</span> <span class="o">/</span> <span class="n">n</span> <span class="o">+</span> <span class="n">z</span><span class="o">**</span><span class="mi">2</span> <span class="o">/</span> <span class="p">(</span><span class="mi">4</span> <span class="o">*</span> <span class="n">n</span><span class="o">**</span><span class="mi">2</span><span class="p">))</span> <span class="o">/</span> <span class="n">denom</span>
+    <span class="k">return</span> <span class="n">center</span> <span class="o">-</span> <span class="n">half_width</span><span class="p">,</span> <span class="n">center</span> <span class="o">+</span> <span class="n">half_width</span>
+
+<span class="c1"># The illustrative coding agent of Step 3: (tasks solved, tasks) per category</span>
+<span class="n">categories</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="s2">"Code editing"</span><span class="p">:</span>           <span class="p">(</span><span class="mi">184</span><span class="p">,</span> <span class="mi">200</span><span class="p">),</span>
+    <span class="s2">"Code generation"</span><span class="p">:</span>        <span class="p">(</span><span class="mi">132</span><span class="p">,</span> <span class="mi">150</span><span class="p">),</span>
+    <span class="s2">"Debugging"</span><span class="p">:</span>              <span class="p">(</span><span class="mi">80</span><span class="p">,</span> <span class="mi">100</span><span class="p">),</span>
+    <span class="s2">"Multi-file refactoring"</span><span class="p">:</span> <span class="p">(</span><span class="mi">20</span><span class="p">,</span> <span class="mi">50</span><span class="p">),</span>
+<span class="p">}</span>
+
+<span class="k">def</span> <span class="nf">print_row</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">solved</span><span class="p">,</span> <span class="n">n</span><span class="p">):</span>
+    <span class="n">low</span><span class="p">,</span> <span class="n">high</span> <span class="o">=</span> <span class="n">wilson_interval</span><span class="p">(</span><span class="n">solved</span><span class="p">,</span> <span class="n">n</span><span class="p">)</span>
+    <span class="n">ci</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"[</span><span class="si">{</span><span class="n">low</span><span class="si">:</span><span class="s2">.1%</span><span class="si">}</span><span class="s2">, </span><span class="si">{</span><span class="n">high</span><span class="si">:</span><span class="s2">.1%</span><span class="si">}</span><span class="s2">]"</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">:</span><span class="s2">&lt;24</span><span class="si">}{</span><span class="n">solved</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">n</span><span class="si">:</span><span class="s2">&gt;7.1%</span><span class="si">}</span><span class="s2">   </span><span class="si">{</span><span class="n">ci</span><span class="si">:</span><span class="s2">&lt;17</span><span class="si">}{</span><span class="n">n</span><span class="si">:</span><span class="s2">&gt;4</span><span class="si">}{</span><span class="n">n</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">solved</span><span class="si">:</span><span class="s2">&gt;10</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="s1">'Category'</span><span class="si">:</span><span class="s2">&lt;24</span><span class="si">}{</span><span class="s1">'Success'</span><span class="si">:</span><span class="s2">&gt;7</span><span class="si">}</span><span class="s2">   </span><span class="si">{</span><span class="s1">'95% CI (Wilson)'</span><span class="si">:</span><span class="s2">&lt;17</span><span class="si">}{</span><span class="s1">'n'</span><span class="si">:</span><span class="s2">&gt;4</span><span class="si">}{</span><span class="s1">'Failures'</span><span class="si">:</span><span class="s2">&gt;10</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+<span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="p">(</span><span class="n">solved</span><span class="p">,</span> <span class="n">n</span><span class="p">)</span> <span class="ow">in</span> <span class="n">categories</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+    <span class="n">print_row</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">solved</span><span class="p">,</span> <span class="n">n</span><span class="p">)</span>
+<span class="n">total_solved</span> <span class="o">=</span> <span class="nb">sum</span><span class="p">(</span><span class="n">solved</span> <span class="k">for</span> <span class="n">solved</span><span class="p">,</span> <span class="n">_</span> <span class="ow">in</span> <span class="n">categories</span><span class="o">.</span><span class="n">values</span><span class="p">())</span>
+<span class="n">total_n</span> <span class="o">=</span> <span class="nb">sum</span><span class="p">(</span><span class="n">n</span> <span class="k">for</span> <span class="n">_</span><span class="p">,</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">categories</span><span class="o">.</span><span class="n">values</span><span class="p">())</span>
+<span class="n">print_row</span><span class="p">(</span><span class="s2">"Overall"</span><span class="p">,</span> <span class="n">total_solved</span><span class="p">,</span> <span class="n">total_n</span><span class="p">)</span>
+
+<span class="c1"># The weakest category's share of the tasks and of the failures</span>
+<span class="n">worst</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">categories</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">c</span><span class="p">:</span> <span class="n">categories</span><span class="p">[</span><span class="n">c</span><span class="p">][</span><span class="mi">0</span><span class="p">]</span> <span class="o">/</span> <span class="n">categories</span><span class="p">[</span><span class="n">c</span><span class="p">][</span><span class="mi">1</span><span class="p">])</span>
+<span class="n">solved</span><span class="p">,</span> <span class="n">n</span> <span class="o">=</span> <span class="n">categories</span><span class="p">[</span><span class="n">worst</span><span class="p">]</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="se">\n</span><span class="si">{</span><span class="n">worst</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">n</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">total_n</span><span class="si">:</span><span class="s2">.0%</span><span class="si">}</span><span class="s2"> of tasks, "</span>
+      <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="p">(</span><span class="n">n</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">solved</span><span class="p">)</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="p">(</span><span class="n">total_n</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">total_solved</span><span class="p">)</span><span class="si">:</span><span class="s2">.1%</span><span class="si">}</span><span class="s2"> of failures"</span><span class="p">)</span>
+</code></pre>
+<p><code>regression_check.py</code> is the prediction-interval check from Step 5:</p>
+<pre class="code" data-lang="python"><code><span class="kn">import</span> <span class="nn">numpy</span> <span class="k">as</span> <span class="nn">np</span>
+<span class="kn">from</span> <span class="nn">scipy</span> <span class="kn">import</span> <span class="n">stats</span>
+
+<span class="k">def</span> <span class="nf">prediction_interval</span><span class="p">(</span><span class="n">baseline_scores</span><span class="p">,</span> <span class="n">alpha</span><span class="o">=</span><span class="mf">0.05</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""</span>
+<span class="sd">    Compute the prediction interval for where a single</span>
+<span class="sd">    new observation should fall, given baseline runs.</span>
+<span class="sd">    """</span>
+    <span class="n">n</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">baseline_scores</span><span class="p">)</span>
+    <span class="n">mean</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">baseline_scores</span><span class="p">)</span>
+    <span class="n">std</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">std</span><span class="p">(</span><span class="n">baseline_scores</span><span class="p">,</span> <span class="n">ddof</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+    <span class="n">t_crit</span> <span class="o">=</span> <span class="n">stats</span><span class="o">.</span><span class="n">t</span><span class="o">.</span><span class="n">ppf</span><span class="p">(</span><span class="mi">1</span> <span class="o">-</span> <span class="n">alpha</span><span class="o">/</span><span class="mi">2</span><span class="p">,</span> <span class="n">df</span><span class="o">=</span><span class="n">n</span><span class="o">-</span><span class="mi">1</span><span class="p">)</span>
+
+    <span class="n">margin</span> <span class="o">=</span> <span class="n">t_crit</span> <span class="o">*</span> <span class="n">std</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="mi">1</span> <span class="o">+</span> <span class="mi">1</span><span class="o">/</span><span class="n">n</span><span class="p">)</span>
+    <span class="k">return</span> <span class="p">(</span><span class="n">mean</span> <span class="o">-</span> <span class="n">margin</span><span class="p">,</span> <span class="n">mean</span> <span class="o">+</span> <span class="n">margin</span><span class="p">)</span>
+
+<span class="c1"># 10 nightly runs of the baseline coding agent on a 1,000-task benchmark</span>
+<span class="n">baseline</span> <span class="o">=</span> <span class="p">[</span><span class="mf">85.2</span><span class="p">,</span> <span class="mf">83.4</span><span class="p">,</span> <span class="mf">86.7</span><span class="p">,</span> <span class="mf">84.5</span><span class="p">,</span> <span class="mf">85.8</span><span class="p">,</span> <span class="mf">83.1</span><span class="p">,</span> <span class="mf">86.1</span><span class="p">,</span> <span class="mf">84.3</span><span class="p">,</span> <span class="mf">85.5</span><span class="p">,</span> <span class="mf">83.9</span><span class="p">]</span>
+<span class="n">pi_low</span><span class="p">,</span> <span class="n">pi_high</span> <span class="o">=</span> <span class="n">prediction_interval</span><span class="p">(</span><span class="n">baseline</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"95% Prediction Interval: [</span><span class="si">{</span><span class="n">pi_low</span><span class="si">:</span><span class="s2">.1f</span><span class="si">}</span><span class="s2">%, </span><span class="si">{</span><span class="n">pi_high</span><span class="si">:</span><span class="s2">.1f</span><span class="si">}</span><span class="s2">%]"</span><span class="p">)</span>
+
+<span class="c1"># New agent version (updated retrieval prompt) scores 81.2%</span>
+<span class="n">new_score</span> <span class="o">=</span> <span class="mf">81.2</span>
+<span class="k">if</span> <span class="n">new_score</span> <span class="o">&lt;</span> <span class="n">pi_low</span><span class="p">:</span>
+    <span class="nb">print</span><span class="p">(</span><span class="s2">"BELOW PREDICTION INTERVAL: investigate a possible regression"</span><span class="p">)</span>
+<span class="k">elif</span> <span class="n">new_score</span> <span class="o">&gt;</span> <span class="n">pi_high</span><span class="p">:</span>
+    <span class="nb">print</span><span class="p">(</span><span class="s2">"ABOVE PREDICTION INTERVAL: check for a possible improvement"</span><span class="p">)</span>
+<span class="k">else</span><span class="p">:</span>
+    <span class="nb">print</span><span class="p">(</span><span class="s2">"Within normal variation: no evidence of a change"</span><span class="p">)</span>
+</code></pre>
+<p><strong>What to expect.</strong> <code>mde.py</code> prints the MDEs of Step 1:</p>
+<pre class="code" data-lang="text"><code>MDE with 500 independent tasks: 4.5%
+MDE with 50 clusters (ρ=1.0, worst case): 14.1%
+MDE with 50 clusters (ρ=0.3): 8.6%
+</code></pre>
+<p><code>category_table.py</code> prints the Step 3 table and the weakest category’s share of the failures:</p>
+<pre class="code" data-lang="text"><code>Category                Success   95% CI (Wilson)     n  Failures
+Code editing              92.0%   [87.4%, 95.0%]    200        16
+Code generation           88.0%   [81.8%, 92.3%]    150        18
+Debugging                 80.0%   [71.1%, 86.7%]    100        20
+Multi-file refactoring    40.0%   [27.6%, 53.8%]     50        30
+Overall                   83.2%   [79.7%, 86.2%]    500        84
+
+Multi-file refactoring: 10% of tasks, 35.7% of failures
+</code></pre>
+<p><code>regression_check.py</code> flags the new version’s single run:</p>
+<pre class="code" data-lang="text"><code>95% Prediction Interval: [82.0%, 87.7%]
+BELOW PREDICTION INTERVAL: investigate a possible regression
+</code></pre>
+<p><strong>Adapt it to your eval.</strong></p>
+<ul>
+<li>In <code>mde.py</code>, set <code>base_rate</code> to your baseline’s success rate and <code>n_clusters</code> to your number of independent task groups. If you pass <code>n_clusters</code> without <code>icc</code>, the function assumes the worst case, <span class="math-inline">\(\rho = 1\)</span>.</li>
+<li>In <code>category_table.py</code>, replace the counts with your own tasks solved and tasks per category. With the Step 8 bins, (141, 150), (170, 200), (68, 100) and (18, 50), it reproduces that table.</li>
+<li>In <code>regression_check.py</code>, put your baseline runs’ scores in <code>baseline</code> and the new version’s single run in <code>new_score</code>.</li>
+</ul>
+</section><section class="sec takeaways"><div class="kicker">// § 12</div><h2 id="what-to-take-away">What to take away<a aria-hidden="true" class="anchor" href="#what-to-take-away">#</a></h2>
+<ul>
+<li><strong>Run the power analysis first.</strong> In the worst case, 50 clusters shrink 500 tasks to 50 effective ones, and the MDE grows from 4.5pp to 14.1pp.</li>
+<li><strong>Report the score, SE, CI, n and K every time.</strong> Compare agents on paired differences over the same tasks, and correct for the number of tests you run.</li>
+<li><strong>Break the score down.</strong> Per-category and per-length Wilson intervals show where the agent fails and how little data you have there.</li>
+<li><strong>Judge a single new run against a prediction interval.</strong> The confidence interval of the baseline’s mean is too narrow for one run.</li>
+<li><strong>Attribute gains with an ablation, and price them.</strong> In Kapoor et al.'s HumanEval results, an extra 3.3pp cost about 3.8 times as much [<a class="cite" href="#ref-2">2</a>].</li>
+</ul>
+</section><section class="sec references"><h2 id="references">References<a aria-hidden="true" class="anchor" href="#references">#</a></h2>
+<ol>
+<li id="ref-1">E. Miller, “Adding Error Bars to Evals: A Statistical Approach to Language Model Evaluations”, 2024. <a href="https://arxiv.org/abs/2411.00640" rel="noopener" target="_blank">arXiv:2411.00640</a></li>
+<li id="ref-2">S. Kapoor et al., “AI Agents That Matter”, 2024. <a href="https://arxiv.org/abs/2407.01502" rel="noopener" target="_blank">arXiv:2407.01502</a></li>
+</ol>
+</section>
+      <section class="sec cite-sec">
+        <h2 id="cite-this">Cite this</h2>
+<pre class="code bib"><code>@misc{aboagye2026agentevalpart04,
+  author       = {Aboagye, Prince Osei},
+  title        = {Statistical Evaluation of Agentic Systems, Part 4: A practical framework for agent evaluation},
+  year         = {2026},
+  howpublished = {\url{https://poaboagye.github.io/blog/agent-eval/04-a-practical-framework/}}
+}</code></pre>
+      </section>
+      <nav class="series-nav" aria-label="Series">
+        <a class="sn sn-prev" href="/blog/agent-eval/03-problems-that-are-easy-to-miss/"><span>← Part 03</span><b>Problems that are easy to miss, and how to catch them</b></a>
+        
+      </nav>
+    </article>
+  </div>
+</div>
+
+</main>
+<footer class="footer">
+  <div class="wrap footer-in">
+    <span>© 2026 Prince Osei Aboagye</span>
+    <span class="footer-links"><a href="mailto:prince@cs.utah.edu">Email</a> · <a href="https://github.com/poaboagye" target="_blank" rel="noopener">GitHub</a> · <a href="https://scholar.google.com/citations?user=T2ZJ6xYAAAAJ&amp;hl=en" target="_blank" rel="noopener">Google Scholar</a> · <a href="https://www.linkedin.com/in/prince-osei-aboagye/" target="_blank" rel="noopener">LinkedIn</a> · <a href="https://x.com/kp_aboagye" target="_blank" rel="noopener">X</a> · <a href="/feed.xml">RSS</a></span>
+  </div>
+</footer>
+<script src="/js/site.js" defer></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+  onload="document.querySelectorAll('.article').forEach(function(el){renderMathInElement(el,{delimiters:[{left:'\\[',right:'\\]',display:true},{left:'\\(',right:'\\)',display:false}],ignoredTags:['script','noscript','style','textarea','pre','code'],throwOnError:false,strict:'ignore'})})"></script>
+</body>
+</html>

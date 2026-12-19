@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Introduction: the whole series on one page · Prince Osei Aboagye</title>
+<meta name="description" content="Why a single agent score can mislead, a map of the four parts, and a quick reference to which method to use when. It ends with three changes I&#39;d like benchmarks, leaderboards and papers to make.">
+<meta name="author" content="Prince Osei Aboagye">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Introduction: the whole series on one page">
+<meta property="og:description" content="Why a single agent score can mislead, a map of the four parts, and a quick reference to which method to use when. It ends with three changes I&#39;d like benchmarks, leaderboards and papers to make.">
+<meta property="og:url" content="https://poaboagye.github.io/blog/agent-eval/00-introduction/">
+<meta name="twitter:card" content="summary">
+<link rel="alternate" type="application/rss+xml" title="Prince Osei Aboagye" href="/feed.xml">
+<link rel="icon" href="/img/favicon.svg" type="image/svg+xml">
+<script>
+(function(){ document.documentElement.setAttribute('data-theme','light');return;var t=null;var q=(location.search.match(/[?&]theme=(light|dark)/)||[])[1];try{t=q||localStorage.getItem('theme')}catch(e){t=q||null}
+if(t!=='light'&&t!=='dark'){t=(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light'}
+document.documentElement.setAttribute('data-theme',t)})();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="/css/site.css">
+<link rel="stylesheet" href="/css/pygments.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+</head>
+<body class="post-bg-msai">
+<a class="skip" href="#main">Skip to content</a>
+<header class="topbar">
+  <div class="wrap topbar-in">
+    <a class="brand" href="/">Prince Osei Aboagye</a>
+    <nav class="nav" aria-label="Main">
+      <a href="/blog/" aria-current="page">Blog</a>
+      <a href="/guide/">Guide</a>
+      <a href="/reference/">Reference</a>
+      <a href="/projects/">Projects</a>
+      
+    </nav>
+  </div>
+</header>
+<main id="main">
+
+<div class="wrap post">
+  <a class="back" href="/blog/">← All posts</a>
+  <div class="post-kicker"><span class="sq" aria-hidden="true"></span>Agent Evaluation / Part 00<span class="dot">·</span>Dec 2026</div>
+  <h1 class="post-title">Introduction<span class="accent">the whole series on one page</span></h1>
+  <p class="spoiler"><span class="sp-label">Spoiler:</span> An agent&#39;s benchmark score is a noisy estimate, so report it with an error bar and compare agents task by task.</p>
+  <div class="byline"><span class="by-author">Prince Osei Aboagye</span><span>December 18, 2026</span></div>
+  <div class="post-grid">
+    <aside class="toc" aria-label="Contents"><div class="toc-inner">
+      <div class="toc-label">Contents</div>
+      <ol><li class="toc-tldr"><a href="#tldr"><span class="toc-n">–</span><span class="toc-t">TL;DR</span></a></li><li class="toc-learn"><a href="#what-youll-learn"><span class="toc-n">01</span><span class="toc-t">What you’ll learn</span></a></li><li class="toc-body"><a href="#why-a-single-score-can-mislead"><span class="toc-n">02</span><span class="toc-t">Why a single score can mislead</span></a></li><li class="toc-body"><a href="#the-series-in-four-parts"><span class="toc-n">03</span><span class="toc-t">The series in four parts</span></a></li><li class="toc-body"><a href="#which-method-to-use-when"><span class="toc-n">04</span><span class="toc-t">Which method to use when</span></a></li><li class="toc-body"><a href="#what-this-means-for-the-industry"><span class="toc-n">05</span><span class="toc-t">What this means for the industry</span></a></li><li class="toc-run"><a href="#run-it-yourself"><span class="toc-n">06</span><span class="toc-t">Run it yourself</span></a></li><li class="toc-takeaways"><a href="#what-to-take-away"><span class="toc-n">07</span><span class="toc-t">What to take away</span></a></li><li class="toc-references"><a href="#references"><span class="toc-n">–</span><span class="toc-t">References</span></a></li></ol>
+      <div class="toc-series"><span class="sq" aria-hidden="true"></span><a href="/blog/#agent-eval">Agent Evaluation · 5 parts</a></div>
+    </div></aside>
+    <article class="article">
+      <section class="sec tldr"><h2 id="tldr">TL;DR<a aria-hidden="true" class="anchor" href="#tldr">#</a></h2>
+<p>Agent results are often reported as one score, with no error bar to show how far chance alone could move it.
+Yet on SWE-bench Verified, a coding benchmark, the best and worst of a setup’s 10 runs differed by 2.2 to 6.0 percentage points [<a class="cite" href="#ref-1">1</a>].
+Benchmark tasks are also often related, and on MGSM, an LLM math benchmark, accounting for that made the error bars 1.88 times wider [<a class="cite" href="#ref-2">2</a>].</p>
+<p>The fixes are standard statistics, and some cost nothing.
+In a made-up example, comparing two agents task by task on the same 500 tasks made the error bar on their difference 36% narrower.</p>
+</section><section class="sec learn"><div class="kicker">// § 01</div><h2 id="what-youll-learn">What you’ll learn<a aria-hidden="true" class="anchor" href="#what-youll-learn">#</a></h2>
+<ul>
+<li><strong>What a single agent score can hide</strong>, and what to report with it.</li>
+<li><strong>What each of the four parts covers</strong>, with a link to each.</li>
+<li><strong>Which method to use when</strong>, in one quick-reference table.</li>
+<li><strong>Three changes I’d like to see</strong> in agent benchmarks, leaderboards and papers.</li>
+</ul>
+</section><section class="sec"><div class="kicker">// § 02</div><h2 id="why-a-single-score-can-mislead">Why a single score can mislead<a aria-hidden="true" class="anchor" href="#why-a-single-score-can-mislead">#</a></h2>
+<p>A lot of teams are building agents right now: coding assistants, customer support bots, research tools and agentic RAG (retrieval-augmented generation) pipelines. These systems take actions instead of only answering questions, and the evaluation usually gets far less rigor than the engineering does.</p>
+<p>An agent puts a large language model (LLM) in a loop. The model looks at its environment, takes an action such as a shell command or an API call, and sees what happened. It keeps going until the task is done. The full sequence of observations and actions in one attempt is called a trajectory.</p>
+<p>Here is a made-up example of a typical agent evaluation. It scores two agents on SWE-bench, a benchmark for coding agents, and concludes “Y is better. Ship Y.”</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Agent (made-up)</th>
+<th>SWE-bench score</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Agent X</td>
+<td>48.2%</td>
+</tr>
+<tr>
+<td>Agent Y</td>
+<td>51.7%</td>
+</tr>
+</tbody>
+</table></div>
+<p>There are no error bars here, no confidence interval and no power analysis. A confidence interval (CI) is the range in which the agent’s true success rate plausibly lies. Its width comes from the standard error (SE), which measures how much the score would move if you repeated the evaluation. A power analysis asks, before the run, whether the evaluation could detect a gap of the size you expect.</p>
+<p>The comparison also ignores three things that matter a lot for agents. Their scores vary more from run to run than those of an LLM answering one question at a time. Tasks inside a benchmark are often correlated, and one aggregate number can hide a whole category of tasks where the agent mostly fails.</p>
+<p>Run-to-run noise can be as large as the gap above. Bjarnason et al. ran each agent setup 10 times on SWE-bench Verified and scored pass@1, the share of tasks solved on one attempt.  They found that “single-run pass@1 estimates vary by 2.2 to 6.0 percentage points depending on which run is selected” [<a class="cite" href="#ref-1">1</a>].  Two runs of one unchanged setup can differ by up to 6.0 percentage points (pp), so the made-up 3.5pp gap could be noise.</p>
+<p>Skipping the statistics has a practical cost. Teams ship regressions, changes that made the agent worse, and miss improvements that were real. They also spend compute on evaluations too small to detect the change they care about. In this series I walk through the statistics I think an agent evaluation needs, with worked examples.</p>
+</section><section class="sec"><div class="kicker">// § 03</div><h2 id="the-series-in-four-parts">The series in four parts<a aria-hidden="true" class="anchor" href="#the-series-in-four-parts">#</a></h2>
+<p>Each part teaches its topic from scratch and stands on its own. The quick reference after this list says what each method does.</p>
+<ul>
+<li><strong><a href="/blog/agent-eval/01-why-agent-evaluation-is-harder/">Part 01</a>: why agent evaluation is harder than LLM evaluation.</strong> It opens with a primer on agents, each a model plus the harness software that runs its tools. Then it gives four reasons agent evaluation is statistically harder: compounding errors, randomness at every turn, trajectories of varying length, and cost.</li>
+<li><strong><a href="/blog/agent-eval/02-the-statistical-toolkit/">Part 02</a>: the statistical toolkit.</strong> It starts with the minimum to report with any score: its standard error, a 95% confidence interval and the number of tasks. Then come the Wilson interval, the bootstrap, paired comparisons, clustered standard errors, power analysis, tests of whether a gap is real, and resampling.</li>
+<li><strong><a href="/blog/agent-eval/03-problems-that-are-easy-to-miss/">Part 03</a>: problems that are easy to miss.</strong> It begins with judging one new run against a baseline, then shows how averages hide failing categories and many tests inflate false positives. Next comes Goodhart’s law, where optimizing for a score adds bias that more data can’t remove. The last two sections compare pass@k (any of <span class="math-inline">\(k\)</span> tries succeeds) with pass^k (all <span class="math-inline">\(k\)</span> succeed) and cover the biases of LLM judges.</li>
+<li><strong><a href="/blog/agent-eval/04-a-practical-framework/">Part 04</a>: a practical framework for agent evaluation.</strong> It orders the methods into eight steps, from a power analysis before the eval to cost and long-horizon (many-step) metrics after it. It includes Python you can run, for example to compute the minimum detectable effect and the prediction interval.</li>
+</ul>
+</section><section class="sec"><div class="kicker">// § 04</div><h2 id="which-method-to-use-when">Which method to use when<a aria-hidden="true" class="anchor" href="#which-method-to-use-when">#</a></h2>
+<p>This is the series’ quick reference. Each method links to the section that covers it, and <a href="/blog/agent-eval/04-a-practical-framework/#the-eight-steps-in-order">Part 04</a> puts them in the order you’d use them.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>When you’re…</th>
+<th>Use this</th>
+<th>What it does, and why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Reporting any metric</td>
+<td><a href="/blog/agent-eval/02-the-statistical-toolkit/#what-to-report-with-every-score">SE, CI and task count <span class="math-inline">\(n\)</span></a></td>
+<td>The minimum. A score without uncertainty tells the reader little</td>
+</tr>
+<tr>
+<td>Measuring a pass/fail rate, such as task success</td>
+<td><a href="/blog/agent-eval/02-the-statistical-toolkit/#how-wilson-fixes-it">Wilson interval</a></td>
+<td>A confidence interval that handles rates near 0% or 100% correctly, where the usual formula can run past the boundary</td>
+</tr>
+<tr>
+<td>Measuring a complex metric, such as trajectory quality</td>
+<td><a href="/blog/agent-eval/02-the-statistical-toolkit/#bootstrap-intervals-for-complex-metrics">Bootstrap CI</a></td>
+<td>Recomputes the metric on resampled sets of tasks, so no distribution is assumed. Resample whole clusters if tasks are grouped</td>
+</tr>
+<tr>
+<td>Comparing two agents on the same tasks</td>
+<td><a href="/blog/agent-eval/02-the-statistical-toolkit/#comparing-two-agents-use-paired-differences">Paired differences</a></td>
+<td>Analyzes the per-task difference, so shared task difficulty cancels out and the variance drops for free</td>
+</tr>
+<tr>
+<td>Working with grouped tasks</td>
+<td><a href="/blog/agent-eval/02-the-statistical-toolkit/#clustered-standard-errors-when-tasks-arent-independent">Clustered SE, with the ICC</a></td>
+<td>Allows for tasks that succeed or fail together, measured by the intracluster correlation (ICC). Guards against false significance</td>
+</tr>
+<tr>
+<td>Planning an eval</td>
+<td><a href="/blog/agent-eval/02-the-statistical-toolkit/#power-analysis-can-my-eval-even-detect-this">Power analysis and the MDE</a></td>
+<td>The minimum detectable effect (MDE) is the smallest gain the eval can reliably detect. Don’t waste compute on an eval that can’t detect your expected improvement</td>
+</tr>
+<tr>
+<td>Comparing one new run with a baseline</td>
+<td><a href="/blog/agent-eval/03-problems-that-are-easy-to-miss/#confidence-interval-and-prediction-interval">Prediction interval</a></td>
+<td>A CI is for means. A single run needs the wider prediction interval, which adds run-to-run noise</td>
+</tr>
+<tr>
+<td>Testing many categories</td>
+<td><a href="/blog/agent-eval/03-problems-that-are-easy-to-miss/#many-tests-inflate-false-positives">Bonferroni correction</a></td>
+<td>Divides the significance threshold by the number of tests, which limits false positives</td>
+</tr>
+<tr>
+<td>Seeing high variance within tasks</td>
+<td><a href="/blog/agent-eval/02-the-statistical-toolkit/#resampling-reducing-variance-when-agents-are-non-deterministic">Resampling, <span class="math-inline">\(K &gt; 1\)</span> runs per task</a></td>
+<td>Averaging <span class="math-inline">\(K\)</span> runs of each task reduces within-task variance. Check first how much of the total variance is within-task</td>
+</tr>
+<tr>
+<td>Assessing reliability as well as capability</td>
+<td><a href="/blog/agent-eval/03-problems-that-are-easy-to-miss/#passk-and-passk-capability-and-reliability">pass@1 and pass^k</a></td>
+<td>pass@k, the chance that at least one of <span class="math-inline">\(k\)</span> tries succeeds, inflates perceived performance. pass^k, the chance that all <span class="math-inline">\(k\)</span> succeed, reflects user experience</td>
+</tr>
+<tr>
+<td>Using LLM judges to grade trajectories</td>
+<td><a href="/blog/agent-eval/03-problems-that-are-easy-to-miss/#llm-judges-have-biases-of-their-own">Calibrate and pin the version</a></td>
+<td>Check the judge against human ratings, and keep its version fixed. Judge bias doesn’t cancel out without controls</td>
+</tr>
+<tr>
+<td>Deciding whether to deploy</td>
+<td><a href="/blog/agent-eval/04-a-practical-framework/#step-7-report-cost-aware-metrics">Cost per successful task</a></td>
+<td>Total cost divided by tasks solved. A 3pp gain may not be worth 4 times the cost, and you need both numbers to decide</td>
+</tr>
+<tr>
+<td>Evaluating multi-step agents</td>
+<td><a href="/blog/agent-eval/04-a-practical-framework/#step-8-evaluate-long-horizon-behavior">Success against trajectory length</a></td>
+<td>The aggregate hides how success falls on long tasks</td>
+</tr>
+<tr>
+<td>Attributing improvements</td>
+<td><a href="/blog/agent-eval/04-a-practical-framework/#step-6-attribute-improvements-with-ablation">Ablation study</a></td>
+<td>Switches each component on and off. Without controlled toggles, you can’t tell what helped</td>
+</tr>
+</tbody>
+</table></div>
+<p>The clustered standard errors, paired comparisons, resampling and paired power analysis follow Evan Miller’s “Adding Error Bars to Evals” (Anthropic, 2024) [<a class="cite" href="#ref-2">2</a>]. The Wilson interval, the bootstrap, Bonferroni corrections and prediction intervals are standard statistics. The rest comes from my experience building and designing evaluation pipelines for production AI systems.</p>
+</section><section class="sec"><div class="kicker">// § 05</div><h2 id="what-this-means-for-the-industry">What this means for the industry<a aria-hidden="true" class="anchor" href="#what-this-means-for-the-industry">#</a></h2>
+<p>In my view, agent evaluation today is roughly where LLM evaluation was two years ago, before people started asking for error bars.  Many papers report improvements without uncertainty estimates, and Kapoor et al. note that “agent evaluations are rarely accompanied by error bars” [<a class="cite" href="#ref-3">3</a>].  Benchmarks are often too small to detect the effects claimed on them. Aggregate scores can hide failure modes that users will hit.</p>
+<p>I don’t think this comes from carelessness, since agent evaluation is harder. The variance is higher, each sample costs more, there is more structure to account for, and a wrong decision compounds across steps.</p>
+<p>None of the statistical tools in this series is new. Standard errors, Wilson intervals, bootstrap intervals, paired differences, clustered standard errors and power analysis are all well established. They just aren’t widely used for agents yet.</p>
+<p>Three changes would help:</p>
+<p><strong>1. Benchmarks should report power.</strong> Every agent benchmark should include a table of the minimum detectable effect for its sample size. A benchmark with 100 tasks and an MDE of 10pp shouldn’t be used to rank systems that differ by 2pp.</p>
+<p><strong>2. Leaderboards should show error bars.</strong> A leaderboard where Agent A scores 51.2% and Agent B scores 50.8% (made-up numbers) is presenting noise as a ranking.  Show each system’s confidence interval, and list close systems as tied if the interval on their paired difference includes zero (<a href="/blog/agent-eval/02-the-statistical-toolkit/#comparing-two-agents-use-paired-differences">Part 02, paired differences</a>).</p>
+<p><strong>3. Papers should use paired comparisons.</strong> When two agents are compared on the same benchmark, a paired analysis gives tighter confidence intervals at no extra cost. In the made-up example of <a href="/blog/agent-eval/02-the-statistical-toolkit/#comparing-two-agents-use-paired-differences">Part 02</a>, pairing made the interval on the difference 36% narrower.</p>
+<p>Teams that do this will catch regressions earlier and spend less compute on evaluations that can’t answer their question.</p>
+</section><section class="sec run"><div class="kicker">// § 06</div><h2 id="run-it-yourself">Run it yourself<a aria-hidden="true" class="anchor" href="#run-it-yourself">#</a></h2>
+<p><strong>What you need.</strong> Python 3 with numpy and scipy. No GPU is needed.</p>
+<p><strong>Run it.</strong> Save the snippet below as <code>mde_check.py</code>, then run:</p>
+<pre class="code" data-lang="bash"><code>python3<span class="w"> </span>-m<span class="w"> </span>venv<span class="w"> </span>.venv<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>.<span class="w"> </span>.venv/bin/activate
+pip<span class="w"> </span>install<span class="w"> </span>numpy<span class="w"> </span>scipy
+python3<span class="w"> </span>mde_check.py
+</code></pre>
+<p>The snippet checks the claim above that 100 tasks can reliably detect only changes of about 10pp or more.  <a href="/blog/agent-eval/02-the-statistical-toolkit/#three-designs-three-mde-formulas">Part 02</a> gives the formula, which is for a single-proportion test of one agent against a fixed target. It assumes an 85% base success rate and a 5% false-positive rate.  It also asks for 80% power, an 80% chance of catching a gain that is really there.</p>
+<pre class="code" data-lang="python"><code><span class="kn">import</span> <span class="nn">numpy</span> <span class="k">as</span> <span class="nn">np</span>
+<span class="kn">from</span> <span class="nn">scipy</span> <span class="kn">import</span> <span class="n">stats</span>
+
+<span class="n">z</span> <span class="o">=</span> <span class="n">stats</span><span class="o">.</span><span class="n">norm</span><span class="o">.</span><span class="n">ppf</span><span class="p">(</span><span class="mi">1</span> <span class="o">-</span> <span class="mf">0.05</span> <span class="o">/</span> <span class="mi">2</span><span class="p">)</span> <span class="o">+</span> <span class="n">stats</span><span class="o">.</span><span class="n">norm</span><span class="o">.</span><span class="n">ppf</span><span class="p">(</span><span class="mf">0.80</span><span class="p">)</span>  <span class="c1"># 1.960 for a 5% false-positive rate, 0.842 for 80% power</span>
+<span class="n">sigma</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="mf">0.85</span> <span class="o">*</span> <span class="p">(</span><span class="mi">1</span> <span class="o">-</span> <span class="mf">0.85</span><span class="p">))</span>  <span class="c1"># spread of one pass/fail task at an 85% success rate</span>
+<span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="p">(</span><span class="mi">100</span><span class="p">,</span> <span class="mi">500</span><span class="p">):</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">n</span><span class="si">}</span><span class="s2"> tasks: smallest detectable gain = </span><span class="si">{</span><span class="mi">100</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">z</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">sigma</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">n</span><span class="p">)</span><span class="si">:</span><span class="s2">.1f</span><span class="si">}</span><span class="s2"> points"</span><span class="p">)</span>
+</code></pre>
+<p><strong>What to expect.</strong> It prints:</p>
+<pre class="code" data-lang="text"><code>100 tasks: smallest detectable gain = 10.0 points
+500 tasks: smallest detectable gain = 4.5 points
+</code></pre>
+<p>To adapt it, put in your own benchmark’s task count and base rate. Code for many of the other methods, with its output, is in <a href="/blog/agent-eval/02-the-statistical-toolkit/">Part 02</a>, <a href="/blog/agent-eval/03-problems-that-are-easy-to-miss/">Part 03</a> and <a href="/blog/agent-eval/04-a-practical-framework/">Part 04</a>.</p>
+</section><section class="sec takeaways"><div class="kicker">// § 07</div><h2 id="what-to-take-away">What to take away<a aria-hidden="true" class="anchor" href="#what-to-take-away">#</a></h2>
+<ul>
+<li><strong>Treat every agent score as an estimate.</strong> Report it with its standard error, a 95% confidence interval and the number of tasks.</li>
+<li><strong>Pair every comparison.</strong> Run both agents on the same tasks and analyze the per-task difference. In Part 02’s made-up example, that made the error bar on the difference 36% narrower at no extra cost.</li>
+<li><strong>Allow for related tasks.</strong> On MGSM, an LLM math benchmark, accounting for them made the standard error 1.88 times larger [<a class="cite" href="#ref-2">2</a>].</li>
+<li><strong>Run a power analysis before the eval.</strong> If the smallest gain it can detect is bigger than the gain you expect, the run can’t answer your question.</li>
+<li><strong>Look past the average.</strong> Break results down by category, and check reliability over repeated tries, judge bias, cost and long tasks.</li>
+</ul>
+</section><section class="sec references"><h2 id="references">References<a aria-hidden="true" class="anchor" href="#references">#</a></h2>
+<ol>
+<li id="ref-1">B. H. Bjarnason et al., “On Randomness in Agentic Evals”, 2026. <a href="https://arxiv.org/abs/2602.07150" rel="noopener" target="_blank">arXiv:2602.07150</a></li>
+<li id="ref-2">E. Miller, “Adding Error Bars to Evals: A Statistical Approach to Language Model Evaluations”, 2024. <a href="https://arxiv.org/abs/2411.00640" rel="noopener" target="_blank">arXiv:2411.00640</a></li>
+<li id="ref-3">S. Kapoor et al., “AI Agents That Matter”, 2024. <a href="https://arxiv.org/abs/2407.01502" rel="noopener" target="_blank">arXiv:2407.01502</a></li>
+</ol>
+</section>
+      <section class="sec cite-sec">
+        <h2 id="cite-this">Cite this</h2>
+<pre class="code bib"><code>@misc{aboagye2026agentevalpart00,
+  author       = {Aboagye, Prince Osei},
+  title        = {Statistical Evaluation of Agentic Systems, Part 0: Introduction: the whole series on one page},
+  year         = {2026},
+  howpublished = {\url{https://poaboagye.github.io/blog/agent-eval/00-introduction/}}
+}</code></pre>
+      </section>
+      <nav class="series-nav" aria-label="Series">
+        <span></span>
+        <a class="sn sn-next" href="/blog/agent-eval/01-why-agent-evaluation-is-harder/"><span>Part 01 →</span><b>Why agent evaluation is harder than LLM evaluation</b></a>
+      </nav>
+    </article>
+  </div>
+</div>
+
+</main>
+<footer class="footer">
+  <div class="wrap footer-in">
+    <span>© 2026 Prince Osei Aboagye</span>
+    <span class="footer-links"><a href="mailto:prince@cs.utah.edu">Email</a> · <a href="https://github.com/poaboagye" target="_blank" rel="noopener">GitHub</a> · <a href="https://scholar.google.com/citations?user=T2ZJ6xYAAAAJ&amp;hl=en" target="_blank" rel="noopener">Google Scholar</a> · <a href="https://www.linkedin.com/in/prince-osei-aboagye/" target="_blank" rel="noopener">LinkedIn</a> · <a href="https://x.com/kp_aboagye" target="_blank" rel="noopener">X</a> · <a href="/feed.xml">RSS</a></span>
+  </div>
+</footer>
+<script src="/js/site.js" defer></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+  onload="document.querySelectorAll('.article').forEach(function(el){renderMathInElement(el,{delimiters:[{left:'\\[',right:'\\]',display:true},{left:'\\(',right:'\\)',display:false}],ignoredTags:['script','noscript','style','textarea','pre','code'],throwOnError:false,strict:'ignore'})})"></script>
+</body>
+</html>

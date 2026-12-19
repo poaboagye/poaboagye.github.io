@@ -1,0 +1,483 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Why agent evaluation is harder than LLM evaluation · Prince Osei Aboagye</title>
+<meta name="description" content="A primer on agents covers the model and its harness, tools, context cost, skills and memory. Four reasons then show why agent scores need more care than LLM scores: compounding errors, randomness at every turn, uneven trajectory lengths and cost.">
+<meta name="author" content="Prince Osei Aboagye">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Why agent evaluation is harder than LLM evaluation">
+<meta property="og:description" content="A primer on agents covers the model and its harness, tools, context cost, skills and memory. Four reasons then show why agent scores need more care than LLM scores: compounding errors, randomness at every turn, uneven trajectory lengths and cost.">
+<meta property="og:url" content="https://poaboagye.github.io/blog/agent-eval/01-why-agent-evaluation-is-harder/">
+<meta name="twitter:card" content="summary">
+<link rel="alternate" type="application/rss+xml" title="Prince Osei Aboagye" href="/feed.xml">
+<link rel="icon" href="/img/favicon.svg" type="image/svg+xml">
+<script>
+(function(){ document.documentElement.setAttribute('data-theme','light');return;var t=null;var q=(location.search.match(/[?&]theme=(light|dark)/)||[])[1];try{t=q||localStorage.getItem('theme')}catch(e){t=q||null}
+if(t!=='light'&&t!=='dark'){t=(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light'}
+document.documentElement.setAttribute('data-theme',t)})();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="/css/site.css">
+<link rel="stylesheet" href="/css/pygments.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+</head>
+<body class="post-bg-tm">
+<a class="skip" href="#main">Skip to content</a>
+<header class="topbar">
+  <div class="wrap topbar-in">
+    <a class="brand" href="/">Prince Osei Aboagye</a>
+    <nav class="nav" aria-label="Main">
+      <a href="/blog/" aria-current="page">Blog</a>
+      <a href="/guide/">Guide</a>
+      <a href="/reference/">Reference</a>
+      <a href="/projects/">Projects</a>
+      
+    </nav>
+  </div>
+</header>
+<main id="main">
+
+<div class="wrap post">
+  <a class="back" href="/blog/">← All posts</a>
+  <div class="post-kicker"><span class="sq" aria-hidden="true"></span>Agent Evaluation / Part 01<span class="dot">·</span>Dec 2026</div>
+  <h1 class="post-title">Why agent evaluation is harder than LLM evaluation</h1>
+  <p class="spoiler"><span class="sp-label">Spoiler:</span> An agent&#39;s task is a chain of steps, so errors multiply (90% per step gives 59% over five steps) and every turn adds randomness.</p>
+  <div class="byline"><span class="by-author">Prince Osei Aboagye</span><span>December 18, 2026</span></div>
+  <div class="post-grid">
+    <aside class="toc" aria-label="Contents"><div class="toc-inner">
+      <div class="toc-label">Contents</div>
+      <ol><li class="toc-tldr"><a href="#tldr"><span class="toc-n">–</span><span class="toc-t">TL;DR</span></a></li><li class="toc-learn"><a href="#what-youll-learn"><span class="toc-n">01</span><span class="toc-t">What you’ll learn</span></a></li><li class="toc-body"><a href="#primer-what-an-agentic-system-is"><span class="toc-n">02</span><span class="toc-t">Primer: what an agentic system is</span></a></li><li class="toc-body"><a href="#four-reasons-the-statistics-get-harder"><span class="toc-n">03</span><span class="toc-t">Four reasons the statistics get harder</span></a></li><li class="toc-run"><a href="#run-it-yourself"><span class="toc-n">04</span><span class="toc-t">Run it yourself</span></a></li><li class="toc-takeaways"><a href="#what-to-take-away"><span class="toc-n">05</span><span class="toc-t">What to take away</span></a></li><li class="toc-references"><a href="#references"><span class="toc-n">–</span><span class="toc-t">References</span></a></li></ol>
+      <div class="toc-series"><span class="sq" aria-hidden="true"></span><a href="/blog/#agent-eval">Agent Evaluation · 5 parts</a></div>
+    </div></aside>
+    <article class="article">
+      <section class="sec tldr"><h2 id="tldr">TL;DR<a aria-hidden="true" class="anchor" href="#tldr">#</a></h2>
+<p>An agent is a large language model (LLM) looping inside a harness, the software that runs its tools, so evaluations score whole trajectories.
+With independent steps at 90% success each and no recovery, a five-step task succeeds 59% of the time.
+The drop from 90% to 59% raises the per-task variance from 0.09 to 0.24, widening the confidence interval about 1.6 times.</p>
+<p>Randomness enters at every turn, and even one prompt sent 1,000 times at temperature 0 came back as 80 different completions.
+Agent tasks also cost far more to run, so evaluations get fewer tasks just when their noise calls for more.</p>
+</section><section class="sec learn"><div class="kicker">// § 01</div><h2 id="what-youll-learn">What you’ll learn<a aria-hidden="true" class="anchor" href="#what-youll-learn">#</a></h2>
+<ul>
+<li><strong>What an agent is</strong>, from the model and its harness to tools, context, skills and memory.</li>
+<li><strong>Why errors multiply across steps</strong>, and how that widens a confidence interval.</li>
+<li><strong>Where the randomness in an agent run comes from</strong>, even at temperature 0.</li>
+<li><strong>Why the tokens an agent processes grow quadratically</strong> with the number of turns.</li>
+<li><strong>Why agent evaluations end up with too few tasks</strong>, the precision-cost tradeoff.</li>
+</ul>
+</section><section class="sec"><div class="kicker">// § 02</div><h2 id="primer-what-an-agentic-system-is">Primer: what an agentic system is<a aria-hidden="true" class="anchor" href="#primer-what-an-agentic-system-is">#</a></h2>
+<p>Before the statistics, it helps to be clear about how an agent differs from the LLM it’s built on. Those differences are where the evaluation problems come from.</p>
+<p>This primer is my own short summary of the ideas that matter for evaluation. It draws on CMU’s 11-768 AI Agents course [<a class="cite" href="#ref-1">1</a>] and on the papers cited along the way. The <a href="/blog/agent-eval/00-introduction/">introduction</a> maps the rest of the series.</p>
+<h3 id="from-one-answer-to-a-loop-of-actions">From one answer to a loop of actions<a aria-hidden="true" class="anchor" href="#from-one-answer-to-a-loop-of-actions">#</a></h3>
+<p>A standard LLM takes a prompt and returns a response in one shot. An agentic system puts that LLM in a loop. The model looks at its environment, decides what to do next, takes an action and sees what happened. It keeps going until the task is done.</p>
+<p>Russell and Norvig’s textbook definition still fits. An agent is “anything that can be viewed as perceiving its environment through sensors and acting upon that environment through actuators” [<a class="cite" href="#ref-2">2</a>]. For an LLM agent, the “sensors” are its inputs, such as a user’s message, a tool’s output, an open file or a screenshot. The “actuators” are its tool calls, such as running a shell command, calling an API, editing a file or acting in a browser.</p>
+<p>These are the basic pieces:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Component</th>
+<th>Role</th>
+<th>Examples in LLM agents</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Environment</strong></td>
+<td>The world the agent operates in</td>
+<td>A website, an app, a codebase or a multi-step workflow</td>
+</tr>
+<tr>
+<td><strong>Observations</strong></td>
+<td>What the agent perceives at each step</td>
+<td>Tool output, the text of a file or web page, screenshots</td>
+</tr>
+<tr>
+<td><strong>Actions</strong></td>
+<td>How the agent affects the environment</td>
+<td>Shell commands, edits to a file, API requests, clicks and typing</td>
+</tr>
+<tr>
+<td><strong>Reward signal</strong></td>
+<td>How success is determined</td>
+<td>Tests that pass, a score from an LLM acting as judge, the user’s feedback</td>
+</tr>
+</tbody>
+</table></div>
+<p>The term that matters most for evaluation is the <strong>trajectory</strong>, the full sequence of (observation, action) pairs from a task’s start to its end. LLM evaluation scores single answers. Agent evaluation has to score whole trajectories, and most of the statistical trouble in this series follows from that.</p>
+<h3 id="the-model-and-the-harness">The model and the harness<a aria-hidden="true" class="anchor" href="#the-model-and-the-harness">#</a></h3>
+<p>An agent is a <strong>system</strong> with two parts that work together. <strong>The model</strong> produces the reasoning and the actions. Everything it outputs is text, whether tool calls, reasoning traces or replies. It’s the learned part, shaped by pretraining, supervised fine-tuning (SFT) and reinforcement learning (RL).</p>
+<p><strong>The harness</strong> (also called the scaffold or orchestrator) is the software around the model. It checks each tool call, runs it in a sandbox and sends the result back to the model. It also manages the conversation history, and it refuses actions that are unsafe or not permitted.</p>
+<p>OpenHands and Claude Code are examples of harnesses. Orchestration frameworks such as LangChain and CrewAI give you the pieces to build your own.</p>
+<figure class="fig"><div class="fig-card"><svg aria-label="A diagram of an agent: the model sits outside a sandbox and exchanges text with the harness inside it. The harness holds permissions, memory, tools and control, and monitoring runs along the sandbox." height="358" role="img" viewbox="0 0 792 358" width="792" xmlns="http://www.w3.org/2000/svg"><text class="ch-title" font-size="21" x="0" y="30">An agent is the model plus its harness</text><text font-size="13.5" x="0" y="52">The model only writes text. The harness turns it into actions inside a sandbox.</text><g transform="translate(16,0)"><rect class="box-outline" height="246" rx="4" stroke-width="1.2" width="548" x="0" y="92"></rect><text font-size="12.5" text-anchor="middle" x="274.0" y="112">Sandbox</text><rect class="box" height="132" rx="4" stroke-width="1.2" width="512" x="18" y="122"></rect><text font-size="12.5" text-anchor="middle" x="274.0" y="142">Harness</text><rect class="box-grey" height="70" rx="4" stroke-width="1.2" width="110" x="34" y="162"></rect><text class="ch-strong" font-size="14" font-weight="700" text-anchor="middle" x="89.0" y="205.6">Permissions</text><rect class="box-grey" height="70" rx="4" stroke-width="1.2" width="110" x="156" y="162"></rect><text class="ch-strong" font-size="14" font-weight="700" text-anchor="middle" x="211.0" y="205.6">Memory</text><rect class="box-grey" height="70" rx="4" stroke-width="1.2" width="110" x="278" y="162"></rect><text class="ch-strong" font-size="14" font-weight="700" text-anchor="middle" x="333.0" y="205.6">Tools</text><rect class="box-grey" height="70" rx="4" stroke-width="1.2" width="110" x="400" y="162"></rect><text class="ch-strong" font-size="14" font-weight="700" text-anchor="middle" x="455.0" y="205.6">Control</text><rect class="box-yellow" height="48" rx="4" stroke-width="1.2" width="512" x="18" y="272"></rect><text class="ch-strong" font-size="14" font-weight="700" text-anchor="middle" x="274.0" y="304.6">Monitoring</text><rect class="box-yellow" height="92" rx="4" stroke-width="1.2" width="136" x="624" y="154"></rect><text class="ch-strong" font-size="15" font-weight="700" text-anchor="middle" x="692.0" y="200.4">Model</text><text class="ch-strong" font-size="13" text-anchor="middle" x="692.0" y="219.2">the LLM</text><line class="arrow" stroke-width="1.4" x1="624" x2="532" y1="180" y2="180"></line><polygon class="arrow-head" points="532.0,180.0 539.2,176.5 539.2,183.5"></polygon><text class="ch-strong" font-size="13" text-anchor="middle" x="578.0" y="152.0">tool calls</text><text class="ch-strong" font-size="13" text-anchor="middle" x="578.0" y="168.0">and text</text><line class="arrow" stroke-width="1.4" x1="532" x2="624" y1="220" y2="220"></line><polygon class="arrow-head" points="624.0,220.0 616.8,223.5 616.8,216.5"></polygon><text class="ch-strong" font-size="13" text-anchor="middle" x="578.0" y="240.0">observations</text></g></svg></div><figcaption><span class="fig-no">Figure 1.</span> An agent is the model plus the harness around it, so an evaluation always scores the pair. The harness holds permissions, memory, tools and control inside a monitored sandbox. Adapted from a diagram in CMU 11-768, Lecture 1 [<a class="cite" href="#ref-1">1</a>]. Diagram, no data.</figcaption></figure>
+<p>This split matters for evaluation because performance depends on both parts. Swapping the model while keeping the harness changes behavior, and so does swapping the harness while keeping the model. So when you evaluate “the agent” you’re evaluating the combination. Your experiment has to be clear about which part you changed.</p>
+<h3 id="tools">Tools<a aria-hidden="true" class="anchor" href="#tools">#</a></h3>
+<p>An agent acts on its environment through <strong>tools</strong>. A tool is a function whose name and argument types are fixed in advance. The model calls it by writing out a structured piece of text.</p>
+<p>The harness checks that the call is well formed and runs it in a sandbox. It then returns the output as an observation, a string of tokens for the model to read. Tokens are the units of text a model reads and writes.</p>
+<p>Here is one call, step by step:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Step</th>
+<th>What happens</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Model generates</td>
+<td><code>{"name": "read_file", "arguments": {"path": "stats.py"}}</code></td>
+</tr>
+<tr>
+<td>Harness executes</td>
+<td>Reads the file from disk in a sandbox</td>
+</tr>
+<tr>
+<td>Harness returns</td>
+<td><code>"def mean(xs): return sum(xs) / len(xs)"</code>, the observation</td>
+</tr>
+</tbody>
+</table></div>
+<p>A survey by Wang et al. describes two jobs that tools do [<a class="cite" href="#ref-3">3</a>]:</p>
+<ul>
+<li><strong>Extend:</strong> give the model something it doesn’t have, such as the current time, live web data, a database query or image generation</li>
+<li><strong>Facilitate:</strong> give a program the work it does better than the model, such as exact arithmetic or code execution</li>
+</ul>
+<p>One pattern worth knowing is <strong>programmatic composition</strong>. Instead of making 5 tool calls one after another, the agent writes one script that does all 5 in a single action.  The CodeAct paper, which has agents act by writing Python code, names this as one of the method’s advantages [<a class="cite" href="#ref-4">4</a>].</p>
+<p>It’s more efficient, but a single action now contains several logical steps. That makes it harder to score and harder to say where an error came from.</p>
+<h3 id="the-context-cost-problem">The context cost problem<a aria-hidden="true" class="anchor" href="#the-context-cost-problem">#</a></h3>
+<p>An agent’s conversation history grows as it works, and the LLM re-reads the whole history on every turn. Say each turn adds <span class="math-inline">\(h\)</span> new tokens. Turn <span class="math-inline">\(t\)</span> then processes a history of <span class="math-inline">\(t\,h\)</span> tokens, and the total over a session grows <em>quadratically</em>:</p>
+<div class="math-display">\[C(T) = \sum_{t=1}^{T} t\,h = h\,\frac{T\,(T+1)}{2} \tag{1}\]</div>
+<p>where <span class="math-inline">\(C(T)\)</span> is the total number of tokens processed over <span class="math-inline">\(T\)</span> turns and <span class="math-inline">\(t\)</span> is the turn number. Each turn adds <span class="math-inline">\(h\)</span> new tokens to the history.</p>
+<p>In words: every turn re-reads the whole history so far, so the session total grows with the square of the number of turns.</p>
+<p>As an illustrative example, take 6K new tokens per turn over 5 turns.  Turns 1 to 5 process histories of 6K, 12K, 18K, 24K and 30K tokens, so the session processes <span class="math-inline">\(6\text{K} \times 5 \times 6 / 2 = 90\text{K}\)</span> in all.</p>
+<figure class="fig"><div class="fig-card"><svg aria-label="Bar and line chart over five turns: bars for the tokens processed at each turn rise in a straight line from 6K to 30K, and the running total curves up to 90K by turn 5." height="480" role="img" viewbox="0 0 760 480" width="760" xmlns="http://www.w3.org/2000/svg"><text class="ch-title" font-size="21" x="0" y="30">Each turn re-reads the whole history</text><text font-size="13.5" x="0" y="52">6K new tokens per turn, leaving out the fixed prefix</text><rect class="bar-pale" height="12" width="16" x="0" y="69"></rect><text class="ch-strong" font-size="13" x="24" y="80">processed at this turn</text><line class="s1" stroke-width="2.4" x1="208.4" x2="228.4" y1="75.5" y2="75.5"></line><text class="ch-strong" font-size="13" x="236.4" y="80">running total</text><text class="ch-strong" font-size="13" x="10" y="110">Tokens (thousands)</text><line class="ch-grid" stroke-width="1" x1="64.0" x2="734.0" y1="422.0" y2="422.0"></line><text font-size="13" text-anchor="end" x="54.0" y="426.5">0</text><line class="ch-grid" stroke-width="1" x1="64.0" x2="734.0" y1="362.8" y2="362.8"></line><text font-size="13" text-anchor="end" x="54.0" y="367.3">20</text><line class="ch-grid" stroke-width="1" x1="64.0" x2="734.0" y1="303.6" y2="303.6"></line><text font-size="13" text-anchor="end" x="54.0" y="308.1">40</text><line class="ch-grid" stroke-width="1" x1="64.0" x2="734.0" y1="244.4" y2="244.4"></line><text font-size="13" text-anchor="end" x="54.0" y="248.9">60</text><line class="ch-grid" stroke-width="1" x1="64.0" x2="734.0" y1="185.2" y2="185.2"></line><text font-size="13" text-anchor="end" x="54.0" y="189.7">80</text><line class="ch-grid" stroke-width="1" x1="64.0" x2="734.0" y1="126.0" y2="126.0"></line><text font-size="13" text-anchor="end" x="54.0" y="130.5">100</text><text font-size="13" text-anchor="middle" x="141.3" y="444.0">1</text><text font-size="13" text-anchor="middle" x="270.2" y="444.0">2</text><text font-size="13" text-anchor="middle" x="399.0" y="444.0">3</text><text font-size="13" text-anchor="middle" x="527.8" y="444.0">4</text><text font-size="13" text-anchor="middle" x="656.7" y="444.0">5</text><line class="ch-axis" stroke-width="1" x1="64.0" x2="734.0" y1="422.0" y2="422.0"></line><text class="ch-strong" font-size="13.5" text-anchor="middle" x="399.0" y="468.0">Turn</text><rect class="bar-pale" height="17.8" stroke-width="0" width="77.3" x="102.7" y="404.2"></rect><rect class="bar-pale" height="35.5" stroke-width="0" width="77.3" x="231.5" y="386.5"></rect><rect class="bar-pale" height="53.3" stroke-width="0" width="77.3" x="360.3" y="368.7"></rect><rect class="bar-pale" height="71.0" stroke-width="0" width="77.3" x="489.2" y="351.0"></rect><rect class="bar-pale" height="88.8" stroke-width="0" width="77.3" x="618.0" y="333.2"></rect><text class="ch-strong" font-size="12.5" text-anchor="middle" x="141.3" y="418.4">6K</text><text class="ch-strong" font-size="12.5" text-anchor="middle" x="270.2" y="400.7">12K</text><text class="ch-strong" font-size="12.5" text-anchor="middle" x="399.0" y="382.9">18K</text><text class="ch-strong" font-size="12.5" text-anchor="middle" x="527.8" y="365.2">24K</text><text class="ch-strong" font-size="12.5" text-anchor="middle" x="656.7" y="347.4">30K</text><polyline class="line s1" fill="none" points="141.3,404.2 270.2,368.7 399.0,315.4 527.8,244.4 656.7,155.6" stroke-width="2.2"></polyline><circle class="s1" cx="270.2" cy="368.7" r="3.8"></circle><circle class="s1" cx="399.0" cy="315.4" r="3.8"></circle><circle class="s1" cx="527.8" cy="244.4" r="3.8"></circle><circle class="s1" cx="656.7" cy="155.6" r="3.8"></circle><text class="ch-strong" font-size="13" text-anchor="middle" x="656.7" y="143.8">90K in total</text></svg></div><figcaption><span class="fig-no">Figure 2.</span> The history re-read at each turn grows in a straight line, so the session total grows quadratically. Bars show the tokens processed at each of five turns with 6K new tokens per turn, and the line shows the running total. Source: equation (1).</figcaption></figure>
+<p>The example leaves out the system prompt and the tool definitions, which open every call to the model. The model re-reads those on every turn as well.</p>
+<p>An analysis of 1,500 OpenHands sessions, shown in the CMU course, found that the average session used roughly 78K tokens [<a class="cite" href="#ref-5">5</a>].  Tool results were the largest share, at over a third of the total.  The analysis itself hasn’t been published, so it isn’t clear exactly what was counted. One <code>git diff</code>, log dump or file read can run to thousands of tokens.</p>
+<p>This matters for evaluation in three ways:</p>
+<ol>
+<li><strong>Cost:</strong> each evaluation task takes dozens of LLM calls, each with a longer context than the last</li>
+<li><strong>Variance:</strong> how the harness manages context (truncation, summarization, hierarchical memory) adds another source of run-to-run variation</li>
+<li><strong>Confounding:</strong> one agent can beat another because it manages context better, with no difference in how well it reasons</li>
+</ol>
+<h3 id="persistent-knowledge-skills-and-memory">Persistent knowledge: skills and memory<a aria-hidden="true" class="anchor" href="#persistent-knowledge-skills-and-memory">#</a></h3>
+<p>A well-designed agent doesn’t start from scratch on every task. If it worked out how to get through a workflow yesterday, it should be able to reuse that tomorrow without anyone retraining the model. Skills and memory make that possible.</p>
+<p><strong>Skills</strong> are procedures the agent can use again, written as natural-language instructions or as code it can run. Each one tells the agent <em>what to do</em> in a given situation. A person can write one by hand, such as a code review checklist or a deployment procedure. The agent can also create one itself, by finding the steps that its successful trajectories share.</p>
+<p><strong>Memory</strong> is information the agent keeps from past interactions. Where a skill records <em>what to do</em>, memory records <em>what the agent knows</em>. It comes in a few forms:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Form</th>
+<th>What it captures</th>
+<th>Example</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Episodic</strong></td>
+<td>A full past trajectory</td>
+<td>“Last time: search → filter → click result → extract price”</td>
+</tr>
+<tr>
+<td><strong>Factual</strong></td>
+<td>A discrete piece of knowledge</td>
+<td>“This website requires login before showing prices”</td>
+</tr>
+<tr>
+<td><strong>Reflective</strong></td>
+<td>A lesson from success or failure</td>
+<td>“Using specific search filters yields better results than broad queries”</td>
+</tr>
+</tbody>
+</table></div>
+<p>Skills and memory are both <strong>stored outside the model</strong>, as files, databases or code. They live outside the conversation too. In terms of how long they last, they sit between the conversation and the model’s weights. The table runs from ephemeral on the left to permanent on the right.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th></th>
+<th>The conversation (context window)</th>
+<th>Saved skills and memories</th>
+<th>The model’s weights (fine-tuning)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Lasts</strong></td>
+<td>One session</td>
+<td>Until deleted</td>
+<td>Until retrained</td>
+</tr>
+<tr>
+<td><strong>Cost to update</strong></td>
+<td>Free</td>
+<td>Cheap</td>
+<td>Expensive</td>
+</tr>
+</tbody>
+</table></div>
+<p>For evaluation, the consequence is that an agent with accumulated skills and memory will perform differently from the same agent starting fresh. An evaluation has to state what the agent knew at the start. Two results are comparable only if that starting state was the same.</p>
+<h3 id="core-capabilities-and-their-evaluation-challenges">Core capabilities and their evaluation challenges<a aria-hidden="true" class="anchor" href="#core-capabilities-and-their-evaluation-challenges">#</a></h3>
+<p>The CMU course lists six capabilities an agent needs [<a class="cite" href="#ref-6">6</a>].  They differ a lot in how hard they are to evaluate:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Capability</th>
+<th>What it requires</th>
+<th>Evaluation challenge</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Accurate tool calling</strong></td>
+<td>Selecting the right tool with correct arguments</td>
+<td>Relatively easy: structured output, clear pass/fail</td>
+</tr>
+<tr>
+<td><strong>Long-context coherence</strong></td>
+<td>Maintaining consistency over many turns</td>
+<td>Hard: degrades gradually, no sharp failure point</td>
+</tr>
+<tr>
+<td><strong>Customizability</strong></td>
+<td>Adapting to user preferences and domain conventions</td>
+<td>Hard: success depends on subjective user expectations</td>
+</tr>
+<tr>
+<td><strong>Complex task management</strong></td>
+<td>Planning, decomposition, and sub-task coordination</td>
+<td>Hard: partial credit, many valid decompositions</td>
+</tr>
+<tr>
+<td><strong>Environment understanding</strong></td>
+<td>Reading and interpreting domain-specific interfaces</td>
+<td>Moderate: depends on domain coverage of the eval set</td>
+</tr>
+<tr>
+<td><strong>Safety</strong></td>
+<td>Avoiding harmful or unauthorized actions</td>
+<td>Very hard: scoring “nothing bad happened” across diverse scenarios</td>
+</tr>
+</tbody>
+</table></div>
+<p>There are two ways to improve any of these [<a class="cite" href="#ref-6">6</a>].  <strong>Harness engineering</strong> improves the harness, with better tools, memory management or planning scaffolds. <strong>Model training</strong> changes the model itself, for example with SFT on recorded tool calls or RL that rewards whole trajectories. If an evaluation doesn’t record which of the two changed, it can’t say where an improvement came from.</p>
+<h3 id="why-this-matters-for-the-statistics">Why this matters for the statistics<a aria-hidden="true" class="anchor" href="#why-this-matters-for-the-statistics">#</a></h3>
+<p>Each of these properties has a statistical consequence. Together they explain why agent evaluation is harder than LLM evaluation:</p>
+<ol>
+<li><strong>You score trajectories.</strong> A sequence of actions brings compounding errors, variable length and partial-credit questions, all of which add variance.</li>
+<li><strong>Every step is non-deterministic.</strong> Tool outputs change, the environment changes, and the agent can take different valid routes to the same goal. A single run isn’t a reliable score.</li>
+<li><strong>The system has many parts.</strong> Performance depends on the model, the harness, skills, memory and the context strategy. Change any one and the results move, so crediting the right part takes a designed experiment. <a href="/blog/agent-eval/04-a-practical-framework/">Part 04</a> sets one up as an ablation, changing one part at a time.</li>
+<li><strong>Samples are expensive.</strong> Each task needs many LLM calls, tool executions and environment interactions, which leads to the precision-cost tradeoff below.</li>
+</ol>
+<p>If you apply ordinary LLM statistics to an agent without accounting for these, you’ll underestimate the variance and overstate the significance of your results. The next section takes compounding, randomness, trajectory length and cost one at a time, and <a href="/blog/agent-eval/02-the-statistical-toolkit/">Part 02</a> starts on the fixes.</p>
+</section><section class="sec"><div class="kicker">// § 03</div><h2 id="four-reasons-the-statistics-get-harder">Four reasons the statistics get harder<a aria-hidden="true" class="anchor" href="#four-reasons-the-statistics-get-harder">#</a></h2>
+<p>If you’ve evaluated a single-turn LLM, say on a multiple-choice benchmark, the statistics were fairly well behaved. The questions are roughly independent, the model gives one answer per question, and you score it. Agents break each of those assumptions, and they cost far more to evaluate as well.</p>
+<h3 id="errors-multiply-across-steps">Errors multiply across steps<a aria-hidden="true" class="anchor" href="#errors-multiply-across-steps">#</a></h3>
+<p>A single-turn LLM answers each question on its own. An agent works through a <em>trajectory</em>, a sequence of steps in which each step depends on the one before.</p>
+<p>Take a made-up test of three independent questions. If the model gets questions 1 and 3 right and question 2 wrong, its accuracy is 2/3.  The error on question 2 doesn’t affect question 3.</p>
+<p>Now take an agent on a five-step task, in this illustrative example:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Step</th>
+<th>What the agent does</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>Parse the user request</td>
+<td>✓</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Query the database</td>
+<td>✓</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Filter the results</td>
+<td>✗ (wrong filter)</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Summarize the results</td>
+<td>✗ (summarizing wrong data)</td>
+</tr>
+<tr>
+<td>5</td>
+<td>Format the response</td>
+<td>✗ (formatting wrong summary)</td>
+</tr>
+</tbody>
+</table></div>
+<p>One error at step 3 cascaded into failure at steps 4 and 5.  The task failed, but was it three errors or one?</p>
+<p>Because errors compound, per-step reliability overstates how often the whole task succeeds. Suppose each step succeeds independently and the agent never recovers from an error. Then the task succeeds only if every step does:</p>
+<div class="math-display">\[p = r^{L}, \qquad 0.9^{5} \approx 0.59 \tag{2}\]</div>
+<p>where <span class="math-inline">\(p\)</span> is the chance the whole task succeeds, <span class="math-inline">\(r\)</span> the chance one step succeeds, and <span class="math-inline">\(L\)</span> the number of steps. The second expression is the worked case of five steps at 90% each.</p>
+<p>In words: the per-step success rates multiply, so task success falls quickly as steps are added.</p>
+<figure class="fig"><div class="fig-card"><svg aria-label="Line chart of end-to-end task success against the number of steps, from 1 to 20, for per-step success of 99%, 95% and 90%. The 90% line falls to 59% at five steps, and the 99% line is still above 80% at twenty." height="420" role="img" viewbox="0 0 760 420" width="760" xmlns="http://www.w3.org/2000/svg"><text class="ch-title" font-size="21" x="0" y="30">Per-step success compounds over a task</text><text font-size="13.5" x="0" y="52">End-to-end success r^L with independent steps and no recovery</text><line class="s1" stroke-width="2.4" x1="0" x2="20" y1="75.5" y2="75.5"></line><text class="ch-strong" font-size="13" x="28" y="80">r = 0.99</text><line class="s2" stroke-width="2.4" x1="111.6" x2="131.6" y1="75.5" y2="75.5"></line><text class="ch-strong" font-size="13" x="139.6" y="80">r = 0.95</text><line class="s3" stroke-width="2.4" x1="223.2" x2="243.2" y1="75.5" y2="75.5"></line><text class="ch-strong" font-size="13" x="251.2" y="80">r = 0.90</text><text class="ch-strong" font-size="13" x="10" y="110">Task success (%)</text><line class="ch-grid" stroke-width="1" x1="64.0" x2="734.0" y1="362.0" y2="362.0"></line><text font-size="13" text-anchor="end" x="54.0" y="366.5">0%</text><line class="ch-grid" stroke-width="1" x1="64.0" x2="734.0" y1="314.8" y2="314.8"></line><text font-size="13" text-anchor="end" x="54.0" y="319.3">20%</text><line class="ch-grid" stroke-width="1" x1="64.0" x2="734.0" y1="267.6" y2="267.6"></line><text font-size="13" text-anchor="end" x="54.0" y="272.1">40%</text><line class="ch-grid" stroke-width="1" x1="64.0" x2="734.0" y1="220.4" y2="220.4"></line><text font-size="13" text-anchor="end" x="54.0" y="224.9">60%</text><line class="ch-grid" stroke-width="1" x1="64.0" x2="734.0" y1="173.2" y2="173.2"></line><text font-size="13" text-anchor="end" x="54.0" y="177.7">80%</text><line class="ch-grid" stroke-width="1" x1="64.0" x2="734.0" y1="126.0" y2="126.0"></line><text font-size="13" text-anchor="end" x="54.0" y="130.5">100%</text><text font-size="13" text-anchor="middle" x="64.0" y="384.0">1</text><text font-size="13" text-anchor="middle" x="188.7" y="384.0">5</text><text font-size="13" text-anchor="middle" x="344.5" y="384.0">10</text><text font-size="13" text-anchor="middle" x="500.3" y="384.0">15</text><text font-size="13" text-anchor="middle" x="656.1" y="384.0">20</text><line class="ch-axis" stroke-width="1" x1="64.0" x2="734.0" y1="362.0" y2="362.0"></line><text class="ch-strong" font-size="13.5" text-anchor="middle" x="399.0" y="408.0">Number of steps L</text><polyline class="line s1" fill="none" points="64.0,128.4 95.2,130.7 126.3,133.0 157.5,135.3 188.7,137.6 219.8,139.8 251.0,142.0 282.1,144.2 313.3,146.4 344.5,148.6 375.6,150.7 406.8,152.8 438.0,154.9 469.1,157.0 500.3,159.0 531.4,161.1 562.6,163.1 593.8,165.1 624.9,167.0 656.1,169.0" stroke-width="2.2"></polyline><text class="ch-strong" font-size="13" text-anchor="start" x="665.4" y="178.4">82%</text><polyline class="line s2" fill="none" points="64.0,137.8 95.2,149.0 126.3,159.7 157.5,169.8 188.7,179.4 219.8,188.5 251.0,197.2 282.1,205.4 313.3,213.3 344.5,220.7 375.6,227.8 406.8,234.5 438.0,240.9 469.1,246.9 500.3,252.7 531.4,258.1 562.6,263.3 593.8,268.3 624.9,272.9 656.1,277.4" stroke-width="2.2"></polyline><text class="ch-strong" font-size="13" text-anchor="start" x="665.4" y="286.8">36%</text><polyline class="line s3" fill="none" points="64.0,149.6 95.2,170.8 126.3,190.0 157.5,207.2 188.7,222.6 219.8,236.6 251.0,249.1 282.1,260.4 313.3,270.6 344.5,279.7 375.6,287.9 406.8,295.3 438.0,302.0 469.1,308.0 500.3,313.4 531.4,318.3 562.6,322.6 593.8,326.6 624.9,330.1 656.1,333.3" stroke-width="2.2"></polyline><text class="ch-strong" font-size="13" text-anchor="start" x="665.4" y="342.7">12%</text><circle class="s3" cx="188.7" cy="222.6" r="5.0"></circle><text class="ch-strong" font-size="13" text-anchor="end" x="179.3" y="239.3">59% at 5 steps</text></svg></div><figcaption><span class="fig-no">Figure 3.</span> Unless each step is very reliable, task success falls quickly with the number of steps. End-to-end success <span class="math-inline">\(r^L\)</span> for per-step success <span class="math-inline">\(r\)</span> of 0.99, 0.95 and 0.90, with independent steps and no recovery. Source: equation (2).</figcaption></figure>
+<p>Statistically, a success rate closer to 50% means more variance per task, so you need more tasks for the same precision.  Score a task 1 for success and 0 for failure. That outcome has variance</p>
+<div class="math-display">\[\sigma^{2} = p\,(1 - p) \tag{3}\]</div>
+<p>where <span class="math-inline">\(\sigma^2\)</span> is the variance of one task’s pass/fail outcome and <span class="math-inline">\(p\)</span> is the task’s success probability.</p>
+<p>In words: a pass/fail outcome is most uncertain at 50% success and least uncertain near 0% or 100%.</p>
+<p>In the example above, the per-task variance goes from <span class="math-inline">\(0.9 \times 0.1 = 0.09\)</span> at 90% success to <span class="math-inline">\(0.59 \times 0.41 \approx 0.24\)</span> at 59%.</p>
+<p>The <strong>standard error</strong> (SE) measures how much a measured success rate would move around if you repeated the experiment. A 95% <strong>confidence interval</strong> (CI) is built so that, over many repeats, 95% of such intervals contain the true rate.  For <span class="math-inline">\(n\)</span> independent tasks:</p>
+<div class="math-display">\[\operatorname{SE} = \sqrt{\frac{p\,(1 - p)}{n}} \tag{4}\]</div>
+<p>where <span class="math-inline">\(n\)</span> is the number of tasks, and the 95% CI runs about 1.96 standard errors either side of the measured rate.</p>
+<p>In words: the interval widens with the square root of the per-task variance and narrows with the square root of the number of tasks.</p>
+<p>With the same number of tasks, the interval at 59% is therefore about <span class="math-inline">\(\sqrt{0.24 / 0.09} \approx 1.6\)</span> times as wide as at 90%.  An interval that was 1 percentage point (pp) wide becomes about 1.6pp.  Getting it back to 1pp would take about 2.7 times as many tasks.</p>
+<p>Correlated tasks widen the interval further, and many benchmarks don’t account for this.  Run-to-run noise is already part of <span class="math-inline">\(p(1-p)\)</span>, and rerunning each task can shrink that part.  <a href="/blog/agent-eval/02-the-statistical-toolkit/">Part 02</a> covers both, with clustered standard errors for correlated tasks and resampling for run-to-run noise.</p>
+<h3 id="randomness-at-every-turn">Randomness at every turn<a aria-hidden="true" class="anchor" href="#randomness-at-every-turn">#</a></h3>
+<p>Even a single-turn LLM doesn’t always return the same answer at temperature 0.  At that setting the model always picks its most likely next token, so in principle the output is fixed.</p>
+<p>When Thinking Machines sent one prompt 1,000 times to Qwen3-235B-A22B-Instruct-2507 at temperature 0, they got 80 different completions back [<a class="cite" href="#ref-7">7</a>].  The prompt was “Tell me about Richard Feynman”, and the most common completion appeared only 78 times.</p>
+<p>The cause is the server’s batch size, which varies with its load. The GPU kernels that do the model’s arithmetic are not batch-invariant, so their results depend on the batch size. A different batch size changes the order of floating-point additions inside the model, and the rounding changes with it.</p>
+<p>An agent adds more sources of randomness on top of this, at every step:</p>
+<ul>
+<li><strong>Tool outputs change:</strong> an API call returns different data at different times</li>
+<li><strong>The environment changes:</strong> a database query at 2pm returns different rows than the same query at 3pm</li>
+<li><strong>The agent branches:</strong> it might try tool A first or tool B first, both valid, and the two choices lead to different trajectories</li>
+<li><strong>Infrastructure varies:</strong> different GPU nodes, batch configurations and network latency all introduce small differences</li>
+</ul>
+<p>So the same agent on the same task can produce a different trajectory and a different result the second time. In an illustrative case, 85% from one eval run might come back as 82% on a re-run, with no change to the agent.</p>
+<p>Published measurements show spreads of this size. Bjarnason et al. ran each agent setup 10 times on SWE-bench Verified, a coding benchmark of 500 tasks.  They report that “single-run pass@1 estimates vary by 2.2 to 6.0 percentage points depending on which run is selected” [<a class="cite" href="#ref-8">8</a>].  Here pass@1 is the share of tasks solved in one attempt.</p>
+<p>That means one eval run can’t be taken at face value. You can run each task <span class="math-inline">\(K &gt; 1\)</span> times and average, which is called resampling. Or you can use an analysis that accounts for within-task variance, the spread of one task’s outcome across runs.  To judge one new run against a baseline, use the prediction interval in <a href="/blog/agent-eval/03-problems-that-are-easy-to-miss/#one-new-run-against-a-small-baseline">Part 03</a>.</p>
+<p>Lowering the temperature doesn’t solve this. In “Adding Error Bars to Evals”, Evan Miller advises against it “unless the purpose is to study the model at the new temperature” [<a class="cite" href="#ref-9">9</a>].  It changes the model’s behavior. It can also shift variance from within tasks to between tasks (differences in difficulty), where resampling can’t reduce it, or add bias.</p>
+<h3 id="trajectories-of-different-lengths">Trajectories of different lengths<a aria-hidden="true" class="anchor" href="#trajectories-of-different-lengths">#</a></h3>
+<p>In a single-turn benchmark every question maps to one answer. Agent trajectories vary in length, as in these three illustrative tasks:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Task</th>
+<th>Trajectory</th>
+<th>Scored as</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A</td>
+<td>Solved in 3 steps: 3 tool calls, 3 decision points</td>
+<td>Success</td>
+</tr>
+<tr>
+<td>B</td>
+<td>Solved in 12 steps: 12 tool calls, 12 decision points</td>
+<td>Success</td>
+</tr>
+<tr>
+<td>C</td>
+<td>Loops for 50 steps until it times out</td>
+<td>Failure</td>
+</tr>
+</tbody>
+</table></div>
+<p>You then have to decide how to aggregate over trajectories that differ this much. Weighting every task equally penalizes the agent for struggling on hard tasks. Using the number of steps as the weight penalizes efficiency instead. The third option scores only the final outcome and ignores the process.</p>
+<p>Each choice gives the metric a different variance. For a fixed-length benchmark the variance formula is well known, but with variable-length trajectories the standard error is harder to work out analytically.</p>
+<p>Bootstrap confidence intervals, covered in <a href="/blog/agent-eval/02-the-statistical-toolkit/">Part 02</a>, handle that case. The bootstrap resamples the tasks with replacement many times, recomputes the metric on each resample, and keeps the middle 95% as the interval.</p>
+<h3 id="the-cost-problem">The cost problem<a aria-hidden="true" class="anchor" href="#the-cost-problem">#</a></h3>
+<p>Agent evaluations are expensive to run. One task can take dozens of LLM calls, tool executions and environment interactions. As an illustrative example, a single-turn eval on 10,000 questions might take minutes and cost $5.  An agent eval on 500 tasks can take hours and cost $500.</p>
+<p>The result is a <strong>precision-cost tradeoff</strong> (also known as the variance-cost dilemma). Agent scores are noisier, so you need more samples, but each sample costs more, so you can afford fewer.</p>
+<p>This is why many published agent benchmarks are <strong>underpowered</strong>, with too few tasks to detect the improvements reported on them. Kapoor et al. note that agent benchmarks have “typically a few hundred samples” and that “agent evaluations are rarely accompanied by error bars” [<a class="cite" href="#ref-10">10</a>].  The power analysis in <a href="/blog/agent-eval/02-the-statistical-toolkit/">Part 02</a> works out, before any run, the smallest improvement a given number of tasks can detect.</p>
+</section><section class="sec run"><div class="kicker">// § 04</div><h2 id="run-it-yourself">Run it yourself<a aria-hidden="true" class="anchor" href="#run-it-yourself">#</a></h2>
+<p><strong>What you need.</strong> Python 3 and no GPU. The script uses only the standard library, so there’s no <code>pip install</code> step.</p>
+<p><strong>Run it.</strong> Save this script as <code>compounding.py</code>. It applies equation (2) to three per-step success rates and four step counts, all illustrative. For each case it prints the variance from equation (3) and the 95% interval at 500 tasks from equation (4).</p>
+<pre class="code" data-lang="python"><code><span class="kn">import</span> <span class="nn">math</span>
+
+<span class="n">N_TASKS</span> <span class="o">=</span> <span class="mi">500</span>  <span class="c1"># tasks in the benchmark</span>
+<span class="n">Z</span> <span class="o">=</span> <span class="mf">1.96</span>       <span class="c1"># for a 95% normal interval</span>
+
+
+<span class="k">def</span> <span class="nf">task_success</span><span class="p">(</span><span class="n">r</span><span class="p">,</span> <span class="n">steps</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Equation (2): every step must succeed, each with chance r, and no step recovers."""</span>
+    <span class="k">return</span> <span class="n">r</span> <span class="o">**</span> <span class="n">steps</span>
+
+
+<span class="k">def</span> <span class="nf">half_width</span><span class="p">(</span><span class="n">p</span><span class="p">,</span> <span class="n">n</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""1.96 standard errors, from equations (3) and (4), in percentage points."""</span>
+    <span class="k">return</span> <span class="mi">100</span> <span class="o">*</span> <span class="n">Z</span> <span class="o">*</span> <span class="n">math</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">p</span> <span class="o">*</span> <span class="p">(</span><span class="mi">1</span> <span class="o">-</span> <span class="n">p</span><span class="p">)</span> <span class="o">/</span> <span class="n">n</span><span class="p">)</span>
+
+
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"per step  steps  task success  p(1-p)  95% CI, n = </span><span class="si">{</span><span class="n">N_TASKS</span><span class="si">}</span><span class="s2">  vs one step"</span><span class="p">)</span>
+<span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="p">(</span><span class="mf">0.99</span><span class="p">,</span> <span class="mf">0.95</span><span class="p">,</span> <span class="mf">0.90</span><span class="p">):</span>
+    <span class="k">for</span> <span class="n">steps</span> <span class="ow">in</span> <span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">5</span><span class="p">,</span> <span class="mi">10</span><span class="p">,</span> <span class="mi">20</span><span class="p">):</span>
+        <span class="n">p</span> <span class="o">=</span> <span class="n">task_success</span><span class="p">(</span><span class="n">r</span><span class="p">,</span> <span class="n">steps</span><span class="p">)</span>
+        <span class="n">ci</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"±</span><span class="si">{</span><span class="n">half_width</span><span class="p">(</span><span class="n">p</span><span class="p">,</span><span class="w"> </span><span class="n">N_TASKS</span><span class="p">)</span><span class="si">:</span><span class="s2">.1f</span><span class="si">}</span><span class="s2">pp"</span>
+        <span class="n">wider</span> <span class="o">=</span> <span class="n">half_width</span><span class="p">(</span><span class="n">p</span><span class="p">,</span> <span class="n">N_TASKS</span><span class="p">)</span> <span class="o">/</span> <span class="n">half_width</span><span class="p">(</span><span class="n">r</span><span class="p">,</span> <span class="n">N_TASKS</span><span class="p">)</span>  <span class="c1"># same n, so n cancels</span>
+        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">r</span><span class="si">:</span><span class="s2">8.0%</span><span class="si">}</span><span class="s2">  </span><span class="si">{</span><span class="n">steps</span><span class="si">:</span><span class="s2">5d</span><span class="si">}</span><span class="s2">  </span><span class="si">{</span><span class="n">p</span><span class="si">:</span><span class="s2">12.1%</span><span class="si">}</span><span class="s2">  </span><span class="si">{</span><span class="n">p</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="p">(</span><span class="mi">1</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">p</span><span class="p">)</span><span class="si">:</span><span class="s2">6.3f</span><span class="si">}</span><span class="s2">  </span><span class="si">{</span><span class="n">ci</span><span class="si">:</span><span class="s2">&gt;15</span><span class="si">}</span><span class="s2">  </span><span class="si">{</span><span class="n">wider</span><span class="si">:</span><span class="s2">10.2f</span><span class="si">}</span><span class="s2">x"</span><span class="p">)</span>
+</code></pre>
+<p>Then make a virtual environment and run the script from the same folder:</p>
+<pre class="code" data-lang="bash"><code>python3<span class="w"> </span>-m<span class="w"> </span>venv<span class="w"> </span>.venv<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>.<span class="w"> </span>.venv/bin/activate
+python3<span class="w"> </span>compounding.py
+</code></pre>
+<p><strong>What to expect.</strong> The script prints this table:</p>
+<pre class="code" data-lang="text"><code>per step  steps  task success  p(1-p)  95% CI, n = 500  vs one step
+     99%      1         99.0%   0.010           ±0.9pp        1.00x
+     99%      5         95.1%   0.047           ±1.9pp        2.17x
+     99%     10         90.4%   0.086           ±2.6pp        2.96x
+     99%     20         81.8%   0.149           ±3.4pp        3.88x
+     95%      1         95.0%   0.048           ±1.9pp        1.00x
+     95%      5         77.4%   0.175           ±3.7pp        1.92x
+     95%     10         59.9%   0.240           ±4.3pp        2.25x
+     95%     20         35.8%   0.230           ±4.2pp        2.20x
+     90%      1         90.0%   0.090           ±2.6pp        1.00x
+     90%      5         59.0%   0.242           ±4.3pp        1.64x
+     90%     10         34.9%   0.227           ±4.2pp        1.59x
+     90%     20         12.2%   0.107           ±2.9pp        1.09x
+</code></pre>
+<p>The last column compares each interval with a one-step task at the same per-step rate. The 90% rows reproduce the worked example, with five steps giving 59.0% and an interval 1.64 times as wide.</p>
+<p>The ratio is largest for very reliable steps, because a 99% step has little variance to begin with.  At 99% per step, 20 steps still give 81.8%, yet the interval is 3.88 times as wide.  At 90% per step, 20 steps give 12.2%, and the ratio falls back to 1.09 as success nears 0%.</p>
+<p><strong>Adapt it to your eval.</strong> Put your agent’s measured per-step success rates in place of these, and your tasks’ typical lengths in place of the step counts. Set <code>N_TASKS</code> to your benchmark size.</p>
+<p>Equation (2) assumes independent steps and no recovery, so treat the output as a rough guide. Near 0% or 100%, use the Wilson interval from <a href="/blog/agent-eval/02-the-statistical-toolkit/">Part 02</a> instead of this normal (Wald) approximation.</p>
+</section><section class="sec takeaways"><div class="kicker">// § 05</div><h2 id="what-to-take-away">What to take away<a aria-hidden="true" class="anchor" href="#what-to-take-away">#</a></h2>
+<ul>
+<li><strong>An agent is a model plus a harness.</strong> An evaluation scores the pair, so every experiment has to say which part changed and what the agent knew at the start.</li>
+<li><strong>Errors compound across steps.</strong> At 90% per step, a five-step task succeeds 59% of the time.  At the same number of tasks, its interval is about 1.6 times as wide as at 90% success.</li>
+<li><strong>One run is one sample.</strong> Sent 1,000 times at temperature 0, one prompt gave 80 different completions, and an agent adds randomness at every turn.</li>
+<li><strong>Context cost grows with the square of the number of turns.</strong> At 6K new tokens per turn, five turns process 90K tokens.</li>
+<li><strong>Agent tasks cost far more than single answers.</strong> That caps the number of tasks, so many agent benchmarks are too small to detect the gains reported on them. Before running, work out the smallest gain your eval can detect.</li>
+</ul>
+</section><section class="sec references"><h2 id="references">References<a aria-hidden="true" class="anchor" href="#references">#</a></h2>
+<ol>
+<li id="ref-1">D. Fried and G. Neubig, “11-768: AI Agents”, Carnegie Mellon University, Fall 2026. <a href="https://cmu-agents.com/" rel="noopener" target="_blank">cmu-agents.com</a></li>
+<li id="ref-2">S. Russell and P. Norvig, “Artificial Intelligence: A Modern Approach”, 3rd edition, 2010, §2.1, p. 34.</li>
+<li id="ref-3">Z. Wang et al., “What Are Tools Anyway? A Survey from the Language Model Perspective”, 2024. <a href="https://arxiv.org/abs/2403.15452" rel="noopener" target="_blank">arXiv:2403.15452</a></li>
+<li id="ref-4">X. Wang et al., “Executable Code Actions Elicit Better LLM Agents”, 2024. <a href="https://arxiv.org/abs/2402.01030" rel="noopener" target="_blank">arXiv:2402.01030</a></li>
+<li id="ref-5">G. Neubig, “Agent prompt composition example”, 11-768 AI Agents, Lecture 3 (long context), slide 4, Carnegie Mellon University, 2026. <a href="https://cmu-agents.com/slides/lecture-03-long-context.pdf" rel="noopener" target="_blank">cmu-agents.com</a></li>
+<li id="ref-6">D. Fried and G. Neubig, “Agent capabilities”, 11-768 AI Agents, Lecture 1, slides 17–18, Carnegie Mellon University, 2026. <a href="https://cmu-agents.com/slides/lecture-01-agents.pdf" rel="noopener" target="_blank">cmu-agents.com</a></li>
+<li id="ref-7">H. He and Thinking Machines Lab, “Defeating Nondeterminism in LLM Inference”, 2025. <a href="https://thinkingmachines.ai/blog/defeating-nondeterminism-in-llm-inference/" rel="noopener" target="_blank">thinkingmachines.ai</a></li>
+<li id="ref-8">B. H. Bjarnason et al., “On Randomness in Agentic Evals”, 2026. <a href="https://arxiv.org/abs/2602.07150" rel="noopener" target="_blank">arXiv:2602.07150</a></li>
+<li id="ref-9">E. Miller, “Adding Error Bars to Evals: A Statistical Approach to Language Model Evaluations”, 2024. <a href="https://arxiv.org/abs/2411.00640" rel="noopener" target="_blank">arXiv:2411.00640</a></li>
+<li id="ref-10">S. Kapoor et al., “AI Agents That Matter”, 2024. <a href="https://arxiv.org/abs/2407.01502" rel="noopener" target="_blank">arXiv:2407.01502</a></li>
+</ol>
+</section>
+      <section class="sec cite-sec">
+        <h2 id="cite-this">Cite this</h2>
+<pre class="code bib"><code>@misc{aboagye2026agentevalpart01,
+  author       = {Aboagye, Prince Osei},
+  title        = {Statistical Evaluation of Agentic Systems, Part 1: Why agent evaluation is harder than LLM evaluation},
+  year         = {2026},
+  howpublished = {\url{https://poaboagye.github.io/blog/agent-eval/01-why-agent-evaluation-is-harder/}}
+}</code></pre>
+      </section>
+      <nav class="series-nav" aria-label="Series">
+        <a class="sn sn-prev" href="/blog/agent-eval/00-introduction/"><span>← Part 00</span><b>Introduction: the whole series on one page</b></a>
+        <a class="sn sn-next" href="/blog/agent-eval/02-the-statistical-toolkit/"><span>Part 02 →</span><b>The statistical toolkit: what to report and why</b></a>
+      </nav>
+    </article>
+  </div>
+</div>
+
+</main>
+<footer class="footer">
+  <div class="wrap footer-in">
+    <span>© 2026 Prince Osei Aboagye</span>
+    <span class="footer-links"><a href="mailto:prince@cs.utah.edu">Email</a> · <a href="https://github.com/poaboagye" target="_blank" rel="noopener">GitHub</a> · <a href="https://scholar.google.com/citations?user=T2ZJ6xYAAAAJ&amp;hl=en" target="_blank" rel="noopener">Google Scholar</a> · <a href="https://www.linkedin.com/in/prince-osei-aboagye/" target="_blank" rel="noopener">LinkedIn</a> · <a href="https://x.com/kp_aboagye" target="_blank" rel="noopener">X</a> · <a href="/feed.xml">RSS</a></span>
+  </div>
+</footer>
+<script src="/js/site.js" defer></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+  onload="document.querySelectorAll('.article').forEach(function(el){renderMathInElement(el,{delimiters:[{left:'\\[',right:'\\]',display:true},{left:'\\(',right:'\\)',display:false}],ignoredTags:['script','noscript','style','textarea','pre','code'],throwOnError:false,strict:'ignore'})})"></script>
+</body>
+</html>
