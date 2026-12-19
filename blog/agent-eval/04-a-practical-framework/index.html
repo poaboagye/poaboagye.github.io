@@ -55,11 +55,11 @@ document.documentElement.setAttribute('data-theme',t)})();
     </div></aside>
     <article class="article">
       <section class="sec tldr"><h2 id="tldr">TL;DR<a aria-hidden="true" class="anchor" href="#tldr">#</a></h2>
-<p>This post puts the methods of <a href="/blog/agent-eval/02-the-statistical-toolkit/">Part 02</a> and <a href="/blog/agent-eval/03-problems-that-are-easy-to-miss/">Part 03</a> into eight steps, in the order you’d use them.
-Step 1 finds the smallest gain an eval can detect, 4.5 percentage points (pp) for 500 independent tasks at an assumed 85% success rate.
-If the same tasks form 50 clusters, that rises to 8.6pp at a within-cluster correlation of 0.3 and 14.1pp at perfect correlation.</p>
-<p>Report every score with its interval, and judge a single new run against a prediction interval from the baseline runs.
-An illustrative 79.4% overall can hide 36.0% on tasks of 13 or more steps, so break every score down as well.</p>
+<p>This post orders the methods of <a href="/blog/agent-eval/02-the-statistical-toolkit/">Part 02</a> and <a href="/blog/agent-eval/03-problems-that-are-easy-to-miss/">Part 03</a> into eight steps, from planning an eval to reporting its results.
+Step 1 sizes the eval: with 500 independent tasks at an 85% base rate, the minimum detectable effect is 4.5 percentage points (pp).
+If those tasks form 50 clusters, it rises to 8.6pp at an intracluster correlation of 0.3 and to 14.1pp at perfect correlation.</p>
+<p>During and after the eval, report every score with its interval, and judge a single new run against the baseline’s prediction interval.
+An illustrative 79.4% overall can hide 36.0% on tasks of 13 or more steps, so break every score down by category and length.</p>
 </section><section class="sec learn"><div class="kicker">// § 01</div><h2 id="what-youll-learn">What you’ll learn<a aria-hidden="true" class="anchor" href="#what-youll-learn">#</a></h2>
 <ul>
 <li><strong>How clustered tasks shrink your sample</strong>, and how to find the smallest gain an eval can detect before you run it.</li>

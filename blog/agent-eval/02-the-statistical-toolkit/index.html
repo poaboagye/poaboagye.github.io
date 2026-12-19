@@ -55,11 +55,11 @@ document.documentElement.setAttribute('data-theme',t)})();
     </div></aside>
     <article class="article">
       <section class="sec tldr"><h2 id="tldr">TL;DR<a aria-hidden="true" class="anchor" href="#tldr">#</a></h2>
-<p>Report every agent score with its standard error (SE), a 95% confidence interval and the number of tasks, n.
-For success rates I’d use the Wilson interval, because the usual formula gives an impossible [94.1%, 101.9%] for 49 successes in 50.</p>
-<p>Pairing two agents task by task made an illustrative gain of 3 percentage points (pp) significant, because its SE fell by 36%.
-Clustered tasks need clustered SEs, which Miller reports as 1.88 times the naive SE on MGSM [<a class="cite" href="#ref-1">1</a>].
-Before running, check the minimum detectable effect, which is 4.5pp for 500 independent tasks at an 85% base rate.</p>
+<p>Every agent score should come with its standard error (SE), a 95% confidence interval and the number of tasks, n.
+For success rates I’d use the Wilson interval, because the naive Wald formula gives an impossible [94.1%, 101.9%] for 49 successes in 50.</p>
+<p>An illustrative gain of 3 percentage points (pp) became significant once the agents were compared task by task, which cut its SE by 36%.
+When tasks come in correlated clusters, use clustered SEs, which Miller reports as 1.88 times the naive SE on MGSM [<a class="cite" href="#ref-1">1</a>].
+Before running, compute the minimum detectable effect (MDE), which is 4.5pp for 500 independent tasks at an 85% base rate.</p>
 </section><section class="sec learn"><div class="kicker">// § 01</div><h2 id="what-youll-learn">What you’ll learn<a aria-hidden="true" class="anchor" href="#what-youll-learn">#</a></h2>
 <ul>
 <li><strong>What to report with every score,</strong> and why I’d default to the Wilson interval.</li>

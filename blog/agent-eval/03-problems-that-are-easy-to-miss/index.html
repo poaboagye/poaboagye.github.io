@@ -55,11 +55,11 @@ document.documentElement.setAttribute('data-theme',t)})();
     </div></aside>
     <article class="article">
       <section class="sec tldr"><h2 id="tldr">TL;DR<a aria-hidden="true" class="anchor" href="#tldr">#</a></h2>
-<p>One run at 86% falls outside the 95% confidence interval of five illustrative baseline runs, [87.0%, 89.8%], but inside the prediction interval, [84.9%, 91.9%].
-Test 10 categories at p &lt; 0.05, and an agent that changed nowhere still shows at least one “significant” result 40% of the time.</p>
-<p>On a task solved 80% of the time, pass@10 (any of ten attempts succeeds) is 99.99999% and pass^10 (all ten succeed) is 10.7%.
+<p>A run at 86% falls outside the confidence interval of five illustrative baseline runs but inside their prediction interval, so it could be noise.
+Testing 10 categories at p &lt; 0.05 still gives an agent that changed nowhere at least one “significant” result 40% of the time.</p>
+<p>On a task solved 80% of the time, pass@10 (any of ten attempts succeeds) is 99.99999%, but pass^10 (all ten succeed) is 10.7%.
 A benchmark that overstates deployment accuracy by 15 percentage points (pp) stays 15pp off at n = 100,000, because more data shrinks only variance.
-LLM judges, large language models (LLMs) used as graders, have biases of their own, so calibrate each one against human raters on 100–200 outputs.</p>
+LLM judges have position, verbosity and self-preference biases, so calibrate each one against human raters on 100–200 trajectories.</p>
 </section><section class="sec learn"><div class="kicker">// § 01</div><h2 id="what-youll-learn">What you’ll learn<a aria-hidden="true" class="anchor" href="#what-youll-learn">#</a></h2>
 <ul>
 <li><strong>Why one new run needs a prediction interval,</strong> and how often a confidence interval raises a false alarm.</li>

@@ -55,11 +55,11 @@ document.documentElement.setAttribute('data-theme',t)})();
     </div></aside>
     <article class="article">
       <section class="sec tldr"><h2 id="tldr">TL;DR<a aria-hidden="true" class="anchor" href="#tldr">#</a></h2>
-<p>Agent results are often reported as one score, with no error bar to show how far chance alone could move it.
-Yet on SWE-bench Verified, a coding benchmark, the best and worst of a setup’s 10 runs differed by 2.2 to 6.0 percentage points [<a class="cite" href="#ref-1">1</a>].
-Benchmark tasks are also often related, and on MGSM, an LLM math benchmark, accounting for that made the error bars 1.88 times wider [<a class="cite" href="#ref-2">2</a>].</p>
-<p>The fixes are standard statistics, and some cost nothing.
-In a made-up example, comparing two agents task by task on the same 500 tasks made the error bar on their difference 36% narrower.</p>
+<p>Agent comparisons often rest on a single benchmark score, with no error bar to show how far chance alone could move it.
+On SWE-bench Verified, 10 runs of the same agent setup scored as much as 6.0 percentage points apart [<a class="cite" href="#ref-1">1</a>].
+Benchmark tasks are also often correlated, and on the MGSM math benchmark, accounting for that made the standard error 1.88 times larger [<a class="cite" href="#ref-2">2</a>].</p>
+<p>The fixes are standard statistics: confidence intervals, paired comparisons, clustered standard errors and a power analysis before the run.
+In a made-up example, comparing two agents task by task on the same 500 tasks cut the standard error of their difference by 36%.</p>
 </section><section class="sec learn"><div class="kicker">// § 01</div><h2 id="what-youll-learn">What you’ll learn<a aria-hidden="true" class="anchor" href="#what-youll-learn">#</a></h2>
 <ul>
 <li><strong>What a single agent score can hide</strong>, and what to report with it.</li>
@@ -75,7 +75,7 @@ In a made-up example, comparing two agents task by task on the same 500 tasks ma
 <thead>
 <tr>
 <th>Agent (made-up)</th>
-<th>SWE-bench score</th>
+<th>Share of SWE-bench tasks resolved</th>
 </tr>
 </thead>
 <tbody>
@@ -89,6 +89,7 @@ In a made-up example, comparing two agents task by task on the same 500 tasks ma
 </tr>
 </tbody>
 </table></div>
+<p>Each score is the agent’s success rate, often called accuracy: the share of tasks it resolves in one attempt.  A task, a real GitHub issue, counts as resolved when its tests show the agent’s fix works and breaks nothing else [<a class="cite" href="#ref-3">3</a>].</p>
 <p>There are no error bars here, no confidence interval and no power analysis. A confidence interval (CI) is the range in which the agent’s true success rate plausibly lies. Its width comes from the standard error (SE), which measures how much the score would move if you repeated the evaluation. A power analysis asks, before the run, whether the evaluation could detect a gap of the size you expect.</p>
 <p>The comparison also ignores three things that matter a lot for agents. Their scores vary more from run to run than those of an LLM answering one question at a time. Tasks inside a benchmark are often correlated, and one aggregate number can hide a whole category of tasks where the agent mostly fails.</p>
 <p>Run-to-run noise can be as large as the gap above. Bjarnason et al. ran each agent setup 10 times on SWE-bench Verified and scored pass@1, the share of tasks solved on one attempt.  They found that “single-run pass@1 estimates vary by 2.2 to 6.0 percentage points depending on which run is selected” [<a class="cite" href="#ref-1">1</a>].  Two runs of one unchanged setup can differ by up to 6.0 percentage points (pp), so the made-up 3.5pp gap could be noise.</p>
@@ -186,7 +187,7 @@ In a made-up example, comparing two agents task by task on the same 500 tasks ma
 </table></div>
 <p>The clustered standard errors, paired comparisons, resampling and paired power analysis follow Evan Miller’s “Adding Error Bars to Evals” (Anthropic, 2024) [<a class="cite" href="#ref-2">2</a>]. The Wilson interval, the bootstrap, Bonferroni corrections and prediction intervals are standard statistics. The rest comes from my experience building and designing evaluation pipelines for production AI systems.</p>
 </section><section class="sec"><div class="kicker">// § 05</div><h2 id="what-this-means-for-the-industry">What this means for the industry<a aria-hidden="true" class="anchor" href="#what-this-means-for-the-industry">#</a></h2>
-<p>In my view, agent evaluation today is roughly where LLM evaluation was two years ago, before people started asking for error bars.  Many papers report improvements without uncertainty estimates, and Kapoor et al. note that “agent evaluations are rarely accompanied by error bars” [<a class="cite" href="#ref-3">3</a>].  Benchmarks are often too small to detect the effects claimed on them. Aggregate scores can hide failure modes that users will hit.</p>
+<p>In my view, agent evaluation today is roughly where LLM evaluation was two years ago, before people started asking for error bars.  Many papers report improvements without uncertainty estimates, and Kapoor et al. note that “agent evaluations are rarely accompanied by error bars” [<a class="cite" href="#ref-4">4</a>].  Benchmarks are often too small to detect the effects claimed on them. Aggregate scores can hide failure modes that users will hit.</p>
 <p>I don’t think this comes from carelessness, since agent evaluation is harder. The variance is higher, each sample costs more, there is more structure to account for, and a wrong decision compounds across steps.</p>
 <p>None of the statistical tools in this series is new. Standard errors, Wilson intervals, bootstrap intervals, paired differences, clustered standard errors and power analysis are all well established. They just aren’t widely used for agents yet.</p>
 <p>Three changes would help:</p>
@@ -227,7 +228,8 @@ python3<span class="w"> </span>mde_check.py
 <ol>
 <li id="ref-1">B. H. Bjarnason et al., “On Randomness in Agentic Evals”, 2026. <a href="https://arxiv.org/abs/2602.07150" rel="noopener" target="_blank">arXiv:2602.07150</a></li>
 <li id="ref-2">E. Miller, “Adding Error Bars to Evals: A Statistical Approach to Language Model Evaluations”, 2024. <a href="https://arxiv.org/abs/2411.00640" rel="noopener" target="_blank">arXiv:2411.00640</a></li>
-<li id="ref-3">S. Kapoor et al., “AI Agents That Matter”, 2024. <a href="https://arxiv.org/abs/2407.01502" rel="noopener" target="_blank">arXiv:2407.01502</a></li>
+<li id="ref-3">N. Chowdhury et al., “Introducing SWE-bench Verified”, OpenAI, 2024. <a href="https://openai.com/index/introducing-swe-bench-verified/" rel="noopener" target="_blank">openai.com</a></li>
+<li id="ref-4">S. Kapoor et al., “AI Agents That Matter”, 2024. <a href="https://arxiv.org/abs/2407.01502" rel="noopener" target="_blank">arXiv:2407.01502</a></li>
 </ol>
 </section>
       <section class="sec cite-sec">

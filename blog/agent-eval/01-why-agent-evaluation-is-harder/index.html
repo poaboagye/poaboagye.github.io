@@ -55,11 +55,11 @@ document.documentElement.setAttribute('data-theme',t)})();
     </div></aside>
     <article class="article">
       <section class="sec tldr"><h2 id="tldr">TL;DR<a aria-hidden="true" class="anchor" href="#tldr">#</a></h2>
-<p>An agent is a large language model (LLM) looping inside a harness, the software that runs its tools, so evaluations score whole trajectories.
-With independent steps at 90% success each and no recovery, a five-step task succeeds 59% of the time.
-The drop from 90% to 59% raises the per-task variance from 0.09 to 0.24, widening the confidence interval about 1.6 times.</p>
-<p>Randomness enters at every turn, and even one prompt sent 1,000 times at temperature 0 came back as 80 different completions.
-Agent tasks also cost far more to run, so evaluations get fewer tasks just when their noise calls for more.</p>
+<p>An agent is a large language model (LLM) plus a harness that runs its tools in a loop, so evaluations score whole trajectories.
+Errors compound: with independent steps at 90% success and no recovery, a five-step task succeeds only 59% of the time.
+That drop raises the per-task variance <span class="math-inline">\(p(1-p)\)</span> from 0.09 to 0.24, so the confidence interval is about 1.6 times wider.</p>
+<p>Randomness also enters at every turn, and one prompt sent 1,000 times at temperature 0 still returned 80 different completions.
+Cost makes it worse: each task takes many LLM calls, so evaluations can afford fewer tasks just when their noise calls for more.</p>
 </section><section class="sec learn"><div class="kicker">// § 01</div><h2 id="what-youll-learn">What you’ll learn<a aria-hidden="true" class="anchor" href="#what-youll-learn">#</a></h2>
 <ul>
 <li><strong>What an agent is</strong>, from the model and its harness to tools, context, skills and memory.</li>
